@@ -61,15 +61,18 @@ void FirebaseClient::update() {
   }
 }
 
+static bool useFallbackHost = false;
+
 void FirebaseClient::syncToFirebase() {
   WiFiClientSecure client;
   client.setInsecure(); // Allows fast HTTPS without maintaining dynamic root certificates
-  client.setBufferSizes(1024, 512); // CRITICAL ESP8266 RAM optimization to prevent TLS out-of-memory crash
+  client.setBufferSizes(4096, 512); // CRITICAL ESP8266 RAM optimization: 4096 RX for Google TLS certs
   
   HTTPClient http;
-  http.setTimeout(4000);
+  http.setTimeout(4500);
 
-  String url = String("https://") + FIREBASE_HOST + "/esp8266_relay/telemetry.json";
+  const char* hostToUse = useFallbackHost ? FIREBASE_HOST_FALLBACK : FIREBASE_HOST;
+  String url = String("https://") + hostToUse + "/esp8266_relay/telemetry.json";
   if (strlen(FIREBASE_AUTH) > 0 && strcmp(FIREBASE_AUTH, "YOUR_FIREBASE_DATABASE_SECRET") != 0) {
     url += "?auth=" + String(FIREBASE_AUTH);
   }
@@ -77,7 +80,7 @@ void FirebaseClient::syncToFirebase() {
   if (http.begin(client, url)) {
     http.addHeader("Content-Type", "application/json");
 
-    StaticJsonDocument<1024> doc;
+    StaticJsonDocument<1280> doc;
     doc["mode"] = stateManager.getModeString();
     doc["sequencePhase"] = (stateManager.getMode() == MODE_RELAY_ON) ? "CHARGING" : ((stateManager.getMode() == MODE_LOCKOUT) ? "COOLDOWN" : "READY");
     doc["chargingAllowed"] = stateManager.isChargingAllowed();
@@ -90,6 +93,16 @@ void FirebaseClient::syncToFirebase() {
     doc["totalLockoutSec"] = stateManager.getTotalLockoutSec();
     doc["uptimeSeconds"] = stateManager.getUptime();
     doc["lastSync"] = millis() / 1000;
+    doc["sirenActive"] = stateManager.isSirenActive();
+    doc["sirenRemainingSec"] = stateManager.getSirenRemainingSec();
+
+    // Security Tamper Alert
+    if (stateManager.hasPendingAlert()) {
+      JsonObject alertObj = doc.createNestedObject("alert");
+      alertObj["active"] = true;
+      alertObj["message"] = stateManager.getPendingAlertMsg();
+      alertObj["timestamp"] = millis() / 1000;
+    }
 
     JsonObject cfg = doc.createNestedObject("config");
     cfg["onHours"] = stateManager.getOnHours();
@@ -153,11 +166,15 @@ void FirebaseClient::syncToFirebase() {
       _cloudSynced = true;
     } else {
       _cloudSynced = false;
+      // Toggle host on failure to try alternative endpoint
+      if (httpCode < 0 || httpCode == 404) {
+        useFallbackHost = !useFallbackHost;
+      }
       static int lastLoggedCode = 0;
       if (httpCode != lastLoggedCode) {
         lastLoggedCode = httpCode;
         if (httpCode == 404) {
-          stateManager.addSystemLog("FIREBASE_ERR", "404 Not Found: Database not created in Firebase Console yet!");
+          stateManager.addSystemLog("FIREBASE_ERR", "404: Realtime Database instance not found! Please create database in Firebase Console.");
         } else if (httpCode == 401 || httpCode == 403) {
           stateManager.addSystemLog("FIREBASE_ERR", "401/403 Denied: Check RTDB Security Rules / Secret");
         } else if (httpCode < 0) {
@@ -174,12 +191,13 @@ void FirebaseClient::syncToFirebase() {
 void FirebaseClient::pollFirebaseCommands() {
   WiFiClientSecure client;
   client.setInsecure();
-  client.setBufferSizes(1024, 512); // CRITICAL ESP8266 RAM optimization
+  client.setBufferSizes(4096, 512); // CRITICAL ESP8266 RAM optimization
   
   HTTPClient http;
-  http.setTimeout(4000);
+  http.setTimeout(4500);
 
-  String url = String("https://") + FIREBASE_HOST + "/esp8266_relay/commands.json";
+  const char* hostToUse = useFallbackHost ? FIREBASE_HOST_FALLBACK : FIREBASE_HOST;
+  String url = String("https://") + hostToUse + "/esp8266_relay/commands.json";
   if (strlen(FIREBASE_AUTH) > 0 && strcmp(FIREBASE_AUTH, "YOUR_FIREBASE_DATABASE_SECRET") != 0) {
     url += "?auth=" + String(FIREBASE_AUTH);
   }
@@ -208,6 +226,10 @@ void FirebaseClient::pollFirebaseCommands() {
             stateManager.toggleRelay(relayId, requestedBy);
           } else if (strcmp(action, "RESET_LOCKOUT") == 0) {
             stateManager.resetRelayLockout(relayId, requestedBy);
+          } else if (strcmp(action, "SILENCE_SIREN") == 0 || strcmp(action, "STOP_SIREN") == 0) {
+            stateManager.stopSiren();
+            stateManager.clearPendingAlert();
+            stateManager.addSystemLog("SIREN_REMOTE", "Siren silenced via Firebase Cloud.");
           } else if (strcmp(action, "EXTEND") == 0) {
             int extraMinutes = doc["minutes"] | (doc["seconds"] | 0) / 60;
             if (extraMinutes <= 0) extraMinutes = 15;

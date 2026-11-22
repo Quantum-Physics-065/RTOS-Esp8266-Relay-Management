@@ -94,4 +94,5 @@ void setup() {
 
 void loop() {
   rtosScheduler.run();
+  stateManager.updateSiren();
 }

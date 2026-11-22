@@ -36,11 +36,11 @@
 // -------------------------------------------------------------------------
 // 2. TIMING CALIBRATION DEFAULTS
 // -------------------------------------------------------------------------
-#define DEFAULT_ON_HOURS          8.0f     // Default: 8.0 hours charging countdown
+#define DEFAULT_ON_HOURS          7.0f     // 7.0 hours Relay OFF countdown timer
 #define MIN_ON_HOURS              0.1f     // Minimum 6 mins (for testing/customizing)
 #define MAX_ON_HOURS              48.0f    // Maximum 48 hours
 
-#define DEFAULT_LOCKOUT_DAYS      7.0f     // Default: 7.0 days cooldown timer
+#define DEFAULT_LOCKOUT_DAYS      7.0f     // 7.0 days Days Cooldown countdown timer (BLUE color)
 #define MIN_LOCKOUT_DAYS          0.01f    // Minimum (~15 mins for fast testing)
 #define MAX_LOCKOUT_DAYS          30.0f    // Maximum 30 days
 
@@ -63,8 +63,9 @@
 // -------------------------------------------------------------------------
 // 4. FIREBASE CLOUD REALTIME DATABASE CONFIGURATION
 // -------------------------------------------------------------------------
-// Allows controlling and viewing the ESP8266 from anywhere in the world!
-#define FIREBASE_HOST             "cyber-relay-rtos-default-rtdb.firebaseio.com"
+// Primary and fallback endpoints for cyber-relay-rtos-default-rtdb
+#define FIREBASE_HOST             "cyber-relay-rtos-default-rtdb-default-rtdb.firebaseio.com"
+#define FIREBASE_HOST_FALLBACK    "cyber-relay-rtos-default-rtdb.firebaseio.com"
 #define FIREBASE_AUTH             "YOUR_FIREBASE_DATABASE_SECRET" // Or Firebase Auth Token
 #define FIREBASE_SYNC_INTERVAL_MS 2000 // Cloud sync frequency (every 2s)
 

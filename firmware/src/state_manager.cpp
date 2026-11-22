@@ -10,12 +10,18 @@ StateManager::StateManager() :
   _lastTouchReading(false),
   _lastDebounceTime(0),
   _touchTriggered(false),
+  _sirenActive(false),
+  _sirenStartMillis(0),
+  _sirenLastToggleMillis(0),
+  _sirenPitchHigh(false),
+  _hasPendingAlert(false),
   _lastPersistMillis(0),
   _uptimeSeconds(0),
   _logCount(0),
   _ackVerified(false)
 {
   memset(_relays, 0, sizeof(_relays));
+  _alertMsg[0] = '\0';
 
   // Initialize Primary Relay 1 in Cooldown / Lockout sequence mode
   _relays[0].id = 1;
@@ -41,12 +47,16 @@ StateManager::StateManager() :
 
 void StateManager::soundHazardAlarm(bool starting) {
   pinMode(PIN_BUZZER, OUTPUT);
-  // Big distinctive hazard / fire alarm 3-beep blast (urgent, loud warning)
+  // Big distinctive hazard / fire alarm 3 dual-tone siren blasts
+  // Alternating between High Pitch (2400 Hz) and Low Pitch (1400 Hz)
   for (int i = 0; i < 3; i++) {
-    digitalWrite(PIN_BUZZER, HIGH);
-    delay(starting ? 160 : 200);
+    tone(PIN_BUZZER, starting ? 2400 : 2600);
+    delay(130);
+    tone(PIN_BUZZER, starting ? 1400 : 1200);
+    delay(130);
+    noTone(PIN_BUZZER);
     digitalWrite(PIN_BUZZER, LOW);
-    if (i < 2) delay(100);
+    if (i < 2) delay(90);
   }
 }
 
@@ -56,12 +66,71 @@ void StateManager::soundBuzzer(bool turningOn) {
 
 void StateManager::soundAckBuzzer() {
   pinMode(PIN_BUZZER, OUTPUT);
-  // 3 distinct short beeps to acknowledge WiFi + Firebase connection
-  for (int i = 0; i < 3; i++) {
-    digitalWrite(PIN_BUZZER, HIGH);
-    delay(90);
+  // 3 distinct high-pitch audio confirmation chimes
+  tone(PIN_BUZZER, 2000);
+  delay(90);
+  noTone(PIN_BUZZER);
+  digitalWrite(PIN_BUZZER, LOW);
+  delay(60);
+
+  tone(PIN_BUZZER, 2400);
+  delay(90);
+  noTone(PIN_BUZZER);
+  digitalWrite(PIN_BUZZER, LOW);
+  delay(60);
+
+  tone(PIN_BUZZER, 2800);
+  delay(130);
+  noTone(PIN_BUZZER);
+  digitalWrite(PIN_BUZZER, LOW);
+}
+
+void StateManager::triggerOneMinuteSiren() {
+  pinMode(PIN_BUZZER, OUTPUT);
+  _sirenActive = true;
+  _sirenStartMillis = millis();
+  _sirenLastToggleMillis = millis();
+  _sirenPitchHigh = true;
+  tone(PIN_BUZZER, 2500);
+
+  _hasPendingAlert = true;
+  strncpy(_alertMsg, "Touch sensor triggered during Days Cooldown! 1-Minute Siren Sounded!", sizeof(_alertMsg) - 1);
+  _alertMsg[sizeof(_alertMsg) - 1] = '\0';
+  addSystemLog("TAMPER_ALERT", _alertMsg);
+  Serial.println(F("[SIREN] 1-Minute High/Low Pitch Hazard Siren ACTIVATED!"));
+}
+
+void StateManager::stopSiren() {
+  if (_sirenActive) {
+    _sirenActive = false;
+    noTone(PIN_BUZZER);
     digitalWrite(PIN_BUZZER, LOW);
-    if (i < 2) delay(110);
+    Serial.println(F("[SIREN] Siren stopped."));
+    addSystemLog("SIREN", "1-Minute Siren silenced.");
+  }
+}
+
+uint32_t StateManager::getSirenRemainingSec() const {
+  if (!_sirenActive) return 0;
+  unsigned long elapsed = millis() - _sirenStartMillis;
+  if (elapsed >= 60000) return 0;
+  return (uint32_t)((60000 - elapsed) / 1000);
+}
+
+void StateManager::updateSiren() {
+  if (!_sirenActive) return;
+
+  unsigned long currentMillis = millis();
+  if (currentMillis - _sirenStartMillis >= 60000) {
+    stopSiren();
+    return;
+  }
+
+  // Oscillate pitch every 250ms (2500 Hz high wail / 1200 Hz low wail)
+  if (currentMillis - _sirenLastToggleMillis >= 250) {
+    _sirenLastToggleMillis = currentMillis;
+    _sirenPitchHigh = !_sirenPitchHigh;
+    tone(PIN_BUZZER, _sirenPitchHigh ? 2500 : 1200);
   }
 }
 
@@ -230,16 +299,23 @@ void StateManager::handleTouchSensor() {
   if ((millis() - _lastDebounceTime) > TOUCH_DEBOUNCE_MS) {
     if (isTouched && !_touchTriggered) {
       _touchTriggered = true;
-      Serial.println(F("[TOUCH] Capacitive touch event detected!"));
+      Serial.println(F("[TOUCH] Capacitive touch switch event detected on D2!"));
 
-      if (_relays[0].mode == MODE_IDLE) {
-        Serial.println(F("[TOUCH] Primary Relay 1 is IDLE. Triggering Active Phase."));
-        transitionRelayTo(0, MODE_RELAY_ON);
+      if (_relays[0].mode == MODE_RELAY_ON) {
+        // Requirement 4: Touch sensor acts as switch on D2 - user touches that switch then only the relay gets OFF!
+        Serial.println(F("[TOUCH] D2 Switch: Relay is ON -> User touched D2 switch, Turning Relay OFF immediately!"));
+        addSystemLog("TOUCH", "D2 Switch pressed: Relay turned OFF -> Starting Days Cooldown");
+        transitionRelayTo(0, MODE_LOCKOUT);
       } else if (_relays[0].mode == MODE_LOCKOUT) {
-        Serial.printf("[TOUCH] BLOCKED! Lockout cooldown in progress (%u s remaining). Touch ignored.\n", 
+        // Requirement 4: If user clicks in between of the days cooldown timer then send notification on firebase + esp buzzer for 1 min
+        Serial.printf("[TOUCH-TAMPER] User touched D2 switch during Days Cooldown (%u s remaining)! Triggering 1-minute Siren + Firebase Alert!\n", 
           _relays[0].lockoutRemainingSec);
-      } else if (_relays[0].mode == MODE_RELAY_ON) {
-        Serial.println(F("[TOUCH] Relay 1 is already active in cycle. Touch ignored."));
+        triggerOneMinuteSiren();
+      } else if (_relays[0].mode == MODE_IDLE) {
+        // Requirement 3: Cooldown ended, user touches switch to start 7-hour cycle!
+        Serial.println(F("[TOUCH] Cooldown complete! D2 Switch pressed -> Turning Relay ON for 7 Hours!"));
+        addSystemLog("TOUCH", "D2 Switch pressed: Starting 7-Hour Relay Cycle");
+        transitionRelayTo(0, MODE_RELAY_ON);
       }
     } else if (!isTouched) {
       _touchTriggered = false;
@@ -629,6 +705,12 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   doc["uptimeSeconds"] = _uptimeSeconds;
   doc["version"] = FIRMWARE_VERSION;
   doc["buzzerPin"] = PIN_BUZZER;
+  doc["sirenActive"] = _sirenActive;
+  doc["sirenRemainingSec"] = getSirenRemainingSec();
+  doc["tamperAlert"] = _hasPendingAlert;
+  if (_hasPendingAlert) {
+    doc["alertMessage"] = _alertMsg;
+  }
 
   // Real RF & Hardware diagnostics from ESP8266
   doc["wifiRssi"] = WiFi.RSSI();

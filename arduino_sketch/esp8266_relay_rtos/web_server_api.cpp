@@ -355,6 +355,11 @@ void WebServerAPI::handlePostControl() {
     stateManager.addSystemLog("ACK_TEST", "User verified ACK handshake. 3-beep buzzer sounded on D8.");
     sendJsonResponse(200, "{\"success\":true,\"message\":\"ACK Verified: 3-beep audio confirmation sounded on D8\"}");
   }
+  else if (strcmp(action, "silence_siren") == 0 || strcmp(action, "stop_siren") == 0) {
+    stateManager.stopSiren();
+    stateManager.clearPendingAlert();
+    sendJsonResponse(200, "{\"success\":true,\"message\":\"Siren silenced\"}");
+  }
   else {
     sendError(400, "Unknown action");
   }

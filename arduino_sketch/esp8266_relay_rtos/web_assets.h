@@ -3592,6 +3592,94 @@ textarea,
   filter: grayscale(0.6);
 }
 
+/* User Flow: Vibrant Green Start Button when Cooldown ends */
+.btn-green-start {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: #ffffff !important;
+  border-color: #34d399 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.65) !important;
+  animation: greenPulse 1.8s infinite ease-in-out !important;
+}
+
+@keyframes greenPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 16px rgba(16, 185, 129, 0.5); }
+  50% { transform: scale(1.03); box-shadow: 0 0 32px rgba(16, 185, 129, 0.9); }
+}
+
+/* User Flow: Days Cooldown Blue Mode */
+.badge-blue-cooldown {
+  background: rgba(59, 130, 246, 0.2) !important;
+  color: #60a5fa !important;
+  border: 1px solid rgba(59, 130, 246, 0.45) !important;
+}
+
+.clock-blue {
+  color: #60a5fa !important;
+  text-shadow: 0 0 16px rgba(59, 130, 246, 0.6) !important;
+}
+
+/* Cooldown Tamper Siren Warning Banner */
+.siren-alert-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.3), rgba(185, 28, 28, 0.4));
+  border: 2px solid #ef4444;
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  box-shadow: 0 0 30px rgba(239, 68, 68, 0.5);
+  animation: sirenFlash 1s infinite alternate;
+}
+
+@keyframes sirenFlash {
+  0% { border-color: #ef4444; box-shadow: 0 0 15px rgba(239, 68, 68, 0.4); }
+  100% { border-color: #fca5a5; box-shadow: 0 0 35px rgba(239, 68, 68, 0.85); }
+}
+
+.siren-alert-icon {
+  font-size: 28px;
+  animation: sirenShake 0.4s infinite alternate;
+}
+
+@keyframes sirenShake {
+  0% { transform: rotate(-10deg) scale(1); }
+  100% { transform: rotate(10deg) scale(1.15); }
+}
+
+.siren-alert-info {
+  flex: 1;
+}
+
+.siren-alert-info strong {
+  color: #fecaca;
+  font-size: 15px;
+  letter-spacing: 0.5px;
+}
+
+.siren-alert-info p {
+  color: #f87171;
+  font-size: 13px;
+  margin: 2px 0 0 0;
+}
+
+.btn-silence {
+  background: rgba(239, 68, 68, 0.85) !important;
+  color: #ffffff !important;
+  border: 1px solid #f87171 !important;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-silence:hover {
+  background: #dc2626 !important;
+}
+
+
 
 
 /* -----------------------------------------------------------------------------
@@ -3895,6 +3983,94 @@ textarea,
   cursor: not-allowed !important;
   filter: grayscale(0.6);
 }
+
+/* User Flow: Vibrant Green Start Button when Cooldown ends */
+.btn-green-start {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: #ffffff !important;
+  border-color: #34d399 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.65) !important;
+  animation: greenPulse 1.8s infinite ease-in-out !important;
+}
+
+@keyframes greenPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 16px rgba(16, 185, 129, 0.5); }
+  50% { transform: scale(1.03); box-shadow: 0 0 32px rgba(16, 185, 129, 0.9); }
+}
+
+/* User Flow: Days Cooldown Blue Mode */
+.badge-blue-cooldown {
+  background: rgba(59, 130, 246, 0.2) !important;
+  color: #60a5fa !important;
+  border: 1px solid rgba(59, 130, 246, 0.45) !important;
+}
+
+.clock-blue {
+  color: #60a5fa !important;
+  text-shadow: 0 0 16px rgba(59, 130, 246, 0.6) !important;
+}
+
+/* Cooldown Tamper Siren Warning Banner */
+.siren-alert-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.3), rgba(185, 28, 28, 0.4));
+  border: 2px solid #ef4444;
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  box-shadow: 0 0 30px rgba(239, 68, 68, 0.5);
+  animation: sirenFlash 1s infinite alternate;
+}
+
+@keyframes sirenFlash {
+  0% { border-color: #ef4444; box-shadow: 0 0 15px rgba(239, 68, 68, 0.4); }
+  100% { border-color: #fca5a5; box-shadow: 0 0 35px rgba(239, 68, 68, 0.85); }
+}
+
+.siren-alert-icon {
+  font-size: 28px;
+  animation: sirenShake 0.4s infinite alternate;
+}
+
+@keyframes sirenShake {
+  0% { transform: rotate(-10deg) scale(1); }
+  100% { transform: rotate(10deg) scale(1.15); }
+}
+
+.siren-alert-info {
+  flex: 1;
+}
+
+.siren-alert-info strong {
+  color: #fecaca;
+  font-size: 15px;
+  letter-spacing: 0.5px;
+}
+
+.siren-alert-info p {
+  color: #f87171;
+  font-size: 13px;
+  margin: 2px 0 0 0;
+}
+
+.btn-silence {
+  background: rgba(239, 68, 68, 0.85) !important;
+  color: #ffffff !important;
+  border: 1px solid #f87171 !important;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-silence:hover {
+  background: #dc2626 !important;
+}
+
 
 
 </style>
@@ -4378,6 +4554,16 @@ textarea,
             </div>
           </div>
 
+          <!-- Cooldown Tamper Siren Warning Banner -->
+          <div id="sirenAlertBanner" class="siren-alert-banner" style="display: none;">
+            <div class="siren-alert-icon">🚨</div>
+            <div class="siren-alert-info">
+              <strong id="sirenAlertTitle">COOLDOWN TAMPER ALARM ACTIVE!</strong>
+              <p id="sirenAlertText">Touch switch was pressed during Days Cooldown! 1-Minute high/low siren active on ESP8266 D8 buzzer.</p>
+            </div>
+            <button type="button" class="glass-button btn-silence" onclick="App.silenceSiren()">Silence Siren</button>
+          </div>
+
           <div class="grid-card glass-card state-hero-card">
             <div class="card-header">
               <div class="card-title-group">
@@ -4403,8 +4589,12 @@ textarea,
                     <stop offset="100%" stop-color="#d97706" />
                   </linearGradient>
                   <linearGradient id="emeraldGlow" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#fbbf24" />
-                    <stop offset="100%" stop-color="#d97706" />
+                    <stop offset="0%" stop-color="#10b981" />
+                    <stop offset="100%" stop-color="#059669" />
+                  </linearGradient>
+                  <linearGradient id="blueGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#3b82f6" />
+                    <stop offset="100%" stop-color="#1d4ed8" />
                   </linearGradient>
                 </defs>
                 <circle class="radial-bg" cx="130" cy="130" r="110"></circle>
@@ -7571,13 +7761,27 @@ const App = (() => {
     const badge = document.getElementById('modeBadge');
     const modeText = document.getElementById('modeText');
     if (badge) {
-      badge.className = 'mode-badge ' + (state.system.mode === 'RELAY_ON' ? 'badge-active' : (state.system.mode === 'LOCKOUT' ? 'badge-lockout' : 'badge-idle'));
-      badge.textContent = state.system.mode;
+      badge.className = 'mode-badge ' + (state.system.mode === 'RELAY_ON' ? 'badge-active' : (state.system.mode === 'LOCKOUT' ? 'badge-blue-cooldown' : 'badge-idle'));
+      badge.textContent = state.system.mode === 'LOCKOUT' ? 'COOLDOWN (BLUE)' : state.system.mode;
     }
     if (modeText) {
-      if (state.system.mode === 'RELAY_ON') modeText.textContent = 'Relay Energized';
-      else if (state.system.mode === 'LOCKOUT') modeText.textContent = 'Cooldown Lockout';
-      else modeText.textContent = 'System Ready';
+      if (state.system.mode === 'RELAY_ON') modeText.textContent = 'Relay Energized (7h Countdown)';
+      else if (state.system.mode === 'LOCKOUT') modeText.textContent = 'Days Cooldown (Timer 1 Blue)';
+      else modeText.textContent = 'Cooldown Ended: Green Start Button Ready';
+    }
+
+    // Cooldown Tamper Siren Warning Banner
+    const sirenBanner = document.getElementById('sirenAlertBanner');
+    const sirenText = document.getElementById('sirenAlertText');
+    if (sirenBanner) {
+      if (state.system.sirenActive || state.system.tamperAlert) {
+        sirenBanner.style.display = 'flex';
+        if (sirenText && state.system.sirenRemainingSec !== undefined) {
+          sirenText.textContent = `Touch switch was pressed during Days Cooldown! 1-Minute siren wailing on ESP8266 D8 buzzer (${state.system.sirenRemainingSec}s remaining).`;
+        }
+      } else {
+        sirenBanner.style.display = 'none';
+      }
     }
   }
 
@@ -7596,10 +7800,11 @@ const App = (() => {
     const countLabel = document.getElementById('countdownLabel');
     const countSub = document.getElementById('countdownSubtext');
     const bulbEl = document.getElementById('relayBulb');
+    const clockEl = document.getElementById('digitalClock');
 
     const r = getSelectedRelay();
     const mode = r.mode || state.system.mode;
-    let total = 1, rem = 0, strokeColor = 'url(#cyanGlow)';
+    let total = 1, rem = 0, strokeColor = 'url(#blueGlow)';
 
     if (bulbEl) {
       bulbEl.classList.remove('bulb-charging-active', 'bulb-cooldown', 'bulb-ready', 'bulb-on');
@@ -7608,24 +7813,29 @@ const App = (() => {
     if (mode === 'RELAY_ON') {
       total = r.totalOnSec || state.system.totalOnSec || (state.config.onHours * 3600) || 1;
       rem = r.onRemainingSec !== undefined ? r.onRemainingSec : state.system.onRemainingSec;
-      strokeColor = 'url(#cyanGlow)';
-      if (countLabel) countLabel.textContent = 'CHARGING ACTIVE (8.0h)';
-      if (countSub) countSub.textContent = 'Relay energized. Charging duty countdown in progress.';
+      strokeColor = 'url(#amberGlow)';
+      if (countLabel) countLabel.textContent = `RELAY OFF TIMER (${(r.onHours || 7.0).toFixed(1)}h)`;
+      if (countSub) countSub.textContent = 'Relay energized. Touch D2 switch or click below to turn Relay OFF.';
       if (bulbEl) bulbEl.classList.add('bulb-charging-active', 'bulb-on');
+      if (clockEl) clockEl.classList.remove('clock-blue');
     } else if (mode === 'LOCKOUT') {
+      // User Requirement: Days countdown timer (blue color)
       total = r.totalLockoutSec || state.system.totalLockoutSec || (state.config.lockoutDays * 86400) || 1;
       rem = r.lockoutRemainingSec !== undefined ? r.lockoutRemainingSec : state.system.lockoutRemainingSec;
-      strokeColor = 'url(#amberGlow)';
-      if (countLabel) countLabel.textContent = 'COOLDOWN / RESTING (7.0d)';
-      if (countSub) countSub.textContent = 'Charger resting. Charging button locked until timer reaches zero.';
+      strokeColor = 'url(#blueGlow)';
+      if (countLabel) countLabel.textContent = `DAYS COOLDOWN TIMER (BLUE)`;
+      if (countSub) countSub.textContent = 'Days cooldown active. Start button locked. (Touch D2 during cooldown triggers 1-min siren).';
       if (bulbEl) bulbEl.classList.add('bulb-cooldown');
+      if (clockEl) clockEl.classList.add('clock-blue');
     } else {
-      total = (r.onHours || state.config.onHours || 8.0) * 3600;
+      // Cooldown ended: Start button of relay turns GREEN!
+      total = (r.onHours || state.config.onHours || 7.0) * 3600;
       rem = 0;
       strokeColor = 'url(#emeraldGlow)';
-      if (countLabel) countLabel.textContent = 'CHARGER READY';
-      if (countSub) countSub.textContent = 'Cooldown complete! Tap button below to start 8.0h charging.';
+      if (countLabel) countLabel.textContent = 'COOLDOWN ENDED - READY';
+      if (countSub) countSub.textContent = 'Cooldown finished! Press GREEN button or touch D2 switch to turn Relay ON for 7.0 hours.';
       if (bulbEl) bulbEl.classList.add('bulb-ready');
+      if (clockEl) clockEl.classList.remove('clock-blue');
     }
 
     if (progressCircle) {
@@ -7637,8 +7847,7 @@ const App = (() => {
     }
 
     if (mode === 'IDLE') {
-      // In ready mode, show the configured charge duration ready to start (e.g. 00d : 08h : 00m : 00s)
-      const chargeSec = (r.onHours || state.config.onHours || 8.0) * 3600;
+      const chargeSec = (r.onHours || state.config.onHours || 7.0) * 3600;
       updateClock(chargeSec);
     } else {
       updateClock(rem);
@@ -7721,24 +7930,24 @@ const App = (() => {
         btnTrigger.className = 'glass-button btn-accent btn-locked';
         if (trgText) trgText.textContent = 'Controls Disabled (Guest Mode)';
       } else if (isRelayOn) {
-        // Charging duty active: button allows emergency/immediate shutdown
+        // Relay OFF Timer running: button allows emergency / touch cutoff
         btnTrigger.disabled = false;
         btnTrigger.className = 'glass-button btn-danger';
-        if (trgText) trgText.textContent = '🛑 Stop Charging / Turn Relay OFF Now';
+        if (trgText) trgText.textContent = '🛑 TURN OFF RELAY (Touch D2 / Click)';
       } else if (isLockout) {
-        // 7-day cooldown running: button is strictly DISABLED
+        // Days cooldown running: button is strictly DISABLED
         btnTrigger.disabled = true;
         btnTrigger.className = 'glass-button btn-accent btn-locked';
-        if (trgText) trgText.textContent = '🔒 Charging Locked (Cooldown in Progress)';
+        if (trgText) trgText.textContent = '🔒 Locked (Days Cooldown in Progress)';
       } else if (role === 'guarded_operator') {
         btnTrigger.disabled = false;
-        btnTrigger.className = 'glass-button btn-accent btn-ready-pulse';
-        if (trgText) trgText.textContent = '⚡ Request 1-Time Charging (Mahi)';
+        btnTrigger.className = 'glass-button btn-green-start';
+        if (trgText) trgText.textContent = '⚡ Request 1-Time Start (Mahi)';
       } else {
-        // Cooldown finished (READY): button is ACTIVE & ENABLED!
+        // Cooldown finished: Start button turns VIBRANT GREEN!
         btnTrigger.disabled = false;
-        btnTrigger.className = 'glass-button btn-accent btn-ready-pulse';
-        if (trgText) trgText.textContent = '⚡ Start 8.0h Charging Cycle Now';
+        btnTrigger.className = 'glass-button btn-green-start';
+        if (trgText) trgText.textContent = `⚡ START RELAY (${(r.onHours || 7.0).toFixed(0)} HOURS)`;
       }
     }
 
@@ -7748,24 +7957,44 @@ const App = (() => {
 
     if (btnReset) {
       btnReset.disabled = (role !== 'admin') || !isLockout;
-      btnReset.title = isLockout ? "Admin: Skip 7-Day Cooldown" : "Lockout not active";
+      btnReset.title = isLockout ? "Admin: Skip Days Cooldown" : "Lockout not active";
     }
 
     if (btnToggle && toggleText) {
       if (isRelayOn) {
         btnToggle.className = 'glass-button btn-power-toggle is-active btn-danger';
-        toggleText.textContent = 'Turn Relay OFF';
+        toggleText.textContent = '🛑 Turn Relay OFF';
         btnToggle.disabled = (role === 'guest_analytics');
       } else if (isLockout) {
         btnToggle.className = 'glass-button btn-power-toggle btn-locked';
-        toggleText.textContent = 'Charging Locked (Cooldown)';
+        toggleText.textContent = '🔒 Locked (Days Cooldown)';
         btnToggle.disabled = (role !== 'admin');
       } else {
-        btnToggle.className = 'glass-button btn-power-toggle btn-ready-pulse';
-        toggleText.textContent = 'Start Charging (Relay ON)';
+        btnToggle.className = 'glass-button btn-power-toggle btn-green-start';
+        toggleText.textContent = `⚡ Start Relay (${(r.onHours || 7.0).toFixed(0)}h)`;
         btnToggle.disabled = (role === 'guest_analytics');
       }
     }
+  }
+
+  async function silenceSiren() {
+    showToast('Silencing 1-minute siren...', 'info');
+    if (state.connectionMode === 'cloud') {
+      await sendCloudCommand({ action: 'SILENCE_SIREN', requestedBy: state.currentUser ? state.currentUser.username : 'USER_APP' });
+    } else {
+      try {
+        await fetch('/api/relay/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'silence_siren' })
+        });
+      } catch (e) {
+        console.warn('Local silence error:', e);
+      }
+    }
+    state.system.sirenActive = false;
+    state.system.tamperAlert = false;
+    updateUI();
   }
 
   function updateAnalyticsDisplay() {
@@ -7876,6 +8105,7 @@ const App = (() => {
     clearAllNotifications,
     testBuzzerSound,
     triggerAckHandshake,
+    silenceSiren,
     // Live Console
     setConsoleFilter,
     toggleConsoleStreaming,

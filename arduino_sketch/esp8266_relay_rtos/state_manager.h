@@ -68,10 +68,20 @@ public:
   bool updateRelay(uint8_t relayId, const char* name, int8_t pin, uint8_t activeLevel, float onHours, float lockoutDays, String& errorMsg);
   bool deleteRelay(uint8_t relayId, String& errorMsg);
 
-  // Hardware Buzzer Feedback on NodeMCU D8 (GPIO15)
+  // Hardware Buzzer Feedback on NodeMCU D8 (GPIO15) - High & Low Pitch Siren
   void soundBuzzer(bool turningOn);
-  void soundHazardAlarm(bool starting); // Big 3-beep fire/hazard alarm on relay start or stop
-  void soundAckBuzzer();                // 3-beep audio acknowledge confirmation
+  void soundHazardAlarm(bool starting); // Big 3-dual-tone high/low fire/hazard alarm on relay start or stop
+  void soundAckBuzzer();                // 3-tone audio acknowledge confirmation
+  void triggerOneMinuteSiren();         // 1-minute high/low pitch siren for cooldown tamper
+  void stopSiren();                     // Silence siren immediately
+  void updateSiren();                   // Non-blocking pitch alternator and 60s timeout
+  bool isSirenActive() const { return _sirenActive; }
+  uint32_t getSirenRemainingSec() const;
+
+  // Security Alert for Firebase & UI
+  bool hasPendingAlert() const { return _hasPendingAlert; }
+  void clearPendingAlert() { _hasPendingAlert = false; }
+  const char* getPendingAlertMsg() const { return _alertMsg; }
 
   // System & Wireless Log
   void addSystemLog(const char* tag, const char* msg);
@@ -112,6 +122,14 @@ private:
   bool _lastTouchReading;
   unsigned long _lastDebounceTime;
   bool _touchTriggered;
+
+  // Siren State Machine
+  bool _sirenActive;
+  unsigned long _sirenStartMillis;
+  unsigned long _sirenLastToggleMillis;
+  bool _sirenPitchHigh;
+  bool _hasPendingAlert;
+  char _alertMsg[80];
 
   // Persistence timing
   unsigned long _lastPersistMillis;
