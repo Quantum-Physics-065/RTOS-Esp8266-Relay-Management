@@ -188,6 +188,27 @@ public class WebAppInterface {
         return prefs.getString(KEY_ESP_HOST, "http://192.168.4.1");
     }
 
+    /**
+     * Sync live telemetry & selected metric to Android 4x4 Home Screen Widget (Req 7)
+     */
+    @JavascriptInterface
+    public void syncWidgetData(String metric, String primaryLabel, String primaryValue,
+                               String primarySub, String extraBank, String olaEnergy, String hwStatus) {
+        try {
+            prefs.edit()
+                .putString("widget_metric", metric != null ? metric : "all_4x4")
+                .putString("widget_primary_label", primaryLabel != null ? primaryLabel : "COUNTDOWN")
+                .putString("widget_primary_value", primaryValue != null ? primaryValue : "00:00:00")
+                .putString("widget_primary_sub", primarySub != null ? primarySub : "Ready")
+                .putString("widget_extra_bank", extraBank != null ? extraBank : "0.0 hrs")
+                .putString("widget_ola_energy", olaEnergy != null ? olaEnergy : "7.0 hrs/wk")
+                .putString("widget_hw_status", hwStatus != null ? hwStatus : "READY")
+                .apply();
+            CyberRelayWidgetProvider.refreshAllWidgets(context);
+        } catch (Exception ignored) {
+        }
+    }
+
     private String escapeJson(String s) {
         if (s == null) return "";
         return s.replace("\\", "\\\\")

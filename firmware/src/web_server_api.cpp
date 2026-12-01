@@ -309,8 +309,10 @@ void WebServerAPI::handlePostControl() {
     return;
   }
 
-  // Tier 2: Mahi_Gajjar requires 1-time token, EXCEPT when starting/stopping an Admin-approved Extra Time Bank!
+  // Tier 2: Mahi_Gajjar requires 1-time token ONLY when locked without Extra Time;
+  // Starting in IDLE, starting/pausing Admin-approved Extra Time, or Virtual D2 Touch fallback is permitted cleanly!
   bool isExtraAction = (strcmp(action, "start_extra_time") == 0 && stateManager.getExtraTimeRemainingSec() > 0) ||
+                       (strcmp(action, "virtual_touch") == 0) ||
                        (strcmp(action, "cancel") == 0);
   if (strcmp(userRole, "guarded_operator") == 0 && !isExtraAction) {
     if (!oneTimeToken || strlen(oneTimeToken) == 0) {
@@ -445,6 +447,46 @@ void WebServerAPI::handlePostControl() {
     } else {
       sendError(400, "No remaining extra time available or relay is already active");
     }
+  }
+  else if (strcmp(action, "virtual_touch") == 0) {
+    const char* byUser = doc["requestedBy"] | "APP_TOUCH";
+    if (stateManager.triggerVirtualTouch(byUser)) {
+      sendJsonResponse(200, "{\"success\":true,\"message\":\"Virtual D2 Touch Switch executed!\"}");
+    } else {
+      sendError(400, "Relay is in Lockout Cooldown with 0 Extra Time available");
+    }
+  }
+  else if (strcmp(action, "set_extra_time") == 0 || strcmp(action, "reduce_extra_time") == 0) {
+    if (strcmp(userRole, "admin") != 0) {
+      sendError(403, "Only Super Administrator can modify Extra Time Bank.");
+      return;
+    }
+    int mins = doc["minutes"] | -1;
+    if (mins < 0 && doc.containsKey("hours")) {
+      mins = (int)((doc["hours"] | 0.0f) * 60.0f);
+    }
+    if (mins < 0) mins = 0;
+    const char* byUser = doc["requestedBy"] | "Yash_Gajjar";
+    if (stateManager.setExtraTime((uint16_t)mins, byUser)) {
+      StaticJsonDocument<160> resp;
+      resp["success"] = true;
+      resp["message"] = (mins == 0) ? String("Extra Time stopped & cleared immediately!") : (String("Extra Time updated to ") + String(mins / 60.0f, 2) + "h");
+      String out;
+      serializeJson(resp, out);
+      sendJsonResponse(200, out);
+    } else {
+      sendError(400, "Invalid minutes for Extra Time update (0-720)");
+    }
+  }
+  else if (strcmp(action, "clear_extra_time") == 0) {
+    if (strcmp(userRole, "admin") != 0) {
+      sendError(403, "Only Super Administrator can stop & clear Extra Time Bank.");
+      return;
+    }
+    const char* byUser = doc["requestedBy"] | "Yash_Gajjar";
+    bool stopRelay = doc["stopRelay"] | true;
+    stateManager.clearExtraTime(byUser, stopRelay);
+    sendJsonResponse(200, "{\"success\":true,\"message\":\"Extra Time stopped & cleared immediately!\"}");
   }
   else if (strcmp(action, "sync_time") == 0) {
     uint32_t epoch = doc["epoch"] | 0;

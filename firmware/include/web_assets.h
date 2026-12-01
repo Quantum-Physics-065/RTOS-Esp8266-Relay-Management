@@ -3750,401 +3750,6 @@ textarea,
   margin-top: 14px;
 }
 
-/* ========================================================================= */
-/* 1. MOBILE SCREEN BUTTON OVERFLOW & LAYOUT CONTAINMENT FIXES (REQ 1)       */
-/* ========================================================================= */
-html,
-body,
-.app-shell,
-.app-main-content,
-.views-container,
-.view-page,
-.grid-card {
-  max-width: 100% !important;
-  overflow-x: hidden !important;
-}
-
-.glass-button {
-  max-width: 100%;
-  box-sizing: border-box;
-  white-space: normal;
-  word-break: break-word;
-  text-align: center;
-  line-height: 1.25;
-}
-
-.extend-chips-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)) !important;
-  gap: 8px;
-}
-
-.extend-custom-row {
-  display: flex;
-  flex-wrap: wrap !important;
-  align-items: stretch;
-  gap: 8px;
-}
-
-.extend-custom-row input {
-  flex: 1 1 130px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.extend-custom-row button {
-  flex: 1 1 140px;
-  white-space: normal !important;
-}
-
-@media (max-width: 680px) {
-  .views-container {
-    padding: 12px 10px 28px !important;
-  }
-
-  .grid-card {
-    padding: 16px 12px !important;
-    gap: 14px !important;
-  }
-
-  .card-header {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .action-buttons-group .glass-button {
-    width: 100%;
-    padding: 11px 12px;
-    font-size: 0.85rem;
-  }
-
-  .modal-card {
-    width: calc(100vw - 20px) !important;
-    max-width: 96vw !important;
-    max-height: 90vh;
-    overflow-y: auto;
-    padding: 16px 14px !important;
-  }
-
-  .modal-actions {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .modal-actions .glass-button {
-    flex: 1 1 120px;
-  }
-
-  .terminal-prompt-form {
-    flex-wrap: wrap;
-  }
-
-  .extend-custom-row {
-    flex-direction: column;
-  }
-
-  .extend-custom-row input,
-  .extend-custom-row button {
-    width: 100%;
-    flex: 1 1 auto;
-  }
-}
-
-/* ========================================================================= */
-/* 2. EV SCOOTER EMBLEM, EXTRA TIME BANK & OLA 4kWh ENERGY CARDS (REQ 3,8,9) */
-/* ========================================================================= */
-.ev-scooter-badge {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(6, 182, 212, 0.25)) !important;
-  border: 1px solid rgba(0, 245, 160, 0.45) !important;
-  color: #34d399 !important;
-  box-shadow: 0 0 22px rgba(0, 245, 160, 0.3);
-}
-
-.extra-bank-card {
-  border: 1px solid rgba(16, 185, 129, 0.45) !important;
-  background: linear-gradient(145deg, rgba(16, 185, 129, 0.12), rgba(6, 182, 212, 0.08)) !important;
-}
-
-.extra-bank-clock-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.extra-bank-timer {
-  font-family: var(--font-mono);
-  font-size: 1.55rem;
-  font-weight: 800;
-  color: #34d399;
-  text-shadow: 0 0 18px rgba(52, 211, 153, 0.45);
-}
-
-.extra-bank-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-}
-
-.extra-offline-tag {
-  font-size: 0.7rem;
-  color: #67e8f9;
-  font-family: var(--font-mono);
-}
-
-.extra-bank-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.extra-bank-actions .glass-button {
-  flex: 1 1 200px;
-}
-
-.ola-energy-card {
-  border-color: rgba(56, 189, 248, 0.3) !important;
-}
-
-.ola-formula-strip {
-  margin-top: 10px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: rgba(6, 182, 212, 0.1);
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  font-size: 0.8rem;
-  color: #bae6fd;
-  text-align: center;
-}
-
-/* Theme Selector Pill / Controls */
-.sidebar-theme-box {
-  margin-bottom: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.theme-picker-label {
-  font-size: 0.68rem;
-  font-family: var(--font-mono);
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.theme-mini-select {
-  padding: 6px 10px !important;
-  font-size: 0.74rem !important;
-  border-radius: 10px !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-  color: var(--text-primary) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  max-width: 100%;
-}
-
-/* ========================================================================= */
-/* 3. MOVING 3 FLOATING BALLS & MULTIPLE THEMES (REQ 6)                      */
-/* (Default Obsidian Amber theme remains untouched!)                         */
-/* ========================================================================= */
-.liquid-orbs-layer {
-  display: none;
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.liquid-orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(36px);
-  opacity: 0.78;
-  will-change: transform, border-radius;
-}
-
-.liquid-orb-1 {
-  width: 340px;
-  height: 340px;
-  top: -60px;
-  left: -40px;
-  background: radial-gradient(circle at 30% 30%, #38bdf8, #2563eb);
-  animation: floatOrb1 14s ease-in-out infinite alternate;
-}
-
-.liquid-orb-2 {
-  width: 380px;
-  height: 380px;
-  bottom: -70px;
-  right: -50px;
-  background: radial-gradient(circle at 35% 35%, #a855f7, #ec4899);
-  animation: floatOrb2 18s ease-in-out infinite alternate;
-}
-
-.liquid-orb-3 {
-  width: 280px;
-  height: 280px;
-  top: 38%;
-  left: 35%;
-  background: radial-gradient(circle at 40% 40%, #10b981, #06b6d4);
-  animation: floatOrb3 16s ease-in-out infinite alternate;
-}
-
-@keyframes floatOrb1 {
-  0% { transform: translate(0, 0) scale(1); border-radius: 50%; }
-  50% { transform: translate(45vw, 22vh) scale(1.18); border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; }
-  100% { transform: translate(18vw, 55vh) scale(0.95); border-radius: 55% 45% 40% 60%; }
-}
-
-@keyframes floatOrb2 {
-  0% { transform: translate(0, 0) scale(1); border-radius: 50%; }
-  50% { transform: translate(-42vw, -28vh) scale(1.22); border-radius: 58% 42% 37% 63% / 56% 41% 59% 44%; }
-  100% { transform: translate(-15vw, -55vh) scale(1.05); border-radius: 46% 54% 52% 48%; }
-}
-
-@keyframes floatOrb3 {
-  0% { transform: translate(-10vw, -10vh) scale(0.9); }
-  50% { transform: translate(22vw, 18vh) scale(1.25); }
-  100% { transform: translate(-24vw, 24vh) scale(1.02); }
-}
-
-/* THEME A: Apple Liquid Glass (70% Transparent + 3 Moving Orbs + High Animation) */
-body.theme-liquid-glass {
-  background: linear-gradient(135deg, #060d1f 0%, #0d1d42 52%, #081229 100%) !important;
-  --accent-cyan: #38bdf8;
-  --accent-amber: #60a5fa;
-  --border-subtle: rgba(255, 255, 255, 0.24);
-}
-
-body.theme-liquid-glass .liquid-orbs-layer {
-  display: block;
-}
-
-body.theme-liquid-glass .glass-card,
-body.theme-liquid-glass .app-sidebar,
-body.theme-liquid-glass .main-top-bar,
-body.theme-liquid-glass .modal-card {
-  background: rgba(15, 23, 42, 0.30) !important; /* 70% Transparent Apple Liquid Glass */
-  backdrop-filter: blur(28px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.28) !important;
-  box-shadow:
-    0 20px 44px rgba(0, 0, 0, 0.42),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.12) !important;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, background 0.35s ease !important;
-}
-
-body.theme-liquid-glass .glass-card:hover {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.16) !important;
-  box-shadow:
-    0 26px 56px rgba(14, 165, 233, 0.25),
-    inset 0 2px 2px rgba(255, 255, 255, 0.55) !important;
-}
-
-body.theme-liquid-glass .glass-button {
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease !important;
-}
-
-body.theme-liquid-glass .glass-button:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
-body.theme-liquid-glass .hw-tile,
-body.theme-liquid-glass .metric-box,
-body.theme-liquid-glass .clock-schedule-bar {
-  background: rgba(255, 255, 255, 0.10) !important;
-  border-color: rgba(255, 255, 255, 0.20) !important;
-}
-
-body.theme-liquid-glass .view-page.active {
-  animation: liquidViewBounce 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes liquidViewBounce {
-  0% { opacity: 0; transform: translateY(14px) scale(0.985); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-/* THEME B: Ola EV Hyper-Mint (Electric Mint + Cyan Orbs) */
-body.theme-ola-neon {
-  background: #030b09 !important;
-  --accent-cyan: #00f5a0;
-  --accent-amber: #00d9f5;
-  --border-glow: rgba(0, 245, 160, 0.35);
-}
-
-body.theme-ola-neon .liquid-orbs-layer {
-  display: block;
-}
-
-body.theme-ola-neon .liquid-orb-1 {
-  background: radial-gradient(circle, #00f5a0, #059669);
-  opacity: 0.45;
-}
-
-body.theme-ola-neon .liquid-orb-2 {
-  background: radial-gradient(circle, #00d9f5, #0284c7);
-  opacity: 0.42;
-}
-
-body.theme-ola-neon .liquid-orb-3 {
-  background: radial-gradient(circle, #34d399, #06b6d4);
-  opacity: 0.38;
-}
-
-body.theme-ola-neon .glass-card {
-  background: rgba(6, 20, 16, 0.55) !important;
-  backdrop-filter: blur(22px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
-  border-color: rgba(0, 245, 160, 0.25) !important;
-}
-
-/* THEME C: Midnight Violet Prism */
-body.theme-midnight-violet {
-  background: #090514 !important;
-  --accent-cyan: #c084fc;
-  --accent-amber: #f472b6;
-}
-
-body.theme-midnight-violet .liquid-orbs-layer {
-  display: block;
-}
-
-body.theme-midnight-violet .liquid-orb-1 {
-  background: radial-gradient(circle, #a855f7, #6d28d9);
-  opacity: 0.5;
-}
-
-body.theme-midnight-violet .liquid-orb-2 {
-  background: radial-gradient(circle, #ec4899, #be185d);
-  opacity: 0.45;
-}
-
-body.theme-midnight-violet .liquid-orb-3 {
-  background: radial-gradient(circle, #6366f1, #38bdf8);
-  opacity: 0.4;
-}
-
-body.theme-midnight-violet .glass-card {
-  background: rgba(20, 12, 38, 0.45) !important;
-  backdrop-filter: blur(22px) saturate(170%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
-  border-color: rgba(192, 132, 252, 0.25) !important;
-}
-
-
-
-
-
 /* -----------------------------------------------------------------------------
  * INTERACTIVE LIVE CONSOLE
  * -------------------------------------------------------------------------- */
@@ -4606,7 +4211,7 @@ body.theme-midnight-violet .glass-card {
 }
 
 /* ========================================================================= */
-/* 1. MOBILE SCREEN BUTTON OVERFLOW & LAYOUT CONTAINMENT FIXES (REQ 1)       */
+/* 1. MOBILE SCREEN BUTTON OVERFLOW, TOPBAR FIT & MODE COLORS (REQ 1, 3)    */
 /* ========================================================================= */
 html,
 body,
@@ -4616,7 +4221,7 @@ body,
 .view-page,
 .grid-card {
   max-width: 100% !important;
-  overflow-x: hidden !important;
+  overflow-x: clip !important;
 }
 
 .glass-button {
@@ -4626,6 +4231,43 @@ body,
   word-break: break-word;
   text-align: center;
   line-height: 1.25;
+}
+
+/* Topbar AP & Cloud Yellow-to-Green Active/Connected Badges (Req 3) */
+.mode-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 4px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.mode-btn.state-connecting,
+.mode-btn.active.state-connecting {
+  background: linear-gradient(135deg, #facc15, #eab308) !important;
+  color: #111827 !important;
+  font-weight: 800;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.55) !important;
+  border: 1px solid rgba(254, 240, 138, 0.85) !important;
+}
+
+.mode-btn.state-connected,
+.mode-btn.active.state-connected {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: #ffffff !important;
+  font-weight: 800;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.6) !important;
+  border: 1px solid rgba(110, 231, 183, 0.9) !important;
 }
 
 .extend-chips-grid {
@@ -4642,7 +4284,7 @@ body,
 }
 
 .extend-custom-row input {
-  flex: 1 1 130px;
+  flex: 1 1 120px;
   min-width: 0;
   max-width: 100%;
 }
@@ -4653,6 +4295,52 @@ body,
 }
 
 @media (max-width: 680px) {
+  .main-top-bar {
+    padding: 6px 8px !important;
+    height: auto !important;
+    min-height: 50px;
+    gap: 6px !important;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+  }
+
+  .top-bar-left {
+    gap: 6px !important;
+    flex: 1 1 auto;
+    min-width: 0 !important;
+  }
+
+  .view-heading-group h1 {
+    font-size: 0.9rem !important;
+  }
+
+  .top-bar-right {
+    gap: 4px !important;
+    flex-wrap: nowrap !important;
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
+
+  .conn-mode-switcher {
+    padding: 2px !important;
+    flex-shrink: 0;
+  }
+
+  .mode-btn {
+    padding: 4px 7px !important;
+    font-size: 0.66rem !important;
+  }
+
+  .status-pill,
+  .conn-status-pill {
+    padding: 4px 7px !important;
+    font-size: 0.64rem !important;
+    max-width: 118px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .views-container {
     padding: 12px 10px 28px !important;
   }
@@ -4699,6 +4387,7 @@ body,
   }
 
   .extend-custom-row input,
+  .extend-custom-row select,
   .extend-custom-row button {
     width: 100%;
     flex: 1 1 auto;
@@ -4706,13 +4395,43 @@ body,
 }
 
 /* ========================================================================= */
-/* 2. EV SCOOTER EMBLEM, EXTRA TIME BANK & OLA 4kWh ENERGY CARDS (REQ 3,8,9) */
+/* 2. BIG WHITE EV LOGO, DUAL-START, EXTRA BANK & 4x4 WIDGET (REQ 2,4,5,7,9) */
 /* ========================================================================= */
-.ev-scooter-badge {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(6, 182, 212, 0.25)) !important;
-  border: 1px solid rgba(0, 245, 160, 0.45) !important;
-  color: #34d399 !important;
-  box-shadow: 0 0 22px rgba(0, 245, 160, 0.3);
+.ev-white-logo {
+  background: #ffffff !important;
+  border: 2px solid rgba(16, 185, 129, 0.65) !important;
+  border-radius: 18px !important;
+  padding: 5px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 18px rgba(0, 230, 118, 0.28) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-logo-badge.ev-white-logo {
+  width: 74px !important;
+  height: 74px !important;
+}
+
+.brand-icon.ev-white-logo {
+  width: 46px !important;
+  height: 46px !important;
+}
+
+.ev-white-logo svg {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.dual-start-banner {
+  font-size: 0.76rem;
+  color: #a5f3fc;
+  background: rgba(6, 182, 212, 0.10);
+  border: 1px dashed rgba(34, 211, 238, 0.35);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  text-align: center;
 }
 
 .extra-bank-card {
@@ -4761,6 +4480,21 @@ body,
   flex: 1 1 200px;
 }
 
+.extra-admin-controls {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.52);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+}
+
+.btn-chip-danger {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(239, 68, 68, 0.6) !important;
+  color: #fca5a5 !important;
+  font-weight: 700;
+}
+
 .ola-energy-card {
   border-color: rgba(56, 189, 248, 0.3) !important;
 }
@@ -4774,6 +4508,55 @@ body,
   font-size: 0.8rem;
   color: #bae6fd;
   text-align: center;
+}
+
+/* 4x4 App Extension Widget Grid (Req 7) */
+.widget-4x4-card {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+.widget-4x4-board {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  cursor: pointer;
+}
+
+.w4-cell {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.w4-cell:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-cyan);
+}
+
+.w4-lbl {
+  font-size: 0.62rem;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.w4-val {
+  font-size: 1.05rem;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  color: var(--accent-cyan);
+  word-break: break-word;
+}
+
+.w4-sub {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
 }
 
 /* Theme Selector Pill / Controls */
@@ -4796,14 +4579,14 @@ body,
   padding: 6px 10px !important;
   font-size: 0.74rem !important;
   border-radius: 10px !important;
-  background: rgba(255, 255, 255, 0.06) !important;
+  background: rgba(15, 23, 42, 0.65) !important;
   color: var(--text-primary) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
   max-width: 100%;
 }
 
 /* ========================================================================= */
-/* 3. MOVING 3 FLOATING BALLS & MULTIPLE THEMES (REQ 6)                      */
+/* 3. MULTI-THEME ENGINE (REQ 6, 8)                                          */
 /* (Default Obsidian Amber theme remains untouched!)                         */
 /* ========================================================================= */
 .liquid-orbs-layer {
@@ -4819,7 +4602,7 @@ body,
   position: absolute;
   border-radius: 50%;
   filter: blur(36px);
-  opacity: 0.78;
+  opacity: 0.72;
   will-change: transform, border-radius;
 }
 
@@ -4868,65 +4651,43 @@ body,
   100% { transform: translate(-24vw, 24vh) scale(1.02); }
 }
 
-/* THEME A: Apple Liquid Glass (70% Transparent + 3 Moving Orbs + High Animation) */
+/* THEME A: Full Transparent Glass — NO Background Circles, Clear Frosted Glass (Req 6) */
 body.theme-liquid-glass {
-  background: linear-gradient(135deg, #060d1f 0%, #0d1d42 52%, #081229 100%) !important;
+  background: linear-gradient(160deg, rgba(6, 12, 24, 0.42) 0%, rgba(12, 20, 38, 0.36) 100%) !important;
   --accent-cyan: #38bdf8;
   --accent-amber: #60a5fa;
-  --border-subtle: rgba(255, 255, 255, 0.24);
+  --border-subtle: rgba(255, 255, 255, 0.28);
 }
 
-body.theme-liquid-glass .liquid-orbs-layer {
-  display: block;
+body.theme-liquid-glass .liquid-orbs-layer,
+body.theme-liquid-glass .ambient-glow {
+  display: none !important;
 }
 
 body.theme-liquid-glass .glass-card,
 body.theme-liquid-glass .app-sidebar,
 body.theme-liquid-glass .main-top-bar,
 body.theme-liquid-glass .modal-card {
-  background: rgba(15, 23, 42, 0.30) !important; /* 70% Transparent Apple Liquid Glass */
-  backdrop-filter: blur(28px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: blur(20px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(165%) !important;
   border: 1px solid rgba(255, 255, 255, 0.28) !important;
   box-shadow:
-    0 20px 44px rgba(0, 0, 0, 0.42),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.12) !important;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, background 0.35s ease !important;
-}
-
-body.theme-liquid-glass .glass-card:hover {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.16) !important;
-  box-shadow:
-    0 26px 56px rgba(14, 165, 233, 0.25),
-    inset 0 2px 2px rgba(255, 255, 255, 0.55) !important;
-}
-
-body.theme-liquid-glass .glass-button {
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease !important;
-}
-
-body.theme-liquid-glass .glass-button:active:not(:disabled) {
-  transform: scale(0.96);
+    0 16px 36px rgba(0, 0, 0, 0.30),
+    inset 0 1px 1px rgba(255, 255, 255, 0.40) !important;
+  transition: transform 0.3s ease, background 0.3s ease !important;
 }
 
 body.theme-liquid-glass .hw-tile,
 body.theme-liquid-glass .metric-box,
-body.theme-liquid-glass .clock-schedule-bar {
-  background: rgba(255, 255, 255, 0.10) !important;
-  border-color: rgba(255, 255, 255, 0.20) !important;
+body.theme-liquid-glass .clock-schedule-bar,
+body.theme-liquid-glass .w4-cell {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
 }
 
-body.theme-liquid-glass .view-page.active {
-  animation: liquidViewBounce 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes liquidViewBounce {
-  0% { opacity: 0; transform: translateY(14px) scale(0.985); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+body.theme-liquid-glass .main-top-bar {
+  background: rgba(12, 18, 32, 0.35) !important;
 }
 
 /* THEME B: Ola EV Hyper-Mint (Electric Mint + Cyan Orbs) */
@@ -4957,13 +4718,13 @@ body.theme-ola-neon .liquid-orb-3 {
 }
 
 body.theme-ola-neon .glass-card {
-  background: rgba(6, 20, 16, 0.55) !important;
-  backdrop-filter: blur(22px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
-  border-color: rgba(0, 245, 160, 0.25) !important;
+  background: rgba(6, 20, 16, 0.65) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border-color: rgba(0, 245, 160, 0.28) !important;
 }
 
-/* THEME C: Midnight Violet Prism */
+/* THEME C: Midnight Prism (Fixed Header Button Contrast & Compositing — Req 8) */
 body.theme-midnight-violet {
   background: #090514 !important;
   --accent-cyan: #c084fc;
@@ -4976,25 +4737,110 @@ body.theme-midnight-violet .liquid-orbs-layer {
 
 body.theme-midnight-violet .liquid-orb-1 {
   background: radial-gradient(circle, #a855f7, #6d28d9);
-  opacity: 0.5;
+  opacity: 0.46;
 }
 
 body.theme-midnight-violet .liquid-orb-2 {
   background: radial-gradient(circle, #ec4899, #be185d);
-  opacity: 0.45;
+  opacity: 0.40;
 }
 
 body.theme-midnight-violet .liquid-orb-3 {
   background: radial-gradient(circle, #6366f1, #38bdf8);
-  opacity: 0.4;
+  opacity: 0.36;
 }
 
 body.theme-midnight-violet .glass-card {
-  background: rgba(20, 12, 38, 0.45) !important;
-  backdrop-filter: blur(22px) saturate(170%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
-  border-color: rgba(192, 132, 252, 0.25) !important;
+  background: rgba(20, 12, 38, 0.68) !important;
+  backdrop-filter: blur(18px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+  border-color: rgba(192, 132, 252, 0.32) !important;
 }
+
+body.theme-midnight-violet .main-top-bar {
+  background: rgba(18, 10, 36, 0.96) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid rgba(192, 132, 252, 0.45) !important;
+  z-index: 120 !important;
+}
+
+body.theme-midnight-violet .btn-toggle-sidebar,
+body.theme-midnight-violet .conn-mode-switcher,
+body.theme-midnight-violet .btn-quick-log,
+body.theme-midnight-violet .diag-pill,
+body.theme-midnight-violet #connStatusPill {
+  background: rgba(46, 26, 84, 0.92) !important;
+  color: #f5d0fe !important;
+  border: 1px solid rgba(192, 132, 252, 0.55) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+body.theme-midnight-violet .mode-btn:not(.state-connecting):not(.state-connected) {
+  background: rgba(30, 18, 56, 0.85) !important;
+  color: #e9d5ff !important;
+}
+
+/* THEME D: Hacker Terminal / Matrix Cyber Grid (Req 8) */
+body.theme-hacker {
+  background-color: #020602 !important;
+  background-image:
+    linear-gradient(rgba(0, 255, 65, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 65, 0.06) 1px, transparent 1px) !important;
+  background-size: 24px 24px !important;
+  --accent-cyan: #00ff41;
+  --accent-amber: #22c55e;
+  --text-primary: #dcfce7;
+  --text-secondary: #86efac;
+  --text-muted: #4ade80;
+  --border-subtle: rgba(0, 255, 65, 0.32);
+  font-family: var(--font-mono) !important;
+}
+
+body.theme-hacker .liquid-orbs-layer {
+  display: none !important;
+}
+
+body.theme-hacker .glass-card,
+body.theme-hacker .app-sidebar,
+body.theme-hacker .modal-card {
+  background: rgba(2, 14, 5, 0.90) !important;
+  border: 1px solid rgba(0, 255, 65, 0.42) !important;
+  box-shadow: 0 0 22px rgba(0, 255, 65, 0.14), inset 0 0 12px rgba(0, 255, 65, 0.06) !important;
+  backdrop-filter: none !important;
+}
+
+body.theme-hacker .main-top-bar {
+  background: rgba(2, 12, 4, 0.96) !important;
+  border-bottom: 1px solid #00ff41 !important;
+  backdrop-filter: none !important;
+}
+
+body.theme-hacker .btn-toggle-sidebar,
+body.theme-hacker .conn-mode-switcher,
+body.theme-hacker .btn-quick-log,
+body.theme-hacker .diag-pill,
+body.theme-hacker .w4-cell,
+body.theme-hacker .hw-tile,
+body.theme-hacker .metric-box {
+  background: rgba(0, 24, 8, 0.92) !important;
+  border-color: rgba(0, 255, 65, 0.45) !important;
+  color: #4ade80 !important;
+}
+
+body.theme-hacker .digital-clock,
+body.theme-hacker .extra-bank-timer,
+body.theme-hacker .w4-val {
+  color: #00ff41 !important;
+  text-shadow: 0 0 12px rgba(0, 255, 65, 0.65) !important;
+}
+
+body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-connecting) {
+  border-color: rgba(0, 255, 65, 0.5) !important;
+  color: #dcfce7 !important;
+}
+
 
 
 
@@ -5021,16 +4867,18 @@ body.theme-midnight-violet .glass-card {
   <div id="loginSection" class="auth-wrapper">
     <div class="auth-card glass-card">
 
-      <!-- Brand & Header (Modern Ola EV Scooter Emblem) -->
+      <!-- Brand & Header (Large White-Background EV Bike Emblem, Req 2) -->
       <div class="auth-brand">
-        <div class="auth-logo-badge ev-scooter-badge">
-          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="16" cy="46" r="8" />
-            <circle cx="48" cy="46" r="8" />
-            <path d="M16 46h12l8-16h9l5 16" />
-            <path d="M40 18h7l3 12" />
-            <path d="M22 30h15" />
-            <path d="M32 10l-5 9h6l-4 9" stroke="#00f5a0" stroke-width="3" />
+        <div class="auth-logo-badge ev-scooter-badge ev-white-logo">
+          <svg viewBox="0 0 64 64" fill="none">
+            <path d="M12 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M42 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0" stroke="#0f172a" stroke-width="4"/>
+            <circle cx="19.5" cy="46" r="3" fill="#00c853"/>
+            <circle cx="49.5" cy="46" r="3" fill="#00c853"/>
+            <path d="M17 44c1-12 4-23 11-26h7l2 8h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#1e293b" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M29 10h12l-2 7H27z" fill="#0f172a"/>
+            <rect x="33" y="11.5" width="7" height="3.8" rx="1.9" fill="#00e676"/>
+            <path d="M24 22l-3.5 6h4l-2.5 5.5" stroke="#00e676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M38 19c4 0 13 3 16 11" stroke="#00c853" stroke-width="2.8" stroke-linecap="round"/>
           </svg>
         </div>
         <h1 class="auth-title">CYBER-RELAY <span class="badge-rtos">EV RTOS</span></h1>
@@ -5041,14 +4889,15 @@ body.theme-midnight-violet .glass-card {
       <div class="auth-conn-bar" style="flex-wrap: wrap; gap: 8px;">
         <span class="auth-bar-label">Network:</span>
         <div class="conn-mode-switcher compact">
-          <button id="authBtnLocal" class="mode-btn active" type="button" onclick="App.setConnectionMode('local')">Local AP</button>
-          <button id="authBtnCloud" class="mode-btn" type="button" onclick="App.setConnectionMode('cloud')">Cloud</button>
+          <button id="authBtnLocal" class="mode-btn active" type="button" onclick="App.setConnectionMode('local')"><span class="mode-dot"></span>AP</button>
+          <button id="authBtnCloud" class="mode-btn" type="button" onclick="App.setConnectionMode('cloud')"><span class="mode-dot"></span>Cloud</button>
         </div>
         <select id="loginThemeSelect" class="custom-select theme-mini-select" onchange="App.setTheme(this.value)" title="Select App Theme">
           <option value="default">Obsidian Amber (Default)</option>
-          <option value="liquid-glass">Apple Liquid Glass (70%)</option>
+          <option value="liquid-glass">Full Transparent Glass</option>
           <option value="ola-neon">Ola EV Hyper-Mint</option>
           <option value="midnight-violet">Midnight Prism</option>
+          <option value="hacker">Hacker Terminal (Matrix)</option>
         </select>
       </div>
 
@@ -5235,18 +5084,20 @@ body.theme-midnight-violet .glass-card {
     <aside class="app-sidebar" id="appSidebar">
       <div class="sidebar-header">
         <div class="sidebar-brand">
-          <div class="brand-icon ev-scooter-badge">
-            <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="16" cy="46" r="8" />
-              <circle cx="48" cy="46" r="8" />
-              <path d="M16 46h12l8-16h9l5 16" />
-              <path d="M40 18h7l3 12" />
-              <path d="M32 10l-5 9h6l-4 9" stroke="#00f5a0" stroke-width="3.2" />
+          <div class="brand-icon ev-scooter-badge ev-white-logo">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M12 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M42 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0" stroke="#0f172a" stroke-width="4"/>
+              <circle cx="19.5" cy="46" r="3" fill="#00c853"/>
+              <circle cx="49.5" cy="46" r="3" fill="#00c853"/>
+              <path d="M17 44c1-12 4-23 11-26h7l2 8h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#1e293b" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M29 10h12l-2 7H27z" fill="#0f172a"/>
+              <rect x="33" y="11.5" width="7" height="3.8" rx="1.9" fill="#00e676"/>
+              <path d="M24 22l-3.5 6h4l-2.5 5.5" stroke="#00e676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
           <div>
             <h2>CYBER-RELAY</h2>
-            <span class="brand-tag">EV RTOS v3.2</span>
+            <span class="brand-tag">EV RTOS v3.3</span>
           </div>
         </div>
         <button class="btn-close-sidebar" type="button" onclick="App.closeSidebar()"
@@ -5367,9 +5218,10 @@ body.theme-midnight-violet .glass-card {
           <label for="sidebarThemeSelect" class="theme-picker-label">🎨 App Theme</label>
           <select id="sidebarThemeSelect" class="custom-select theme-mini-select" onchange="App.setTheme(this.value)">
             <option value="default">Obsidian Amber (Default)</option>
-            <option value="liquid-glass">Apple Liquid Glass (70%)</option>
+            <option value="liquid-glass">Full Transparent Glass</option>
             <option value="ola-neon">Ola EV Hyper-Mint</option>
             <option value="midnight-violet">Midnight Prism</option>
+            <option value="hacker">Hacker Terminal (Matrix)</option>
           </select>
         </div>
         <div class="sidebar-user-box">
@@ -5414,12 +5266,12 @@ body.theme-midnight-violet .glass-card {
         </div>
 
         <div class="top-bar-right">
-          <!-- Connection Mode Switcher (Local AP vs Firebase Cloud) -->
-          <div class="conn-mode-switcher" title="Toggle Connection Mode">
-            <button id="btnModeLocal" class="mode-btn active" type="button"
-              onclick="App.setConnectionMode('local')">AP</button>
+          <!-- Connection Mode Switcher (Yellow = Searching/Pending, Green = Connected) -->
+          <div class="conn-mode-switcher" title="Switch Local AP or Worldwide Cloud">
+            <button id="btnModeLocal" class="mode-btn active state-connecting" type="button"
+              onclick="App.setConnectionMode('local')"><span class="mode-dot"></span>AP</button>
             <button id="btnModeCloud" class="mode-btn" type="button"
-              onclick="App.setConnectionMode('cloud')">Cloud</button>
+              onclick="App.setConnectionMode('cloud')"><span class="mode-dot"></span>Cloud</button>
           </div>
 
           <!-- Real Telemetry Diagnostic Group (Real Ping & RSSI) -->
@@ -5633,7 +5485,10 @@ body.theme-midnight-violet .glass-card {
               </div>
             </div>
 
-            <!-- Action Controls -->
+            <!-- Action Controls (Req 4: 2 Start Options — Hardware D2 Touch OR App Button) -->
+            <div class="dual-start-banner" id="dualStartBanner">
+              <span>⚡ <strong>2 Start Options:</strong> Touch Hardware <strong>D2 Sensor</strong> OR press the App Start button below to start/stop relay:</span>
+            </div>
             <div class="action-buttons-group" id="controlsGroup">
               <!-- Direct ON/OFF Master Toggle Button -->
               <button id="btnDirectToggle" class="glass-button btn-power-toggle" type="button"
@@ -5643,6 +5498,18 @@ body.theme-midnight-violet .glass-card {
                   <line x1="12" y1="2" x2="12" y2="12" />
                 </svg>
                 <span id="directToggleText">Switch Relay ON</span>
+              </button>
+
+              <!-- Option 2 Fallback: App Virtual D2 Touch Button -->
+              <button id="btnVirtualTouchStart" class="glass-button btn-green-start" type="button"
+                onclick="App.triggerVirtualTouch()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0" />
+                  <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2" />
+                  <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8" />
+                  <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+                </svg>
+                <span id="virtualTouchBtnText">👆 App Start (D2 Touch Fallback)</span>
               </button>
 
               <button id="btnManualTrigger" class="glass-button btn-accent" type="button"
@@ -5669,66 +5536,43 @@ body.theme-midnight-violet .glass-card {
               </button>
             </div>
 
-            <!-- ADMIN FEATURE: TEMPORARY EXTRA TIME GRANT (3-5H OUT-OF-BATTERY OVERRIDE, REQ 7) -->
-            <div id="adminExtraTimePanel" class="extend-timer-panel extra-time-panel">
-              <div class="extend-header">
-                <span class="extend-title">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="2" y="7" width="18" height="10" rx="2" />
-                    <line x1="22" y1="11" x2="22" y2="13" />
-                    <path d="M10 10l-2 2h4l-2 2" />
-                  </svg>
-                  <span>Admin Emergency Extra Time (Out of Battery)</span>
-                </span>
-                <span class="badge-single-use">Logged to ESP</span>
-              </div>
-              <p class="card-subtext" style="margin-bottom: 10px;">
-                If battery runs out during cooldown, Admin can grant temporary extra time (<strong>3 to 5 hours</strong>).
-                Logged in ESP LittleFS for the Month-End Brief Compliance Report.
-              </p>
-              <div class="extend-chips-grid">
-                <button type="button" class="btn-extend-chip" onclick="App.grantExtraTime(180)">+3 Hours</button>
-                <button type="button" class="btn-extend-chip" onclick="App.grantExtraTime(240)">+4 Hours</button>
-                <button type="button" class="btn-extend-chip" onclick="App.grantExtraTime(300)">+5 Hours</button>
-              </div>
-              <div class="extend-custom-row" style="margin-top: 8px;">
-                <input type="number" id="inputExtraHours" placeholder="Custom Hours (3 - 5h)" min="1" max="12" step="0.5" value="3.5">
-                <input type="text" id="inputExtraReason" placeholder="Reason (e.g. Battery Low)" value="Out of Battery Emergency">
-                <button type="button" class="glass-button btn-warning" onclick="App.grantExtraTimeCustom()">Grant Extra Time</button>
-              </div>
-            </div>
-
-            <!-- ADMIN FEATURE: EXTEND ACTIVE RUNNING RELAY TIMER -->
-            <div id="adminExtendPanel" class="extend-timer-panel">
+            <!-- SINGLE UNIFIED ADMIN TIME GRANT & EXTEND CONTAINER (Req 1) -->
+            <div id="adminTimeGrantContainer" class="extend-timer-panel extra-time-panel">
               <div class="extend-header">
                 <span class="extend-title">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 14 10" />
+                    <polyline points="12 6 12 12 15 14" />
                   </svg>
-                  <span>Admin Extend Active Relay Timer</span>
+                  <span>Admin Time Grant &amp; Reserve Control (All Durations)</span>
                 </span>
-                <span class="badge-single-use">Live Sync</span>
+                <span class="badge-single-use">Unified Control</span>
               </div>
-              <p class="card-subtext" style="margin-bottom: 10px;">Add extra running time to the active relay without
-                restarting the cycle.</p>
+              <p class="card-subtext" style="margin-bottom: 10px;">
+                All time buttons in one panel: small grants extend the live relay when running or bank Extra Time when locked; <strong>3–5h</strong> reserves Extra Battery Time until D2 Touch or App Start.
+              </p>
               <div class="extend-chips-grid">
-                <button type="button" class="btn-extend-chip" onclick="App.extendActiveTimer(15)">+15 min</button>
-                <button type="button" class="btn-extend-chip" onclick="App.extendActiveTimer(30)">+30 min</button>
-                <button type="button" class="btn-extend-chip" onclick="App.extendActiveTimer(60)">+1 hour</button>
-                <button type="button" class="btn-extend-chip" onclick="App.extendActiveTimer(120)">+2 hours</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(15)">+15 min</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(30)">+30 min</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(60)">+1 Hour</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(180)">+3 Hours</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(240)">+4 Hours</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(300)">+5 Hours</button>
               </div>
-              <div class="extend-custom-row">
-                <input type="number" id="inputCustomExtendMinutes" placeholder="Custom minutes (e.g. 45)" min="1"
-                  max="1440">
-                <button type="button" class="glass-button btn-primary" onclick="App.extendActiveTimerCustom()">+ Add
-                  Time</button>
+              <div class="extend-custom-row" style="margin-top: 10px;">
+                <input type="number" id="inputUnifiedTimeVal" placeholder="Custom value (e.g. 45 or 3.5)" min="0.5" max="720" step="0.5" value="3.5">
+                <select id="selectUnifiedTimeUnit" class="custom-select" style="flex: 0 1 115px; min-width: 95px;">
+                  <option value="hours" selected>Hours</option>
+                  <option value="minutes">Minutes</option>
+                </select>
+                <input type="text" id="inputExtraReason" placeholder="Reason (e.g. Battery Low)" value="Out of Battery Emergency">
+                <button type="button" class="glass-button btn-warning" onclick="App.grantUnifiedTimeCustom()">+ Apply Time</button>
               </div>
             </div>
 
           </div>
 
-          <!-- SEPARATE REMAINING EXTRA TIME BANK CONTAINER FOR ALL USERS (Req 2, 3, 4) -->
+          <!-- SEPARATE REMAINING EXTRA TIME BANK CONTAINER FOR ALL USERS + ADMIN REDUCE/STOP (Req 2, 3, 4, 5) -->
           <div id="extraTimeBankCard" class="grid-card glass-card extra-bank-card" style="display: none; margin-top: 18px;">
             <div class="card-header">
               <div class="card-title-group">
@@ -5761,6 +5605,20 @@ body.theme-midnight-violet .glass-card {
                 <button id="btnPauseExtraBank" type="button" class="glass-button btn-danger" style="display:none;" onclick="App.cancelCycle()">
                   ⏸️ Stop &amp; Save Remaining Extra Time
                 </button>
+              </div>
+
+              <!-- Admin-Only Edit / Reduce / Immediate Stop Controls (Req 5) -->
+              <div id="extraBankAdminControls" class="extra-admin-controls" style="display:none;">
+                <span class="cs-label" style="display:block; margin-bottom:6px; color:#fbbf24;">🛡️ ADMIN OVERRIDE: REDUCE OR STOP EXTRA TIME</span>
+                <div class="extend-chips-grid" style="margin-bottom:8px;">
+                  <button type="button" class="btn-extend-chip" onclick="App.adjustExtraTimeBank(-30)">-30 min</button>
+                  <button type="button" class="btn-extend-chip" onclick="App.adjustExtraTimeBank(-60)">-1 Hour</button>
+                  <button type="button" class="btn-extend-chip btn-chip-danger" onclick="App.clearExtraTimeBankNow()">⏹ Stop &amp; Clear Now</button>
+                </div>
+                <div class="extend-custom-row">
+                  <input type="number" id="inputEditExtraHours" placeholder="Set Exact Hours (e.g. 1.5)" min="0" max="12" step="0.25" value="1.5">
+                  <button type="button" class="glass-button btn-warning" onclick="App.updateExtraTimeBankCustom()">Set Less / Update Timer</button>
+                </div>
               </div>
             </div>
           </div>
@@ -5807,6 +5665,49 @@ body.theme-midnight-violet .glass-card {
             <div class="ola-formula-strip" id="olaFormulaBanner">
               ⚡ Weekly Charge Summary: <strong>7.0h (4.00 kWh) + 0.0h = 7.0 hrs/week</strong> • Live Session: 0.00 kWh
             </div>
+          </div>
+
+          <!-- 4x4 APP EXTENSION & HOME WIDGET TILE CONTAINER (Req 7) -->
+          <div id="extension4x4Card" class="grid-card glass-card widget-4x4-card" style="margin-top: 18px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">4x4 APP EXTENSION WIDGET &amp; QUICK TELEMETRY</span>
+                <h2>🧩 4x4 Quick Widget View</h2>
+              </div>
+              <select id="widgetMetricSelect" class="custom-select theme-mini-select" onchange="App.setWidgetMetric(this.value)" title="Select 4x4 Widget Primary Display">
+                <option value="all_4x4">4x4 All Telemetry Grid</option>
+                <option value="countdown">Countdown Timer Focus</option>
+                <option value="extra_bank">Extra Time Reserve Bank</option>
+                <option value="ola_energy">Ola EV 4kWh Battery &amp; Weekly Hrs</option>
+                <option value="hardware_d2">D2 Touch &amp; Relay Switch Status</option>
+              </select>
+            </div>
+
+            <div class="widget-4x4-board" id="widget4x4Board" onclick="App.openWidgetQuickFocus()">
+              <div class="w4-cell" id="w4Cell1">
+                <span class="w4-lbl" id="w4Lbl1">COUNTDOWN</span>
+                <strong class="w4-val" id="w4Val1">00:00:00</strong>
+                <span class="w4-sub" id="w4Sub1">Relay Ready</span>
+              </div>
+              <div class="w4-cell" id="w4Cell2">
+                <span class="w4-lbl" id="w4Lbl2">EXTRA BANK</span>
+                <strong class="w4-val" id="w4Val2">0.0 hrs</strong>
+                <span class="w4-sub" id="w4Sub2">Standby</span>
+              </div>
+              <div class="w4-cell" id="w4Cell3">
+                <span class="w4-lbl" id="w4Lbl3">OLA 4kWh WEEK</span>
+                <strong class="w4-val" id="w4Val3">7.0 hrs</strong>
+                <span class="w4-sub" id="w4Sub3">4.00 kWh</span>
+              </div>
+              <div class="w4-cell" id="w4Cell4">
+                <span class="w4-lbl" id="w4Lbl4">RELAY &amp; D2</span>
+                <strong class="w4-val" id="w4Val4">READY</strong>
+                <span class="w4-sub" id="w4Sub4">Tap to launch 4x4 Dock</span>
+              </div>
+            </div>
+            <p class="card-subtext" style="margin-top: 8px; font-size: 0.72rem;">
+              Select any metric from the dropdown to pin it as the primary 4x4 widget focus. Tap any tile to open the 4x4 Live Extension Dock or sync with the native Android 4x4 Home Screen Widget source.
+            </p>
           </div>
         </section>
 
@@ -6816,7 +6717,67 @@ body.theme-midnight-violet .glass-card {
   <!-- ========================================================================= -->
   <!-- MODAL 8: 6-DIGIT LOGIN OTP VERIFICATION POPUP MODAL (Req 7)               -->
   <!-- ========================================================================= -->
-  <div id="otpVerificationModal" class="modal-backdrop hidden">
+  <!-- MODAL 7B: 4x4 EXTENSION WIDGET POPUP DOCK (Req 7)                         -->
+  <!-- ========================================================================= -->
+  <div id="widget4x4Modal" class="modal-backdrop hidden">
+    <div class="modal-card glass-card" style="max-width: 420px;">
+      <div class="modal-header">
+        <div class="auth-icon-badge ev-white-logo" style="width: 44px; height: 44px; padding: 4px;">
+          <svg viewBox="0 0 64 64" fill="none">
+            <path d="M12 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M42 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0" stroke="#0f172a" stroke-width="4.2"/>
+            <path d="M17 44c1-12 4-23 11-26h7l2 8h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#1e293b"/>
+            <rect x="33" y="11.5" width="7" height="3.8" rx="1.9" fill="#00e676"/>
+          </svg>
+        </div>
+        <div>
+          <h3>4x4 Widget Dock</h3>
+          <p class="modal-subtitle">Compact Live Telemetry &amp; Quick Switch</p>
+        </div>
+        <button class="close-btn" type="button" onclick="App.closeWidgetQuickFocus()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label for="modalWidgetMetricSelect">Choose 4x4 Primary Display</label>
+          <select id="modalWidgetMetricSelect" class="custom-select theme-mini-select" onchange="App.setWidgetMetric(this.value)">
+            <option value="all_4x4">4x4 All Telemetry Grid</option>
+            <option value="countdown">Countdown Timer Focus</option>
+            <option value="extra_bank">Extra Time Reserve Bank</option>
+            <option value="ola_energy">Ola EV 4kWh Battery &amp; Weekly Hrs</option>
+            <option value="hardware_d2">D2 Touch &amp; Relay Switch Status</option>
+          </select>
+        </div>
+        <div class="widget-4x4-board modal-square-4x4" id="modalWidget4x4Board">
+          <div class="w4-cell">
+            <span class="w4-lbl" id="mw4Lbl1">PRIMARY FOCUS</span>
+            <strong class="w4-val" id="mw4Val1">00:00:00</strong>
+            <span class="w4-sub" id="mw4Sub1">Synced</span>
+          </div>
+          <div class="w4-cell">
+            <span class="w4-lbl" id="mw4Lbl2">EXTRA BANK</span>
+            <strong class="w4-val" id="mw4Val2">0.0 hrs</strong>
+            <span class="w4-sub" id="mw4Sub2">Reserve</span>
+          </div>
+          <div class="w4-cell">
+            <span class="w4-lbl" id="mw4Lbl3">BATTERY 4kWh</span>
+            <strong class="w4-val" id="mw4Val3">7.0h/wk</strong>
+            <span class="w4-sub" id="mw4Sub3">0.571 kW</span>
+          </div>
+          <div class="w4-cell">
+            <span class="w4-lbl" id="mw4Lbl4">RELAY / D2</span>
+            <strong class="w4-val" id="mw4Val4">READY</strong>
+            <span class="w4-sub" id="mw4Sub4">Offline OK</span>
+          </div>
+        </div>
+        <div class="modal-actions" style="margin-top: 14px;">
+          <button type="button" class="glass-button btn-green-start" onclick="App.triggerVirtualTouch()">👆 Start / Toggle Relay</button>
+          <button type="button" class="glass-button btn-secondary" onclick="App.closeWidgetQuickFocus()">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 8: 6-DIGIT LOGIN OTP VERIFICATION POPUP MODAL (Req 7)               -->
     <div class="modal-card glass-card modal-highlight-gold" style="max-width: 440px;">
       <div class="modal-header">
         <div class="auth-icon-badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399;">
@@ -6927,6 +6888,7 @@ const App = (() => {
     firebaseAuth: '',
 
     theme: 'default',
+    widgetMetric: 'all_4x4',
     lastServerSyncMs: 0,
     _localTickerId: null,
 
@@ -7115,6 +7077,7 @@ const App = (() => {
       if (changed) {
         updateRadialGauge();
         if (typeof updateExtraTimeBankUI === 'function') updateExtraTimeBankUI();
+        if (typeof update4x4WidgetUI === 'function') update4x4WidgetUI();
       }
     }, 1000);
   }
@@ -7289,14 +7252,20 @@ const App = (() => {
         }
       }
     } catch (e) { }
+
+    // Load 4x4 Extension Widget preferred display metric
+    try {
+      const savedWidget = localStorage.getItem('cyberrelay_widget_metric') || 'all_4x4';
+      setWidgetMetric(savedWidget, true);
+    } catch (e) { }
   }
 
   function applyTheme(themeName) {
-    const allowed = ['default', 'liquid-glass', 'ola-neon', 'midnight-violet'];
+    const allowed = ['default', 'liquid-glass', 'ola-neon', 'midnight-violet', 'hacker'];
     const target = allowed.includes(themeName) ? themeName : 'default';
     state.theme = target;
 
-    document.body.classList.remove('theme-default', 'theme-liquid-glass', 'theme-ola-neon', 'theme-midnight-violet');
+    document.body.classList.remove('theme-default', 'theme-liquid-glass', 'theme-ola-neon', 'theme-midnight-violet', 'theme-hacker');
     if (target !== 'default') {
       document.body.classList.add(`theme-${target}`);
     }
@@ -7314,9 +7283,10 @@ const App = (() => {
     } catch (e) { }
     const labelMap = {
       'default': 'Obsidian Amber (Classic)',
-      'liquid-glass': 'Apple Liquid Glass (70% Transparent)',
+      'liquid-glass': 'Full Transparent Glass',
       'ola-neon': 'Ola EV Hyper-Mint',
-      'midnight-violet': 'Midnight Prism'
+      'midnight-violet': 'Midnight Prism',
+      'hacker': 'Hacker Terminal (Matrix)'
     };
     toast(`Theme switched to ${labelMap[state.theme] || state.theme}`, 'info');
   }
@@ -7778,15 +7748,27 @@ const App = (() => {
 
   function updateConnectionModeButtons() {
     const isLocal = state.connectionMode === 'local';
+    const localConnected = isLocal && state.connected;
+    const cloudConnected = (!isLocal && state.connected) || mqttState.connected;
+
     ['btnModeLocal', 'authBtnLocal'].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.className = isLocal ? 'mode-btn active' : 'mode-btn';
+      if (!el) return;
+      if (isLocal) {
+        el.className = localConnected ? 'mode-btn active state-connected' : 'mode-btn active state-connecting';
+      } else {
+        el.className = localConnected ? 'mode-btn state-connected' : 'mode-btn';
+      }
     });
     ['btnModeCloud', 'authBtnCloud'].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.className = !isLocal ? 'mode-btn active' : 'mode-btn';
+      if (!el) return;
+      if (!isLocal) {
+        el.className = cloudConnected ? 'mode-btn active state-connected' : 'mode-btn active state-connecting';
+      } else {
+        el.className = cloudConnected ? 'mode-btn state-connected' : 'mode-btn';
+      }
     });
-    updateConnectionStatus();
   }
 
   function startPolling() {
@@ -9068,13 +9050,53 @@ const App = (() => {
       return;
     }
 
+    // Req 4: If IDLE (cooldown finished) or Extra Bank > 0, BOTH D2 touch sensor OR App button start relay for any authorized user!
     if (state.currentUser.role === 'guarded_operator') {
+      if (r.mode === 'IDLE' || (state.extraBank && state.extraBank.remainingSec > 0)) {
+        await triggerVirtualTouch();
+        return;
+      }
       if (!state.oneTimeToken) {
         requestOneTimeAccess('TRIGGER_RELAY');
         return;
       }
     }
     await executeControlCommand('trigger', { relayId: state.selectedRelayId || 1 });
+  }
+
+  // Option 2 Fallback for D2 Touch Sensor (Req 4): Starts/Stops relay cleanly from App if D2 hardware touch unreachable
+  async function triggerVirtualTouch() {
+    if (!state.currentUser) {
+      toast('Please sign in first', 'error');
+      return;
+    }
+    if (state.currentUser.role === 'guest_analytics') {
+      vibrate(200);
+      toast('Access Denied: Guest accounts are read-only', 'error');
+      return;
+    }
+    if (!checkLocalWifiBeforeAction('Virtual D2 Touch Switch')) return;
+
+    const r = getSelectedRelay();
+    if (r.mode === 'LOCKOUT' && (!state.extraBank || state.extraBank.remainingSec <= 0)) {
+      vibrate(200);
+      toast('Locked during Sunday Cooldown with 0 Extra Time remaining.', 'warning');
+      return;
+    }
+
+    vibrate([35, 50, 35]);
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand('VIRTUAL_TOUCH', {
+        relayId: r.id || 1,
+        requestedBy: state.currentUser.username
+      });
+      toast('Virtual D2 Touch command sent via Cloud!', 'success');
+    } else {
+      await sendLocalEspCommand('virtual_touch', {
+        relayId: r.id || 1,
+        requestedBy: state.currentUser.username
+      });
+    }
   }
 
   async function handleToggleClick() {
@@ -9089,6 +9111,12 @@ const App = (() => {
       return;
     }
     const r = getSelectedRelay();
+    if (!r.relayActive && r.mode !== 'RELAY_ON' && state.currentUser.role === 'guarded_operator') {
+      if (r.mode === 'IDLE' || (state.extraBank && state.extraBank.remainingSec > 0)) {
+        await triggerVirtualTouch();
+        return;
+      }
+    }
     const action = (r.relayActive || r.mode === 'RELAY_ON') ? 'cancel' : 'trigger';
     await executeControlCommand(action, { relayId: r.id });
   }
@@ -9384,6 +9412,123 @@ const App = (() => {
     const mins = Math.round(hrs * 60);
     const reason = document.getElementById('inputExtraReason')?.value || 'Out of Battery Emergency';
     grantExtraTime(mins, reason);
+  }
+
+  // Req 1: Single Consolidated Time Grant Action (Handles 15m, 30m, 1h, 3h, 4h, 5h & custom cleanly)
+  function grantUnifiedTime(minutes, customReason) {
+    if (!state.currentUser || state.currentUser.role !== 'admin') {
+      toast('Strict Admin Only: Yash_Gajjar must grant time', 'error');
+      return;
+    }
+    const reason = (customReason || document.getElementById('inputExtraReason')?.value || 'Out of Battery Emergency').trim();
+    if (state.system.mode === 'RELAY_ON' && minutes <= 120 && !state.system.isExtraTimeSession) {
+      extendActiveTimer(minutes);
+    } else {
+      grantExtraTime(minutes, reason);
+    }
+  }
+
+  function grantUnifiedTimeCustom() {
+    const rawVal = parseFloat(document.getElementById('inputUnifiedTimeVal')?.value || 0);
+    const unit = document.getElementById('selectUnifiedTimeUnit')?.value || 'hours';
+    const reason = document.getElementById('inputExtraReason')?.value || 'Out of Battery Emergency';
+    if (isNaN(rawVal) || rawVal <= 0) {
+      toast('Enter a valid time value', 'error');
+      return;
+    }
+    const mins = Math.round(unit === 'hours' ? rawVal * 60 : rawVal);
+    if (mins < 1 || mins > 720) {
+      toast('Duration must be between 1 minute and 12 hours (720 min)', 'error');
+      return;
+    }
+    grantUnifiedTime(mins, reason);
+  }
+
+  // Req 5: Admin Edit / Reduce / Clear Extra Time Bank immediately from container
+  async function setExtraTimeBankMinutes(minutes) {
+    if (!checkLocalWifiBeforeAction('Update Extra Time Bank')) return;
+    if (!state.currentUser || state.currentUser.role !== 'admin') {
+      toast('Only Administrator (Yash_Gajjar) can edit banked Extra Time', 'error');
+      return;
+    }
+    const clampedMins = Math.max(0, Math.min(720, Math.round(minutes)));
+    if (clampedMins === 0) {
+      return clearExtraTimeBankNow();
+    }
+
+    const newSec = clampedMins * 60;
+    state.extraBank.remainingSec = newSec;
+    state.extraBank.totalSec = Math.max(state.extraBank.totalSec || newSec, newSec);
+    try { localStorage.setItem('cyberrelay_extra_bank', JSON.stringify(state.extraBank)); } catch (e) {}
+    updateExtraTimeBankUI();
+    updateOlaEnergyUI();
+    update4x4WidgetUI();
+
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand('SET_EXTRA_TIME', { minutes: clampedMins, requestedBy: state.currentUser.username });
+      toast(`Extra Bank updated to ${(clampedMins / 60).toFixed(2)} hrs via Cloud`, 'success');
+    } else {
+      try {
+        const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/control`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'set_extra_time', minutes: clampedMins, userRole: state.currentUser.role, requestedBy: state.currentUser.username })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Failed to update');
+        toast(data.message || `Extra Time updated to ${(clampedMins / 60).toFixed(2)}h`, 'success');
+        fetchStatus();
+      } catch (e) {
+        toast('Updated phone cache; ESP sync failed: ' + e.message, 'warning');
+      }
+    }
+  }
+
+  function adjustExtraTimeBank(deltaMinutes) {
+    const currentMins = Math.round((state.extraBank?.remainingSec || 0) / 60);
+    setExtraTimeBankMinutes(Math.max(0, currentMins + deltaMinutes));
+  }
+
+  function updateExtraTimeBankCustom() {
+    const hrs = parseFloat(document.getElementById('inputEditExtraHours')?.value || 0);
+    if (isNaN(hrs) || hrs < 0 || hrs > 12) {
+      toast('Enter valid hours between 0 and 12 (0 clears bank)', 'error');
+      return;
+    }
+    setExtraTimeBankMinutes(Math.round(hrs * 60));
+  }
+
+  async function clearExtraTimeBankNow() {
+    if (!checkLocalWifiBeforeAction('Stop & Clear Extra Time')) return;
+    if (!state.currentUser || state.currentUser.role !== 'admin') {
+      toast('Only Administrator can stop & clear Extra Time', 'error');
+      return;
+    }
+    if (!confirm('Stop relay immediately (if running Extra Time) and clear Remaining Extra Time Bank to 0?')) return;
+
+    state.extraBank = { remainingSec: 0, totalSec: 0, grantedBy: 'Yash_Gajjar', reason: 'Cleared', offlineCached: false };
+    try { localStorage.setItem('cyberrelay_extra_bank', JSON.stringify(state.extraBank)); } catch (e) {}
+    updateExtraTimeBankUI();
+    updateOlaEnergyUI();
+    update4x4WidgetUI();
+
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand('CLEAR_EXTRA_TIME', { requestedBy: state.currentUser.username });
+      toast('Extra Time stopped & cleared via Cloud!', 'success');
+    } else {
+      try {
+        const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/control`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'clear_extra_time', stopRelay: true, userRole: state.currentUser.role, requestedBy: state.currentUser.username })
+        });
+        if (!res.ok) throw new Error('ESP clear failed');
+        toast('Relay stopped & Extra Time Bank cleared immediately!', 'success');
+        fetchStatus();
+      } catch (e) {
+        toast('Cleared locally; ESP unreachable: ' + e.message, 'warning');
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -9844,6 +9989,7 @@ const App = (() => {
     updateRadialGauge();
     updateExtraTimeBankUI();
     updateOlaEnergyUI();
+    update4x4WidgetUI();
     updateHardwareTiles();
     updateActionButtons();
     updateAnalyticsDisplay();
@@ -9910,6 +10056,108 @@ const App = (() => {
     }
     if (btnPause) {
       btnPause.style.display = (isRunningExtra && role !== 'guest_analytics') ? 'inline-flex' : 'none';
+    }
+    const adminCtrl = document.getElementById('extraBankAdminControls');
+    if (adminCtrl) {
+      adminCtrl.style.display = (role === 'admin') ? 'block' : 'none';
+    }
+  }
+
+  // Req 7: 4x4 App Extension Widget & Dropdown Selector Logic + Native Bridge Sync
+  function setWidgetMetric(metric, silent) {
+    const allowed = ['all_4x4', 'countdown', 'extra_bank', 'ola_energy', 'hardware_d2'];
+    const target = allowed.includes(metric) ? metric : 'all_4x4';
+    state.widgetMetric = target;
+    try { localStorage.setItem('cyberrelay_widget_metric', target); } catch (e) {}
+
+    const s1 = document.getElementById('widgetMetricSelect');
+    const s2 = document.getElementById('modalWidgetMetricSelect');
+    if (s1) s1.value = target;
+    if (s2) s2.value = target;
+
+    update4x4WidgetUI();
+    if (!silent) {
+      toast(`4x4 Extension display updated: ${target.replace('_', ' ').toUpperCase()}`, 'info');
+    }
+  }
+
+  function openWidgetQuickFocus() {
+    update4x4WidgetUI();
+    const m = document.getElementById('widget4x4Modal');
+    if (m) m.classList.remove('hidden');
+  }
+
+  function closeWidgetQuickFocus() {
+    const m = document.getElementById('widget4x4Modal');
+    if (m) m.classList.add('hidden');
+  }
+
+  function update4x4WidgetUI() {
+    const pad = (n) => String(Math.max(0, Math.floor(n))).padStart(2, '0');
+    const fmtHMS = (sec) => {
+      sec = Math.max(0, Math.floor(sec || 0));
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+    };
+
+    const mode = state.system.mode || 'IDLE';
+    const remSec = mode === 'RELAY_ON' ? state.system.onRemainingSec : (mode === 'LOCKOUT' ? state.system.lockoutRemainingSec : (state.config.onHours || 7) * 3600);
+    const countdownStr = fmtHMS(remSec);
+    const countdownSub = mode === 'RELAY_ON' ? 'Relay ON Charging' : (mode === 'LOCKOUT' ? 'Days Cooldown' : 'Ready to Start');
+
+    const extraRemSec = state.extraBank?.remainingSec || 0;
+    const extraStr = extraRemSec > 0 ? fmtHMS(extraRemSec) : '0.0 hrs';
+    const extraSub = extraRemSec > 0 ? (state.system.isExtraTimeSession ? 'Extra Running' : 'In User Bank') : 'None Banked';
+
+    const ev = state.evEnergy || {};
+    const totHrs = parseFloat(ev.totalWeekHours || 7.0).toFixed(1);
+    const totKwh = parseFloat(ev.totalWeekKwh || 4.0).toFixed(2);
+    const olaStr = `${totHrs} hrs/wk`;
+    const olaSub = `${totKwh} kWh • ${(ev.chargerKw || 0.571).toFixed(3)} kW`;
+
+    const hwStr = state.system.relayActive ? 'RELAY ON' : (mode === 'LOCKOUT' ? 'LOCKED' : 'READY');
+    const hwSub = `D2: ${state.system.touchActive ? 'Active' : 'Wait'} • Tap Toggle`;
+
+    let cells = [
+      { l: 'COUNTDOWN', v: countdownStr, s: countdownSub },
+      { l: 'EXTRA BANK', v: extraStr, s: extraSub },
+      { l: 'OLA 4kWh WEEK', v: olaStr, s: olaSub },
+      { l: 'RELAY & D2', v: hwStr, s: hwSub }
+    ];
+
+    const m = state.widgetMetric || 'all_4x4';
+    if (m === 'extra_bank') {
+      cells = [cells[1], cells[0], cells[2], cells[3]];
+    } else if (m === 'ola_energy') {
+      cells = [cells[2], cells[0], cells[1], cells[3]];
+    } else if (m === 'hardware_d2') {
+      cells = [cells[3], cells[0], cells[1], cells[2]];
+    }
+
+    cells.forEach((c, idx) => {
+      const i = idx + 1;
+      const elL = document.getElementById(`w4Lbl${i}`);
+      const elV = document.getElementById(`w4Val${i}`);
+      const elS = document.getElementById(`w4Sub${i}`);
+      if (elL) elL.textContent = c.l;
+      if (elV) elV.textContent = c.v;
+      if (elS) elS.textContent = c.s;
+
+      const melL = document.getElementById(`mw4Lbl${i}`);
+      const melV = document.getElementById(`mw4Val${i}`);
+      const melS = document.getElementById(`mw4Sub${i}`);
+      if (melL) melL.textContent = c.l;
+      if (melV) melV.textContent = c.v;
+      if (melS) melS.textContent = c.s;
+    });
+
+    if (window.AndroidNative && typeof window.AndroidNative.syncWidgetData === 'function') {
+      try {
+        window.AndroidNative.syncWidgetData(m, cells[0].l, cells[0].v, cells[0].s, extraStr, olaStr, hwStr);
+      } catch (e) {}
     }
   }
 
@@ -9982,16 +10230,10 @@ const App = (() => {
     if (cBadge) cBadge.textContent = state.connected ? 'Online' : 'Offline';
     if (pBadge) pBadge.textContent = state.pingMs !== null ? `${state.pingMs} ms` : '-- ms';
 
-    const extendPanel = document.getElementById('adminExtendPanel');
-    if (extendPanel) {
-      const showExtend = (state.system.mode === 'RELAY_ON') && state.currentUser && (state.currentUser.role === 'admin');
-      extendPanel.style.display = showExtend ? 'block' : 'none';
-    }
-
-    const extraPanel = document.getElementById('adminExtraTimePanel');
-    if (extraPanel) {
+    const unifiedPanel = document.getElementById('adminTimeGrantContainer');
+    if (unifiedPanel) {
       const isAdmin = state.currentUser && (state.currentUser.role === 'admin');
-      extraPanel.style.display = isAdmin ? 'block' : 'none';
+      unifiedPanel.style.display = isAdmin ? 'block' : 'none';
     }
   }
 
@@ -10032,15 +10274,16 @@ const App = (() => {
 
     if (pill && text) {
       if (state.connected) {
-        pill.className = 'conn-status-pill pill-connected';
+        pill.className = 'status-pill online conn-status-pill pill-connected';
         text.textContent = state.connectionMode === 'cloud'
-          ? (mqttState.connected ? 'MQTT Cloud Online' : 'Firebase Connected')
-          : 'ESP8266 Connected';
+          ? (mqttState.connected ? 'Cloud MQTT OK' : 'Firebase OK')
+          : 'ESP AP OK';
       } else {
-        pill.className = 'conn-status-pill pill-offline';
-        text.textContent = 'Offline';
+        pill.className = 'status-pill offline conn-status-pill pill-offline';
+        text.textContent = state.connectionMode === 'cloud' ? 'Cloud Wait...' : 'AP Offline';
       }
     }
+    updateConnectionModeButtons();
   }
 
   function updateOperationalState() {
@@ -10224,6 +10467,8 @@ const App = (() => {
 
   function updateActionButtons() {
     const btnTrigger = document.getElementById('btnManualTrigger');
+    const btnVirtual = document.getElementById('btnVirtualTouchStart');
+    const virtualText = document.getElementById('virtualTouchBtnText');
     const btnCancel = document.getElementById('btnCancelCycle');
     const btnReset = document.getElementById('btnResetLockout');
     const trgText = document.getElementById('triggerBtnText');
@@ -10234,7 +10479,32 @@ const App = (() => {
     const r = getSelectedRelay();
     const isRelayOn = r.relayActive || r.mode === 'RELAY_ON';
     const isLockout = r.mode === 'LOCKOUT';
-    const isReady = (r.mode === 'IDLE');
+    const hasExtraBank = (state.extraBank && (state.extraBank.remainingSec || 0) > 0);
+
+    // Virtual D2 Touch Option 2 Fallback Button (Req 4)
+    if (btnVirtual) {
+      if (role === 'guest_analytics') {
+        btnVirtual.disabled = true;
+        btnVirtual.className = 'glass-button btn-locked';
+        if (virtualText) virtualText.textContent = '🔒 App Touch Disabled (Guest)';
+      } else if (isRelayOn) {
+        btnVirtual.disabled = false;
+        btnVirtual.className = 'glass-button btn-danger';
+        if (virtualText) virtualText.textContent = '👆 Tap App Touch -> Turn OFF';
+      } else if (isLockout && hasExtraBank) {
+        btnVirtual.disabled = false;
+        btnVirtual.className = 'glass-button btn-green-start';
+        if (virtualText) virtualText.textContent = '👆 App Touch: Start Banked Extra Time';
+      } else if (isLockout) {
+        btnVirtual.disabled = true;
+        btnVirtual.className = 'glass-button btn-locked';
+        if (virtualText) virtualText.textContent = '🔒 Locked Until Cooldown Ends';
+      } else {
+        btnVirtual.disabled = false;
+        btnVirtual.className = 'glass-button btn-green-start';
+        if (virtualText) virtualText.textContent = `👆 App Start (D2 Touch Fallback)`;
+      }
+    }
 
     // Primary Charging Button
     if (btnTrigger) {
@@ -10252,10 +10522,14 @@ const App = (() => {
         btnTrigger.disabled = true;
         btnTrigger.className = 'glass-button btn-accent btn-locked';
         if (trgText) trgText.textContent = '🔒 Locked (Days Cooldown in Progress)';
+      } else if (role === 'guarded_operator' && hasExtraBank) {
+        btnTrigger.disabled = false;
+        btnTrigger.className = 'glass-button btn-green-start';
+        if (trgText) trgText.textContent = '⚡ Start Extra Time Bank';
       } else if (role === 'guarded_operator') {
         btnTrigger.disabled = false;
         btnTrigger.className = 'glass-button btn-green-start';
-        if (trgText) trgText.textContent = '⚡ Request 1-Time Start (Mahi)';
+        if (trgText) trgText.textContent = '⚡ Start Relay Cycle Now';
       } else {
         // Cooldown finished: Start button turns VIBRANT GREEN!
         btnTrigger.disabled = false;
@@ -10494,9 +10768,18 @@ const App = (() => {
     testBuzzerSound,
     triggerAckHandshake,
     silenceSiren,
-    // Themes, OTP & Extra Time Bank (Req 2, 3, 6, 7)
+    // Themes, OTP, Dual Touch, Unified Time, Extra Time Bank Edit & 4x4 Widget
     setTheme,
+    triggerVirtualTouch,
+    grantUnifiedTime,
+    grantUnifiedTimeCustom,
     startExtraTimeBank,
+    adjustExtraTimeBank,
+    updateExtraTimeBankCustom,
+    clearExtraTimeBankNow,
+    setWidgetMetric,
+    openWidgetQuickFocus,
+    closeWidgetQuickFocus,
     verifyLoginOtp,
     resendLoginOtp,
     revealOfflineOtpHint,

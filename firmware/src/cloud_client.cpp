@@ -288,6 +288,18 @@ void CloudClient::processCommandPayload(const String& payload) {
     stateManager.grantExtraTime(mins > 0 ? mins : 180, requestedBy, reason);
   } else if (strcmp(action, "START_EXTRA_TIME") == 0) {
     stateManager.triggerExtraTime(requestedBy);
+  } else if (strcmp(action, "VIRTUAL_TOUCH") == 0) {
+    stateManager.triggerVirtualTouch(requestedBy);
+  } else if (strcmp(action, "SET_EXTRA_TIME") == 0 || strcmp(action, "REDUCE_EXTRA_TIME") == 0) {
+    int mins = doc["minutes"] | -1;
+    if (mins < 0 && doc.containsKey("hours")) {
+      mins = (int)((doc["hours"] | 0.0f) * 60.0f);
+    }
+    if (mins >= 0) {
+      stateManager.setExtraTime((uint16_t)mins, requestedBy);
+    }
+  } else if (strcmp(action, "CLEAR_EXTRA_TIME") == 0) {
+    stateManager.clearExtraTime(requestedBy, true);
   } else if (strcmp(action, "EXTEND") == 0) {
     int extraMinutes = doc["minutes"] | (doc["seconds"] | 0) / 60;
     if (extraMinutes <= 0) extraMinutes = 15;

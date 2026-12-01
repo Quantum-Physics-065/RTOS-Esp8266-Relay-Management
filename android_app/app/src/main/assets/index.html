@@ -28,16 +28,18 @@
   <div id="loginSection" class="auth-wrapper">
     <div class="auth-card glass-card">
 
-      <!-- Brand & Header (Modern Ola EV Scooter Emblem) -->
+      <!-- Brand & Header (Large White-Background EV Bike Emblem, Req 2) -->
       <div class="auth-brand">
-        <div class="auth-logo-badge ev-scooter-badge">
-          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="16" cy="46" r="8" />
-            <circle cx="48" cy="46" r="8" />
-            <path d="M16 46h12l8-16h9l5 16" />
-            <path d="M40 18h7l3 12" />
-            <path d="M22 30h15" />
-            <path d="M32 10l-5 9h6l-4 9" stroke="#00f5a0" stroke-width="3" />
+        <div class="auth-logo-badge ev-scooter-badge ev-white-logo">
+          <svg viewBox="0 0 64 64" fill="none">
+            <path d="M12 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M42 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0" stroke="#0f172a" stroke-width="4"/>
+            <circle cx="19.5" cy="46" r="3" fill="#00c853"/>
+            <circle cx="49.5" cy="46" r="3" fill="#00c853"/>
+            <path d="M17 44c1-12 4-23 11-26h7l2 8h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#1e293b" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M29 10h12l-2 7H27z" fill="#0f172a"/>
+            <rect x="33" y="11.5" width="7" height="3.8" rx="1.9" fill="#00e676"/>
+            <path d="M24 22l-3.5 6h4l-2.5 5.5" stroke="#00e676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M38 19c4 0 13 3 16 11" stroke="#00c853" stroke-width="2.8" stroke-linecap="round"/>
           </svg>
         </div>
         <h1 class="auth-title">CYBER-RELAY <span class="badge-rtos">EV RTOS</span></h1>
@@ -48,14 +50,15 @@
       <div class="auth-conn-bar" style="flex-wrap: wrap; gap: 8px;">
         <span class="auth-bar-label">Network:</span>
         <div class="conn-mode-switcher compact">
-          <button id="authBtnLocal" class="mode-btn active" type="button" onclick="App.setConnectionMode('local')">Local AP</button>
-          <button id="authBtnCloud" class="mode-btn" type="button" onclick="App.setConnectionMode('cloud')">Cloud</button>
+          <button id="authBtnLocal" class="mode-btn active" type="button" onclick="App.setConnectionMode('local')"><span class="mode-dot"></span>AP</button>
+          <button id="authBtnCloud" class="mode-btn" type="button" onclick="App.setConnectionMode('cloud')"><span class="mode-dot"></span>Cloud</button>
         </div>
         <select id="loginThemeSelect" class="custom-select theme-mini-select" onchange="App.setTheme(this.value)" title="Select App Theme">
           <option value="default">Obsidian Amber (Default)</option>
-          <option value="liquid-glass">Apple Liquid Glass (70%)</option>
+          <option value="liquid-glass">Full Transparent Glass</option>
           <option value="ola-neon">Ola EV Hyper-Mint</option>
           <option value="midnight-violet">Midnight Prism</option>
+          <option value="hacker">Hacker Terminal (Matrix)</option>
         </select>
       </div>
 
@@ -242,18 +245,20 @@
     <aside class="app-sidebar" id="appSidebar">
       <div class="sidebar-header">
         <div class="sidebar-brand">
-          <div class="brand-icon ev-scooter-badge">
-            <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="16" cy="46" r="8" />
-              <circle cx="48" cy="46" r="8" />
-              <path d="M16 46h12l8-16h9l5 16" />
-              <path d="M40 18h7l3 12" />
-              <path d="M32 10l-5 9h6l-4 9" stroke="#00f5a0" stroke-width="3.2" />
+          <div class="brand-icon ev-scooter-badge ev-white-logo">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M12 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M42 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0" stroke="#0f172a" stroke-width="4"/>
+              <circle cx="19.5" cy="46" r="3" fill="#00c853"/>
+              <circle cx="49.5" cy="46" r="3" fill="#00c853"/>
+              <path d="M17 44c1-12 4-23 11-26h7l2 8h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#1e293b" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M29 10h12l-2 7H27z" fill="#0f172a"/>
+              <rect x="33" y="11.5" width="7" height="3.8" rx="1.9" fill="#00e676"/>
+              <path d="M24 22l-3.5 6h4l-2.5 5.5" stroke="#00e676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
           <div>
             <h2>CYBER-RELAY</h2>
-            <span class="brand-tag">EV RTOS v3.2</span>
+            <span class="brand-tag">EV RTOS v3.3</span>
           </div>
         </div>
         <button class="btn-close-sidebar" type="button" onclick="App.closeSidebar()"
@@ -374,9 +379,10 @@
           <label for="sidebarThemeSelect" class="theme-picker-label">🎨 App Theme</label>
           <select id="sidebarThemeSelect" class="custom-select theme-mini-select" onchange="App.setTheme(this.value)">
             <option value="default">Obsidian Amber (Default)</option>
-            <option value="liquid-glass">Apple Liquid Glass (70%)</option>
+            <option value="liquid-glass">Full Transparent Glass</option>
             <option value="ola-neon">Ola EV Hyper-Mint</option>
             <option value="midnight-violet">Midnight Prism</option>
+            <option value="hacker">Hacker Terminal (Matrix)</option>
           </select>
         </div>
         <div class="sidebar-user-box">
@@ -421,12 +427,12 @@
         </div>
 
         <div class="top-bar-right">
-          <!-- Connection Mode Switcher (Local AP vs Firebase Cloud) -->
-          <div class="conn-mode-switcher" title="Toggle Connection Mode">
-            <button id="btnModeLocal" class="mode-btn active" type="button"
-              onclick="App.setConnectionMode('local')">AP</button>
+          <!-- Connection Mode Switcher (Yellow = Searching/Pending, Green = Connected) -->
+          <div class="conn-mode-switcher" title="Switch Local AP or Worldwide Cloud">
+            <button id="btnModeLocal" class="mode-btn active state-connecting" type="button"
+              onclick="App.setConnectionMode('local')"><span class="mode-dot"></span>AP</button>
             <button id="btnModeCloud" class="mode-btn" type="button"
-              onclick="App.setConnectionMode('cloud')">Cloud</button>
+              onclick="App.setConnectionMode('cloud')"><span class="mode-dot"></span>Cloud</button>
           </div>
 
           <!-- Real Telemetry Diagnostic Group (Real Ping & RSSI) -->
@@ -640,7 +646,10 @@
               </div>
             </div>
 
-            <!-- Action Controls -->
+            <!-- Action Controls (Req 4: 2 Start Options — Hardware D2 Touch OR App Button) -->
+            <div class="dual-start-banner" id="dualStartBanner">
+              <span>⚡ <strong>2 Start Options:</strong> Touch Hardware <strong>D2 Sensor</strong> OR press the App Start button below to start/stop relay:</span>
+            </div>
             <div class="action-buttons-group" id="controlsGroup">
               <!-- Direct ON/OFF Master Toggle Button -->
               <button id="btnDirectToggle" class="glass-button btn-power-toggle" type="button"
@@ -650,6 +659,18 @@
                   <line x1="12" y1="2" x2="12" y2="12" />
                 </svg>
                 <span id="directToggleText">Switch Relay ON</span>
+              </button>
+
+              <!-- Option 2 Fallback: App Virtual D2 Touch Button -->
+              <button id="btnVirtualTouchStart" class="glass-button btn-green-start" type="button"
+                onclick="App.triggerVirtualTouch()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0" />
+                  <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2" />
+                  <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8" />
+                  <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+                </svg>
+                <span id="virtualTouchBtnText">👆 App Start (D2 Touch Fallback)</span>
               </button>
 
               <button id="btnManualTrigger" class="glass-button btn-accent" type="button"
@@ -676,66 +697,43 @@
               </button>
             </div>
 
-            <!-- ADMIN FEATURE: TEMPORARY EXTRA TIME GRANT (3-5H OUT-OF-BATTERY OVERRIDE, REQ 7) -->
-            <div id="adminExtraTimePanel" class="extend-timer-panel extra-time-panel">
-              <div class="extend-header">
-                <span class="extend-title">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="2" y="7" width="18" height="10" rx="2" />
-                    <line x1="22" y1="11" x2="22" y2="13" />
-                    <path d="M10 10l-2 2h4l-2 2" />
-                  </svg>
-                  <span>Admin Emergency Extra Time (Out of Battery)</span>
-                </span>
-                <span class="badge-single-use">Logged to ESP</span>
-              </div>
-              <p class="card-subtext" style="margin-bottom: 10px;">
-                If battery runs out during cooldown, Admin can grant temporary extra time (<strong>3 to 5 hours</strong>).
-                Logged in ESP LittleFS for the Month-End Brief Compliance Report.
-              </p>
-              <div class="extend-chips-grid">
-                <button type="button" class="btn-extend-chip" onclick="App.grantExtraTime(180)">+3 Hours</button>
-                <button type="button" class="btn-extend-chip" onclick="App.grantExtraTime(240)">+4 Hours</button>
-                <button type="button" class="btn-extend-chip" onclick="App.grantExtraTime(300)">+5 Hours</button>
-              </div>
-              <div class="extend-custom-row" style="margin-top: 8px;">
-                <input type="number" id="inputExtraHours" placeholder="Custom Hours (3 - 5h)" min="1" max="12" step="0.5" value="3.5">
-                <input type="text" id="inputExtraReason" placeholder="Reason (e.g. Battery Low)" value="Out of Battery Emergency">
-                <button type="button" class="glass-button btn-warning" onclick="App.grantExtraTimeCustom()">Grant Extra Time</button>
-              </div>
-            </div>
-
-            <!-- ADMIN FEATURE: EXTEND ACTIVE RUNNING RELAY TIMER -->
-            <div id="adminExtendPanel" class="extend-timer-panel">
+            <!-- SINGLE UNIFIED ADMIN TIME GRANT & EXTEND CONTAINER (Req 1) -->
+            <div id="adminTimeGrantContainer" class="extend-timer-panel extra-time-panel">
               <div class="extend-header">
                 <span class="extend-title">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 14 10" />
+                    <polyline points="12 6 12 12 15 14" />
                   </svg>
-                  <span>Admin Extend Active Relay Timer</span>
+                  <span>Admin Time Grant &amp; Reserve Control (All Durations)</span>
                 </span>
-                <span class="badge-single-use">Live Sync</span>
+                <span class="badge-single-use">Unified Control</span>
               </div>
-              <p class="card-subtext" style="margin-bottom: 10px;">Add extra running time to the active relay without
-                restarting the cycle.</p>
+              <p class="card-subtext" style="margin-bottom: 10px;">
+                All time buttons in one panel: small grants extend the live relay when running or bank Extra Time when locked; <strong>3–5h</strong> reserves Extra Battery Time until D2 Touch or App Start.
+              </p>
               <div class="extend-chips-grid">
-                <button type="button" class="btn-extend-chip" onclick="App.extendActiveTimer(15)">+15 min</button>
-                <button type="button" class="btn-extend-chip" onclick="App.extendActiveTimer(30)">+30 min</button>
-                <button type="button" class="btn-extend-chip" onclick="App.extendActiveTimer(60)">+1 hour</button>
-                <button type="button" class="btn-extend-chip" onclick="App.extendActiveTimer(120)">+2 hours</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(15)">+15 min</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(30)">+30 min</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(60)">+1 Hour</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(180)">+3 Hours</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(240)">+4 Hours</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(300)">+5 Hours</button>
               </div>
-              <div class="extend-custom-row">
-                <input type="number" id="inputCustomExtendMinutes" placeholder="Custom minutes (e.g. 45)" min="1"
-                  max="1440">
-                <button type="button" class="glass-button btn-primary" onclick="App.extendActiveTimerCustom()">+ Add
-                  Time</button>
+              <div class="extend-custom-row" style="margin-top: 10px;">
+                <input type="number" id="inputUnifiedTimeVal" placeholder="Custom value (e.g. 45 or 3.5)" min="0.5" max="720" step="0.5" value="3.5">
+                <select id="selectUnifiedTimeUnit" class="custom-select" style="flex: 0 1 115px; min-width: 95px;">
+                  <option value="hours" selected>Hours</option>
+                  <option value="minutes">Minutes</option>
+                </select>
+                <input type="text" id="inputExtraReason" placeholder="Reason (e.g. Battery Low)" value="Out of Battery Emergency">
+                <button type="button" class="glass-button btn-warning" onclick="App.grantUnifiedTimeCustom()">+ Apply Time</button>
               </div>
             </div>
 
           </div>
 
-          <!-- SEPARATE REMAINING EXTRA TIME BANK CONTAINER FOR ALL USERS (Req 2, 3, 4) -->
+          <!-- SEPARATE REMAINING EXTRA TIME BANK CONTAINER FOR ALL USERS + ADMIN REDUCE/STOP (Req 2, 3, 4, 5) -->
           <div id="extraTimeBankCard" class="grid-card glass-card extra-bank-card" style="display: none; margin-top: 18px;">
             <div class="card-header">
               <div class="card-title-group">
@@ -768,6 +766,20 @@
                 <button id="btnPauseExtraBank" type="button" class="glass-button btn-danger" style="display:none;" onclick="App.cancelCycle()">
                   ⏸️ Stop &amp; Save Remaining Extra Time
                 </button>
+              </div>
+
+              <!-- Admin-Only Edit / Reduce / Immediate Stop Controls (Req 5) -->
+              <div id="extraBankAdminControls" class="extra-admin-controls" style="display:none;">
+                <span class="cs-label" style="display:block; margin-bottom:6px; color:#fbbf24;">🛡️ ADMIN OVERRIDE: REDUCE OR STOP EXTRA TIME</span>
+                <div class="extend-chips-grid" style="margin-bottom:8px;">
+                  <button type="button" class="btn-extend-chip" onclick="App.adjustExtraTimeBank(-30)">-30 min</button>
+                  <button type="button" class="btn-extend-chip" onclick="App.adjustExtraTimeBank(-60)">-1 Hour</button>
+                  <button type="button" class="btn-extend-chip btn-chip-danger" onclick="App.clearExtraTimeBankNow()">⏹ Stop &amp; Clear Now</button>
+                </div>
+                <div class="extend-custom-row">
+                  <input type="number" id="inputEditExtraHours" placeholder="Set Exact Hours (e.g. 1.5)" min="0" max="12" step="0.25" value="1.5">
+                  <button type="button" class="glass-button btn-warning" onclick="App.updateExtraTimeBankCustom()">Set Less / Update Timer</button>
+                </div>
               </div>
             </div>
           </div>
@@ -814,6 +826,49 @@
             <div class="ola-formula-strip" id="olaFormulaBanner">
               ⚡ Weekly Charge Summary: <strong>7.0h (4.00 kWh) + 0.0h = 7.0 hrs/week</strong> • Live Session: 0.00 kWh
             </div>
+          </div>
+
+          <!-- 4x4 APP EXTENSION & HOME WIDGET TILE CONTAINER (Req 7) -->
+          <div id="extension4x4Card" class="grid-card glass-card widget-4x4-card" style="margin-top: 18px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">4x4 APP EXTENSION WIDGET &amp; QUICK TELEMETRY</span>
+                <h2>🧩 4x4 Quick Widget View</h2>
+              </div>
+              <select id="widgetMetricSelect" class="custom-select theme-mini-select" onchange="App.setWidgetMetric(this.value)" title="Select 4x4 Widget Primary Display">
+                <option value="all_4x4">4x4 All Telemetry Grid</option>
+                <option value="countdown">Countdown Timer Focus</option>
+                <option value="extra_bank">Extra Time Reserve Bank</option>
+                <option value="ola_energy">Ola EV 4kWh Battery &amp; Weekly Hrs</option>
+                <option value="hardware_d2">D2 Touch &amp; Relay Switch Status</option>
+              </select>
+            </div>
+
+            <div class="widget-4x4-board" id="widget4x4Board" onclick="App.openWidgetQuickFocus()">
+              <div class="w4-cell" id="w4Cell1">
+                <span class="w4-lbl" id="w4Lbl1">COUNTDOWN</span>
+                <strong class="w4-val" id="w4Val1">00:00:00</strong>
+                <span class="w4-sub" id="w4Sub1">Relay Ready</span>
+              </div>
+              <div class="w4-cell" id="w4Cell2">
+                <span class="w4-lbl" id="w4Lbl2">EXTRA BANK</span>
+                <strong class="w4-val" id="w4Val2">0.0 hrs</strong>
+                <span class="w4-sub" id="w4Sub2">Standby</span>
+              </div>
+              <div class="w4-cell" id="w4Cell3">
+                <span class="w4-lbl" id="w4Lbl3">OLA 4kWh WEEK</span>
+                <strong class="w4-val" id="w4Val3">7.0 hrs</strong>
+                <span class="w4-sub" id="w4Sub3">4.00 kWh</span>
+              </div>
+              <div class="w4-cell" id="w4Cell4">
+                <span class="w4-lbl" id="w4Lbl4">RELAY &amp; D2</span>
+                <strong class="w4-val" id="w4Val4">READY</strong>
+                <span class="w4-sub" id="w4Sub4">Tap to launch 4x4 Dock</span>
+              </div>
+            </div>
+            <p class="card-subtext" style="margin-top: 8px; font-size: 0.72rem;">
+              Select any metric from the dropdown to pin it as the primary 4x4 widget focus. Tap any tile to open the 4x4 Live Extension Dock or sync with the native Android 4x4 Home Screen Widget source.
+            </p>
           </div>
         </section>
 
@@ -1823,7 +1878,67 @@
   <!-- ========================================================================= -->
   <!-- MODAL 8: 6-DIGIT LOGIN OTP VERIFICATION POPUP MODAL (Req 7)               -->
   <!-- ========================================================================= -->
-  <div id="otpVerificationModal" class="modal-backdrop hidden">
+  <!-- MODAL 7B: 4x4 EXTENSION WIDGET POPUP DOCK (Req 7)                         -->
+  <!-- ========================================================================= -->
+  <div id="widget4x4Modal" class="modal-backdrop hidden">
+    <div class="modal-card glass-card" style="max-width: 420px;">
+      <div class="modal-header">
+        <div class="auth-icon-badge ev-white-logo" style="width: 44px; height: 44px; padding: 4px;">
+          <svg viewBox="0 0 64 64" fill="none">
+            <path d="M12 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M42 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0" stroke="#0f172a" stroke-width="4.2"/>
+            <path d="M17 44c1-12 4-23 11-26h7l2 8h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#1e293b"/>
+            <rect x="33" y="11.5" width="7" height="3.8" rx="1.9" fill="#00e676"/>
+          </svg>
+        </div>
+        <div>
+          <h3>4x4 Widget Dock</h3>
+          <p class="modal-subtitle">Compact Live Telemetry &amp; Quick Switch</p>
+        </div>
+        <button class="close-btn" type="button" onclick="App.closeWidgetQuickFocus()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label for="modalWidgetMetricSelect">Choose 4x4 Primary Display</label>
+          <select id="modalWidgetMetricSelect" class="custom-select theme-mini-select" onchange="App.setWidgetMetric(this.value)">
+            <option value="all_4x4">4x4 All Telemetry Grid</option>
+            <option value="countdown">Countdown Timer Focus</option>
+            <option value="extra_bank">Extra Time Reserve Bank</option>
+            <option value="ola_energy">Ola EV 4kWh Battery &amp; Weekly Hrs</option>
+            <option value="hardware_d2">D2 Touch &amp; Relay Switch Status</option>
+          </select>
+        </div>
+        <div class="widget-4x4-board modal-square-4x4" id="modalWidget4x4Board">
+          <div class="w4-cell">
+            <span class="w4-lbl" id="mw4Lbl1">PRIMARY FOCUS</span>
+            <strong class="w4-val" id="mw4Val1">00:00:00</strong>
+            <span class="w4-sub" id="mw4Sub1">Synced</span>
+          </div>
+          <div class="w4-cell">
+            <span class="w4-lbl" id="mw4Lbl2">EXTRA BANK</span>
+            <strong class="w4-val" id="mw4Val2">0.0 hrs</strong>
+            <span class="w4-sub" id="mw4Sub2">Reserve</span>
+          </div>
+          <div class="w4-cell">
+            <span class="w4-lbl" id="mw4Lbl3">BATTERY 4kWh</span>
+            <strong class="w4-val" id="mw4Val3">7.0h/wk</strong>
+            <span class="w4-sub" id="mw4Sub3">0.571 kW</span>
+          </div>
+          <div class="w4-cell">
+            <span class="w4-lbl" id="mw4Lbl4">RELAY / D2</span>
+            <strong class="w4-val" id="mw4Val4">READY</strong>
+            <span class="w4-sub" id="mw4Sub4">Offline OK</span>
+          </div>
+        </div>
+        <div class="modal-actions" style="margin-top: 14px;">
+          <button type="button" class="glass-button btn-green-start" onclick="App.triggerVirtualTouch()">👆 Start / Toggle Relay</button>
+          <button type="button" class="glass-button btn-secondary" onclick="App.closeWidgetQuickFocus()">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 8: 6-DIGIT LOGIN OTP VERIFICATION POPUP MODAL (Req 7)               -->
     <div class="modal-card glass-card modal-highlight-gold" style="max-width: 440px;">
       <div class="modal-header">
         <div class="auth-icon-badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399;">

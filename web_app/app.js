@@ -59,6 +59,7 @@ const App = (() => {
     firebaseAuth: '',
 
     theme: 'default',
+    widgetMetric: 'all_4x4',
     lastServerSyncMs: 0,
     _localTickerId: null,
 
@@ -247,6 +248,7 @@ const App = (() => {
       if (changed) {
         updateRadialGauge();
         if (typeof updateExtraTimeBankUI === 'function') updateExtraTimeBankUI();
+        if (typeof update4x4WidgetUI === 'function') update4x4WidgetUI();
       }
     }, 1000);
   }
@@ -421,14 +423,20 @@ const App = (() => {
         }
       }
     } catch (e) { }
+
+    // Load 4x4 Extension Widget preferred display metric
+    try {
+      const savedWidget = localStorage.getItem('cyberrelay_widget_metric') || 'all_4x4';
+      setWidgetMetric(savedWidget, true);
+    } catch (e) { }
   }
 
   function applyTheme(themeName) {
-    const allowed = ['default', 'liquid-glass', 'ola-neon', 'midnight-violet'];
+    const allowed = ['default', 'liquid-glass', 'ola-neon', 'midnight-violet', 'hacker'];
     const target = allowed.includes(themeName) ? themeName : 'default';
     state.theme = target;
 
-    document.body.classList.remove('theme-default', 'theme-liquid-glass', 'theme-ola-neon', 'theme-midnight-violet');
+    document.body.classList.remove('theme-default', 'theme-liquid-glass', 'theme-ola-neon', 'theme-midnight-violet', 'theme-hacker');
     if (target !== 'default') {
       document.body.classList.add(`theme-${target}`);
     }
@@ -446,9 +454,10 @@ const App = (() => {
     } catch (e) { }
     const labelMap = {
       'default': 'Obsidian Amber (Classic)',
-      'liquid-glass': 'Apple Liquid Glass (70% Transparent)',
+      'liquid-glass': 'Full Transparent Glass',
       'ola-neon': 'Ola EV Hyper-Mint',
-      'midnight-violet': 'Midnight Prism'
+      'midnight-violet': 'Midnight Prism',
+      'hacker': 'Hacker Terminal (Matrix)'
     };
     toast(`Theme switched to ${labelMap[state.theme] || state.theme}`, 'info');
   }
@@ -910,15 +919,27 @@ const App = (() => {
 
   function updateConnectionModeButtons() {
     const isLocal = state.connectionMode === 'local';
+    const localConnected = isLocal && state.connected;
+    const cloudConnected = (!isLocal && state.connected) || mqttState.connected;
+
     ['btnModeLocal', 'authBtnLocal'].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.className = isLocal ? 'mode-btn active' : 'mode-btn';
+      if (!el) return;
+      if (isLocal) {
+        el.className = localConnected ? 'mode-btn active state-connected' : 'mode-btn active state-connecting';
+      } else {
+        el.className = localConnected ? 'mode-btn state-connected' : 'mode-btn';
+      }
     });
     ['btnModeCloud', 'authBtnCloud'].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.className = !isLocal ? 'mode-btn active' : 'mode-btn';
+      if (!el) return;
+      if (!isLocal) {
+        el.className = cloudConnected ? 'mode-btn active state-connected' : 'mode-btn active state-connecting';
+      } else {
+        el.className = cloudConnected ? 'mode-btn state-connected' : 'mode-btn';
+      }
     });
-    updateConnectionStatus();
   }
 
   function startPolling() {
@@ -2200,13 +2221,53 @@ const App = (() => {
       return;
     }
 
+    // Req 4: If IDLE (cooldown finished) or Extra Bank > 0, BOTH D2 touch sensor OR App button start relay for any authorized user!
     if (state.currentUser.role === 'guarded_operator') {
+      if (r.mode === 'IDLE' || (state.extraBank && state.extraBank.remainingSec > 0)) {
+        await triggerVirtualTouch();
+        return;
+      }
       if (!state.oneTimeToken) {
         requestOneTimeAccess('TRIGGER_RELAY');
         return;
       }
     }
     await executeControlCommand('trigger', { relayId: state.selectedRelayId || 1 });
+  }
+
+  // Option 2 Fallback for D2 Touch Sensor (Req 4): Starts/Stops relay cleanly from App if D2 hardware touch unreachable
+  async function triggerVirtualTouch() {
+    if (!state.currentUser) {
+      toast('Please sign in first', 'error');
+      return;
+    }
+    if (state.currentUser.role === 'guest_analytics') {
+      vibrate(200);
+      toast('Access Denied: Guest accounts are read-only', 'error');
+      return;
+    }
+    if (!checkLocalWifiBeforeAction('Virtual D2 Touch Switch')) return;
+
+    const r = getSelectedRelay();
+    if (r.mode === 'LOCKOUT' && (!state.extraBank || state.extraBank.remainingSec <= 0)) {
+      vibrate(200);
+      toast('Locked during Sunday Cooldown with 0 Extra Time remaining.', 'warning');
+      return;
+    }
+
+    vibrate([35, 50, 35]);
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand('VIRTUAL_TOUCH', {
+        relayId: r.id || 1,
+        requestedBy: state.currentUser.username
+      });
+      toast('Virtual D2 Touch command sent via Cloud!', 'success');
+    } else {
+      await sendLocalEspCommand('virtual_touch', {
+        relayId: r.id || 1,
+        requestedBy: state.currentUser.username
+      });
+    }
   }
 
   async function handleToggleClick() {
@@ -2221,6 +2282,12 @@ const App = (() => {
       return;
     }
     const r = getSelectedRelay();
+    if (!r.relayActive && r.mode !== 'RELAY_ON' && state.currentUser.role === 'guarded_operator') {
+      if (r.mode === 'IDLE' || (state.extraBank && state.extraBank.remainingSec > 0)) {
+        await triggerVirtualTouch();
+        return;
+      }
+    }
     const action = (r.relayActive || r.mode === 'RELAY_ON') ? 'cancel' : 'trigger';
     await executeControlCommand(action, { relayId: r.id });
   }
@@ -2516,6 +2583,123 @@ const App = (() => {
     const mins = Math.round(hrs * 60);
     const reason = document.getElementById('inputExtraReason')?.value || 'Out of Battery Emergency';
     grantExtraTime(mins, reason);
+  }
+
+  // Req 1: Single Consolidated Time Grant Action (Handles 15m, 30m, 1h, 3h, 4h, 5h & custom cleanly)
+  function grantUnifiedTime(minutes, customReason) {
+    if (!state.currentUser || state.currentUser.role !== 'admin') {
+      toast('Strict Admin Only: Yash_Gajjar must grant time', 'error');
+      return;
+    }
+    const reason = (customReason || document.getElementById('inputExtraReason')?.value || 'Out of Battery Emergency').trim();
+    if (state.system.mode === 'RELAY_ON' && minutes <= 120 && !state.system.isExtraTimeSession) {
+      extendActiveTimer(minutes);
+    } else {
+      grantExtraTime(minutes, reason);
+    }
+  }
+
+  function grantUnifiedTimeCustom() {
+    const rawVal = parseFloat(document.getElementById('inputUnifiedTimeVal')?.value || 0);
+    const unit = document.getElementById('selectUnifiedTimeUnit')?.value || 'hours';
+    const reason = document.getElementById('inputExtraReason')?.value || 'Out of Battery Emergency';
+    if (isNaN(rawVal) || rawVal <= 0) {
+      toast('Enter a valid time value', 'error');
+      return;
+    }
+    const mins = Math.round(unit === 'hours' ? rawVal * 60 : rawVal);
+    if (mins < 1 || mins > 720) {
+      toast('Duration must be between 1 minute and 12 hours (720 min)', 'error');
+      return;
+    }
+    grantUnifiedTime(mins, reason);
+  }
+
+  // Req 5: Admin Edit / Reduce / Clear Extra Time Bank immediately from container
+  async function setExtraTimeBankMinutes(minutes) {
+    if (!checkLocalWifiBeforeAction('Update Extra Time Bank')) return;
+    if (!state.currentUser || state.currentUser.role !== 'admin') {
+      toast('Only Administrator (Yash_Gajjar) can edit banked Extra Time', 'error');
+      return;
+    }
+    const clampedMins = Math.max(0, Math.min(720, Math.round(minutes)));
+    if (clampedMins === 0) {
+      return clearExtraTimeBankNow();
+    }
+
+    const newSec = clampedMins * 60;
+    state.extraBank.remainingSec = newSec;
+    state.extraBank.totalSec = Math.max(state.extraBank.totalSec || newSec, newSec);
+    try { localStorage.setItem('cyberrelay_extra_bank', JSON.stringify(state.extraBank)); } catch (e) {}
+    updateExtraTimeBankUI();
+    updateOlaEnergyUI();
+    update4x4WidgetUI();
+
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand('SET_EXTRA_TIME', { minutes: clampedMins, requestedBy: state.currentUser.username });
+      toast(`Extra Bank updated to ${(clampedMins / 60).toFixed(2)} hrs via Cloud`, 'success');
+    } else {
+      try {
+        const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/control`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'set_extra_time', minutes: clampedMins, userRole: state.currentUser.role, requestedBy: state.currentUser.username })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Failed to update');
+        toast(data.message || `Extra Time updated to ${(clampedMins / 60).toFixed(2)}h`, 'success');
+        fetchStatus();
+      } catch (e) {
+        toast('Updated phone cache; ESP sync failed: ' + e.message, 'warning');
+      }
+    }
+  }
+
+  function adjustExtraTimeBank(deltaMinutes) {
+    const currentMins = Math.round((state.extraBank?.remainingSec || 0) / 60);
+    setExtraTimeBankMinutes(Math.max(0, currentMins + deltaMinutes));
+  }
+
+  function updateExtraTimeBankCustom() {
+    const hrs = parseFloat(document.getElementById('inputEditExtraHours')?.value || 0);
+    if (isNaN(hrs) || hrs < 0 || hrs > 12) {
+      toast('Enter valid hours between 0 and 12 (0 clears bank)', 'error');
+      return;
+    }
+    setExtraTimeBankMinutes(Math.round(hrs * 60));
+  }
+
+  async function clearExtraTimeBankNow() {
+    if (!checkLocalWifiBeforeAction('Stop & Clear Extra Time')) return;
+    if (!state.currentUser || state.currentUser.role !== 'admin') {
+      toast('Only Administrator can stop & clear Extra Time', 'error');
+      return;
+    }
+    if (!confirm('Stop relay immediately (if running Extra Time) and clear Remaining Extra Time Bank to 0?')) return;
+
+    state.extraBank = { remainingSec: 0, totalSec: 0, grantedBy: 'Yash_Gajjar', reason: 'Cleared', offlineCached: false };
+    try { localStorage.setItem('cyberrelay_extra_bank', JSON.stringify(state.extraBank)); } catch (e) {}
+    updateExtraTimeBankUI();
+    updateOlaEnergyUI();
+    update4x4WidgetUI();
+
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand('CLEAR_EXTRA_TIME', { requestedBy: state.currentUser.username });
+      toast('Extra Time stopped & cleared via Cloud!', 'success');
+    } else {
+      try {
+        const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/control`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'clear_extra_time', stopRelay: true, userRole: state.currentUser.role, requestedBy: state.currentUser.username })
+        });
+        if (!res.ok) throw new Error('ESP clear failed');
+        toast('Relay stopped & Extra Time Bank cleared immediately!', 'success');
+        fetchStatus();
+      } catch (e) {
+        toast('Cleared locally; ESP unreachable: ' + e.message, 'warning');
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -2976,6 +3160,7 @@ const App = (() => {
     updateRadialGauge();
     updateExtraTimeBankUI();
     updateOlaEnergyUI();
+    update4x4WidgetUI();
     updateHardwareTiles();
     updateActionButtons();
     updateAnalyticsDisplay();
@@ -3042,6 +3227,108 @@ const App = (() => {
     }
     if (btnPause) {
       btnPause.style.display = (isRunningExtra && role !== 'guest_analytics') ? 'inline-flex' : 'none';
+    }
+    const adminCtrl = document.getElementById('extraBankAdminControls');
+    if (adminCtrl) {
+      adminCtrl.style.display = (role === 'admin') ? 'block' : 'none';
+    }
+  }
+
+  // Req 7: 4x4 App Extension Widget & Dropdown Selector Logic + Native Bridge Sync
+  function setWidgetMetric(metric, silent) {
+    const allowed = ['all_4x4', 'countdown', 'extra_bank', 'ola_energy', 'hardware_d2'];
+    const target = allowed.includes(metric) ? metric : 'all_4x4';
+    state.widgetMetric = target;
+    try { localStorage.setItem('cyberrelay_widget_metric', target); } catch (e) {}
+
+    const s1 = document.getElementById('widgetMetricSelect');
+    const s2 = document.getElementById('modalWidgetMetricSelect');
+    if (s1) s1.value = target;
+    if (s2) s2.value = target;
+
+    update4x4WidgetUI();
+    if (!silent) {
+      toast(`4x4 Extension display updated: ${target.replace('_', ' ').toUpperCase()}`, 'info');
+    }
+  }
+
+  function openWidgetQuickFocus() {
+    update4x4WidgetUI();
+    const m = document.getElementById('widget4x4Modal');
+    if (m) m.classList.remove('hidden');
+  }
+
+  function closeWidgetQuickFocus() {
+    const m = document.getElementById('widget4x4Modal');
+    if (m) m.classList.add('hidden');
+  }
+
+  function update4x4WidgetUI() {
+    const pad = (n) => String(Math.max(0, Math.floor(n))).padStart(2, '0');
+    const fmtHMS = (sec) => {
+      sec = Math.max(0, Math.floor(sec || 0));
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+    };
+
+    const mode = state.system.mode || 'IDLE';
+    const remSec = mode === 'RELAY_ON' ? state.system.onRemainingSec : (mode === 'LOCKOUT' ? state.system.lockoutRemainingSec : (state.config.onHours || 7) * 3600);
+    const countdownStr = fmtHMS(remSec);
+    const countdownSub = mode === 'RELAY_ON' ? 'Relay ON Charging' : (mode === 'LOCKOUT' ? 'Days Cooldown' : 'Ready to Start');
+
+    const extraRemSec = state.extraBank?.remainingSec || 0;
+    const extraStr = extraRemSec > 0 ? fmtHMS(extraRemSec) : '0.0 hrs';
+    const extraSub = extraRemSec > 0 ? (state.system.isExtraTimeSession ? 'Extra Running' : 'In User Bank') : 'None Banked';
+
+    const ev = state.evEnergy || {};
+    const totHrs = parseFloat(ev.totalWeekHours || 7.0).toFixed(1);
+    const totKwh = parseFloat(ev.totalWeekKwh || 4.0).toFixed(2);
+    const olaStr = `${totHrs} hrs/wk`;
+    const olaSub = `${totKwh} kWh • ${(ev.chargerKw || 0.571).toFixed(3)} kW`;
+
+    const hwStr = state.system.relayActive ? 'RELAY ON' : (mode === 'LOCKOUT' ? 'LOCKED' : 'READY');
+    const hwSub = `D2: ${state.system.touchActive ? 'Active' : 'Wait'} • Tap Toggle`;
+
+    let cells = [
+      { l: 'COUNTDOWN', v: countdownStr, s: countdownSub },
+      { l: 'EXTRA BANK', v: extraStr, s: extraSub },
+      { l: 'OLA 4kWh WEEK', v: olaStr, s: olaSub },
+      { l: 'RELAY & D2', v: hwStr, s: hwSub }
+    ];
+
+    const m = state.widgetMetric || 'all_4x4';
+    if (m === 'extra_bank') {
+      cells = [cells[1], cells[0], cells[2], cells[3]];
+    } else if (m === 'ola_energy') {
+      cells = [cells[2], cells[0], cells[1], cells[3]];
+    } else if (m === 'hardware_d2') {
+      cells = [cells[3], cells[0], cells[1], cells[2]];
+    }
+
+    cells.forEach((c, idx) => {
+      const i = idx + 1;
+      const elL = document.getElementById(`w4Lbl${i}`);
+      const elV = document.getElementById(`w4Val${i}`);
+      const elS = document.getElementById(`w4Sub${i}`);
+      if (elL) elL.textContent = c.l;
+      if (elV) elV.textContent = c.v;
+      if (elS) elS.textContent = c.s;
+
+      const melL = document.getElementById(`mw4Lbl${i}`);
+      const melV = document.getElementById(`mw4Val${i}`);
+      const melS = document.getElementById(`mw4Sub${i}`);
+      if (melL) melL.textContent = c.l;
+      if (melV) melV.textContent = c.v;
+      if (melS) melS.textContent = c.s;
+    });
+
+    if (window.AndroidNative && typeof window.AndroidNative.syncWidgetData === 'function') {
+      try {
+        window.AndroidNative.syncWidgetData(m, cells[0].l, cells[0].v, cells[0].s, extraStr, olaStr, hwStr);
+      } catch (e) {}
     }
   }
 
@@ -3114,16 +3401,10 @@ const App = (() => {
     if (cBadge) cBadge.textContent = state.connected ? 'Online' : 'Offline';
     if (pBadge) pBadge.textContent = state.pingMs !== null ? `${state.pingMs} ms` : '-- ms';
 
-    const extendPanel = document.getElementById('adminExtendPanel');
-    if (extendPanel) {
-      const showExtend = (state.system.mode === 'RELAY_ON') && state.currentUser && (state.currentUser.role === 'admin');
-      extendPanel.style.display = showExtend ? 'block' : 'none';
-    }
-
-    const extraPanel = document.getElementById('adminExtraTimePanel');
-    if (extraPanel) {
+    const unifiedPanel = document.getElementById('adminTimeGrantContainer');
+    if (unifiedPanel) {
       const isAdmin = state.currentUser && (state.currentUser.role === 'admin');
-      extraPanel.style.display = isAdmin ? 'block' : 'none';
+      unifiedPanel.style.display = isAdmin ? 'block' : 'none';
     }
   }
 
@@ -3164,15 +3445,16 @@ const App = (() => {
 
     if (pill && text) {
       if (state.connected) {
-        pill.className = 'conn-status-pill pill-connected';
+        pill.className = 'status-pill online conn-status-pill pill-connected';
         text.textContent = state.connectionMode === 'cloud'
-          ? (mqttState.connected ? 'MQTT Cloud Online' : 'Firebase Connected')
-          : 'ESP8266 Connected';
+          ? (mqttState.connected ? 'Cloud MQTT OK' : 'Firebase OK')
+          : 'ESP AP OK';
       } else {
-        pill.className = 'conn-status-pill pill-offline';
-        text.textContent = 'Offline';
+        pill.className = 'status-pill offline conn-status-pill pill-offline';
+        text.textContent = state.connectionMode === 'cloud' ? 'Cloud Wait...' : 'AP Offline';
       }
     }
+    updateConnectionModeButtons();
   }
 
   function updateOperationalState() {
@@ -3356,6 +3638,8 @@ const App = (() => {
 
   function updateActionButtons() {
     const btnTrigger = document.getElementById('btnManualTrigger');
+    const btnVirtual = document.getElementById('btnVirtualTouchStart');
+    const virtualText = document.getElementById('virtualTouchBtnText');
     const btnCancel = document.getElementById('btnCancelCycle');
     const btnReset = document.getElementById('btnResetLockout');
     const trgText = document.getElementById('triggerBtnText');
@@ -3366,7 +3650,32 @@ const App = (() => {
     const r = getSelectedRelay();
     const isRelayOn = r.relayActive || r.mode === 'RELAY_ON';
     const isLockout = r.mode === 'LOCKOUT';
-    const isReady = (r.mode === 'IDLE');
+    const hasExtraBank = (state.extraBank && (state.extraBank.remainingSec || 0) > 0);
+
+    // Virtual D2 Touch Option 2 Fallback Button (Req 4)
+    if (btnVirtual) {
+      if (role === 'guest_analytics') {
+        btnVirtual.disabled = true;
+        btnVirtual.className = 'glass-button btn-locked';
+        if (virtualText) virtualText.textContent = '🔒 App Touch Disabled (Guest)';
+      } else if (isRelayOn) {
+        btnVirtual.disabled = false;
+        btnVirtual.className = 'glass-button btn-danger';
+        if (virtualText) virtualText.textContent = '👆 Tap App Touch -> Turn OFF';
+      } else if (isLockout && hasExtraBank) {
+        btnVirtual.disabled = false;
+        btnVirtual.className = 'glass-button btn-green-start';
+        if (virtualText) virtualText.textContent = '👆 App Touch: Start Banked Extra Time';
+      } else if (isLockout) {
+        btnVirtual.disabled = true;
+        btnVirtual.className = 'glass-button btn-locked';
+        if (virtualText) virtualText.textContent = '🔒 Locked Until Cooldown Ends';
+      } else {
+        btnVirtual.disabled = false;
+        btnVirtual.className = 'glass-button btn-green-start';
+        if (virtualText) virtualText.textContent = `👆 App Start (D2 Touch Fallback)`;
+      }
+    }
 
     // Primary Charging Button
     if (btnTrigger) {
@@ -3384,10 +3693,14 @@ const App = (() => {
         btnTrigger.disabled = true;
         btnTrigger.className = 'glass-button btn-accent btn-locked';
         if (trgText) trgText.textContent = '🔒 Locked (Days Cooldown in Progress)';
+      } else if (role === 'guarded_operator' && hasExtraBank) {
+        btnTrigger.disabled = false;
+        btnTrigger.className = 'glass-button btn-green-start';
+        if (trgText) trgText.textContent = '⚡ Start Extra Time Bank';
       } else if (role === 'guarded_operator') {
         btnTrigger.disabled = false;
         btnTrigger.className = 'glass-button btn-green-start';
-        if (trgText) trgText.textContent = '⚡ Request 1-Time Start (Mahi)';
+        if (trgText) trgText.textContent = '⚡ Start Relay Cycle Now';
       } else {
         // Cooldown finished: Start button turns VIBRANT GREEN!
         btnTrigger.disabled = false;
@@ -3626,9 +3939,18 @@ const App = (() => {
     testBuzzerSound,
     triggerAckHandshake,
     silenceSiren,
-    // Themes, OTP & Extra Time Bank (Req 2, 3, 6, 7)
+    // Themes, OTP, Dual Touch, Unified Time, Extra Time Bank Edit & 4x4 Widget
     setTheme,
+    triggerVirtualTouch,
+    grantUnifiedTime,
+    grantUnifiedTimeCustom,
     startExtraTimeBank,
+    adjustExtraTimeBank,
+    updateExtraTimeBankCustom,
+    clearExtraTimeBankNow,
+    setWidgetMetric,
+    openWidgetQuickFocus,
+    closeWidgetQuickFocus,
     verifyLoginOtp,
     resendLoginOtp,
     revealOfflineOtpHint,

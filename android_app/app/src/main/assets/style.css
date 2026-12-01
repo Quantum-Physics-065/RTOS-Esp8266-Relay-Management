@@ -3732,401 +3732,6 @@ textarea,
   margin-top: 14px;
 }
 
-/* ========================================================================= */
-/* 1. MOBILE SCREEN BUTTON OVERFLOW & LAYOUT CONTAINMENT FIXES (REQ 1)       */
-/* ========================================================================= */
-html,
-body,
-.app-shell,
-.app-main-content,
-.views-container,
-.view-page,
-.grid-card {
-  max-width: 100% !important;
-  overflow-x: hidden !important;
-}
-
-.glass-button {
-  max-width: 100%;
-  box-sizing: border-box;
-  white-space: normal;
-  word-break: break-word;
-  text-align: center;
-  line-height: 1.25;
-}
-
-.extend-chips-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)) !important;
-  gap: 8px;
-}
-
-.extend-custom-row {
-  display: flex;
-  flex-wrap: wrap !important;
-  align-items: stretch;
-  gap: 8px;
-}
-
-.extend-custom-row input {
-  flex: 1 1 130px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.extend-custom-row button {
-  flex: 1 1 140px;
-  white-space: normal !important;
-}
-
-@media (max-width: 680px) {
-  .views-container {
-    padding: 12px 10px 28px !important;
-  }
-
-  .grid-card {
-    padding: 16px 12px !important;
-    gap: 14px !important;
-  }
-
-  .card-header {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .action-buttons-group .glass-button {
-    width: 100%;
-    padding: 11px 12px;
-    font-size: 0.85rem;
-  }
-
-  .modal-card {
-    width: calc(100vw - 20px) !important;
-    max-width: 96vw !important;
-    max-height: 90vh;
-    overflow-y: auto;
-    padding: 16px 14px !important;
-  }
-
-  .modal-actions {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .modal-actions .glass-button {
-    flex: 1 1 120px;
-  }
-
-  .terminal-prompt-form {
-    flex-wrap: wrap;
-  }
-
-  .extend-custom-row {
-    flex-direction: column;
-  }
-
-  .extend-custom-row input,
-  .extend-custom-row button {
-    width: 100%;
-    flex: 1 1 auto;
-  }
-}
-
-/* ========================================================================= */
-/* 2. EV SCOOTER EMBLEM, EXTRA TIME BANK & OLA 4kWh ENERGY CARDS (REQ 3,8,9) */
-/* ========================================================================= */
-.ev-scooter-badge {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(6, 182, 212, 0.25)) !important;
-  border: 1px solid rgba(0, 245, 160, 0.45) !important;
-  color: #34d399 !important;
-  box-shadow: 0 0 22px rgba(0, 245, 160, 0.3);
-}
-
-.extra-bank-card {
-  border: 1px solid rgba(16, 185, 129, 0.45) !important;
-  background: linear-gradient(145deg, rgba(16, 185, 129, 0.12), rgba(6, 182, 212, 0.08)) !important;
-}
-
-.extra-bank-clock-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.extra-bank-timer {
-  font-family: var(--font-mono);
-  font-size: 1.55rem;
-  font-weight: 800;
-  color: #34d399;
-  text-shadow: 0 0 18px rgba(52, 211, 153, 0.45);
-}
-
-.extra-bank-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-}
-
-.extra-offline-tag {
-  font-size: 0.7rem;
-  color: #67e8f9;
-  font-family: var(--font-mono);
-}
-
-.extra-bank-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.extra-bank-actions .glass-button {
-  flex: 1 1 200px;
-}
-
-.ola-energy-card {
-  border-color: rgba(56, 189, 248, 0.3) !important;
-}
-
-.ola-formula-strip {
-  margin-top: 10px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: rgba(6, 182, 212, 0.1);
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  font-size: 0.8rem;
-  color: #bae6fd;
-  text-align: center;
-}
-
-/* Theme Selector Pill / Controls */
-.sidebar-theme-box {
-  margin-bottom: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.theme-picker-label {
-  font-size: 0.68rem;
-  font-family: var(--font-mono);
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.theme-mini-select {
-  padding: 6px 10px !important;
-  font-size: 0.74rem !important;
-  border-radius: 10px !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-  color: var(--text-primary) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  max-width: 100%;
-}
-
-/* ========================================================================= */
-/* 3. MOVING 3 FLOATING BALLS & MULTIPLE THEMES (REQ 6)                      */
-/* (Default Obsidian Amber theme remains untouched!)                         */
-/* ========================================================================= */
-.liquid-orbs-layer {
-  display: none;
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.liquid-orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(36px);
-  opacity: 0.78;
-  will-change: transform, border-radius;
-}
-
-.liquid-orb-1 {
-  width: 340px;
-  height: 340px;
-  top: -60px;
-  left: -40px;
-  background: radial-gradient(circle at 30% 30%, #38bdf8, #2563eb);
-  animation: floatOrb1 14s ease-in-out infinite alternate;
-}
-
-.liquid-orb-2 {
-  width: 380px;
-  height: 380px;
-  bottom: -70px;
-  right: -50px;
-  background: radial-gradient(circle at 35% 35%, #a855f7, #ec4899);
-  animation: floatOrb2 18s ease-in-out infinite alternate;
-}
-
-.liquid-orb-3 {
-  width: 280px;
-  height: 280px;
-  top: 38%;
-  left: 35%;
-  background: radial-gradient(circle at 40% 40%, #10b981, #06b6d4);
-  animation: floatOrb3 16s ease-in-out infinite alternate;
-}
-
-@keyframes floatOrb1 {
-  0% { transform: translate(0, 0) scale(1); border-radius: 50%; }
-  50% { transform: translate(45vw, 22vh) scale(1.18); border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; }
-  100% { transform: translate(18vw, 55vh) scale(0.95); border-radius: 55% 45% 40% 60%; }
-}
-
-@keyframes floatOrb2 {
-  0% { transform: translate(0, 0) scale(1); border-radius: 50%; }
-  50% { transform: translate(-42vw, -28vh) scale(1.22); border-radius: 58% 42% 37% 63% / 56% 41% 59% 44%; }
-  100% { transform: translate(-15vw, -55vh) scale(1.05); border-radius: 46% 54% 52% 48%; }
-}
-
-@keyframes floatOrb3 {
-  0% { transform: translate(-10vw, -10vh) scale(0.9); }
-  50% { transform: translate(22vw, 18vh) scale(1.25); }
-  100% { transform: translate(-24vw, 24vh) scale(1.02); }
-}
-
-/* THEME A: Apple Liquid Glass (70% Transparent + 3 Moving Orbs + High Animation) */
-body.theme-liquid-glass {
-  background: linear-gradient(135deg, #060d1f 0%, #0d1d42 52%, #081229 100%) !important;
-  --accent-cyan: #38bdf8;
-  --accent-amber: #60a5fa;
-  --border-subtle: rgba(255, 255, 255, 0.24);
-}
-
-body.theme-liquid-glass .liquid-orbs-layer {
-  display: block;
-}
-
-body.theme-liquid-glass .glass-card,
-body.theme-liquid-glass .app-sidebar,
-body.theme-liquid-glass .main-top-bar,
-body.theme-liquid-glass .modal-card {
-  background: rgba(15, 23, 42, 0.30) !important; /* 70% Transparent Apple Liquid Glass */
-  backdrop-filter: blur(28px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.28) !important;
-  box-shadow:
-    0 20px 44px rgba(0, 0, 0, 0.42),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.12) !important;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, background 0.35s ease !important;
-}
-
-body.theme-liquid-glass .glass-card:hover {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.16) !important;
-  box-shadow:
-    0 26px 56px rgba(14, 165, 233, 0.25),
-    inset 0 2px 2px rgba(255, 255, 255, 0.55) !important;
-}
-
-body.theme-liquid-glass .glass-button {
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease !important;
-}
-
-body.theme-liquid-glass .glass-button:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
-body.theme-liquid-glass .hw-tile,
-body.theme-liquid-glass .metric-box,
-body.theme-liquid-glass .clock-schedule-bar {
-  background: rgba(255, 255, 255, 0.10) !important;
-  border-color: rgba(255, 255, 255, 0.20) !important;
-}
-
-body.theme-liquid-glass .view-page.active {
-  animation: liquidViewBounce 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes liquidViewBounce {
-  0% { opacity: 0; transform: translateY(14px) scale(0.985); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-/* THEME B: Ola EV Hyper-Mint (Electric Mint + Cyan Orbs) */
-body.theme-ola-neon {
-  background: #030b09 !important;
-  --accent-cyan: #00f5a0;
-  --accent-amber: #00d9f5;
-  --border-glow: rgba(0, 245, 160, 0.35);
-}
-
-body.theme-ola-neon .liquid-orbs-layer {
-  display: block;
-}
-
-body.theme-ola-neon .liquid-orb-1 {
-  background: radial-gradient(circle, #00f5a0, #059669);
-  opacity: 0.45;
-}
-
-body.theme-ola-neon .liquid-orb-2 {
-  background: radial-gradient(circle, #00d9f5, #0284c7);
-  opacity: 0.42;
-}
-
-body.theme-ola-neon .liquid-orb-3 {
-  background: radial-gradient(circle, #34d399, #06b6d4);
-  opacity: 0.38;
-}
-
-body.theme-ola-neon .glass-card {
-  background: rgba(6, 20, 16, 0.55) !important;
-  backdrop-filter: blur(22px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
-  border-color: rgba(0, 245, 160, 0.25) !important;
-}
-
-/* THEME C: Midnight Violet Prism */
-body.theme-midnight-violet {
-  background: #090514 !important;
-  --accent-cyan: #c084fc;
-  --accent-amber: #f472b6;
-}
-
-body.theme-midnight-violet .liquid-orbs-layer {
-  display: block;
-}
-
-body.theme-midnight-violet .liquid-orb-1 {
-  background: radial-gradient(circle, #a855f7, #6d28d9);
-  opacity: 0.5;
-}
-
-body.theme-midnight-violet .liquid-orb-2 {
-  background: radial-gradient(circle, #ec4899, #be185d);
-  opacity: 0.45;
-}
-
-body.theme-midnight-violet .liquid-orb-3 {
-  background: radial-gradient(circle, #6366f1, #38bdf8);
-  opacity: 0.4;
-}
-
-body.theme-midnight-violet .glass-card {
-  background: rgba(20, 12, 38, 0.45) !important;
-  backdrop-filter: blur(22px) saturate(170%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
-  border-color: rgba(192, 132, 252, 0.25) !important;
-}
-
-
-
-
-
 /* -----------------------------------------------------------------------------
  * INTERACTIVE LIVE CONSOLE
  * -------------------------------------------------------------------------- */
@@ -4588,7 +4193,7 @@ body.theme-midnight-violet .glass-card {
 }
 
 /* ========================================================================= */
-/* 1. MOBILE SCREEN BUTTON OVERFLOW & LAYOUT CONTAINMENT FIXES (REQ 1)       */
+/* 1. MOBILE SCREEN BUTTON OVERFLOW, TOPBAR FIT & MODE COLORS (REQ 1, 3)    */
 /* ========================================================================= */
 html,
 body,
@@ -4598,7 +4203,7 @@ body,
 .view-page,
 .grid-card {
   max-width: 100% !important;
-  overflow-x: hidden !important;
+  overflow-x: clip !important;
 }
 
 .glass-button {
@@ -4608,6 +4213,43 @@ body,
   word-break: break-word;
   text-align: center;
   line-height: 1.25;
+}
+
+/* Topbar AP & Cloud Yellow-to-Green Active/Connected Badges (Req 3) */
+.mode-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 4px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.mode-btn.state-connecting,
+.mode-btn.active.state-connecting {
+  background: linear-gradient(135deg, #facc15, #eab308) !important;
+  color: #111827 !important;
+  font-weight: 800;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.55) !important;
+  border: 1px solid rgba(254, 240, 138, 0.85) !important;
+}
+
+.mode-btn.state-connected,
+.mode-btn.active.state-connected {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: #ffffff !important;
+  font-weight: 800;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.6) !important;
+  border: 1px solid rgba(110, 231, 183, 0.9) !important;
 }
 
 .extend-chips-grid {
@@ -4624,7 +4266,7 @@ body,
 }
 
 .extend-custom-row input {
-  flex: 1 1 130px;
+  flex: 1 1 120px;
   min-width: 0;
   max-width: 100%;
 }
@@ -4635,6 +4277,52 @@ body,
 }
 
 @media (max-width: 680px) {
+  .main-top-bar {
+    padding: 6px 8px !important;
+    height: auto !important;
+    min-height: 50px;
+    gap: 6px !important;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+  }
+
+  .top-bar-left {
+    gap: 6px !important;
+    flex: 1 1 auto;
+    min-width: 0 !important;
+  }
+
+  .view-heading-group h1 {
+    font-size: 0.9rem !important;
+  }
+
+  .top-bar-right {
+    gap: 4px !important;
+    flex-wrap: nowrap !important;
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
+
+  .conn-mode-switcher {
+    padding: 2px !important;
+    flex-shrink: 0;
+  }
+
+  .mode-btn {
+    padding: 4px 7px !important;
+    font-size: 0.66rem !important;
+  }
+
+  .status-pill,
+  .conn-status-pill {
+    padding: 4px 7px !important;
+    font-size: 0.64rem !important;
+    max-width: 118px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .views-container {
     padding: 12px 10px 28px !important;
   }
@@ -4681,6 +4369,7 @@ body,
   }
 
   .extend-custom-row input,
+  .extend-custom-row select,
   .extend-custom-row button {
     width: 100%;
     flex: 1 1 auto;
@@ -4688,13 +4377,43 @@ body,
 }
 
 /* ========================================================================= */
-/* 2. EV SCOOTER EMBLEM, EXTRA TIME BANK & OLA 4kWh ENERGY CARDS (REQ 3,8,9) */
+/* 2. BIG WHITE EV LOGO, DUAL-START, EXTRA BANK & 4x4 WIDGET (REQ 2,4,5,7,9) */
 /* ========================================================================= */
-.ev-scooter-badge {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(6, 182, 212, 0.25)) !important;
-  border: 1px solid rgba(0, 245, 160, 0.45) !important;
-  color: #34d399 !important;
-  box-shadow: 0 0 22px rgba(0, 245, 160, 0.3);
+.ev-white-logo {
+  background: #ffffff !important;
+  border: 2px solid rgba(16, 185, 129, 0.65) !important;
+  border-radius: 18px !important;
+  padding: 5px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 18px rgba(0, 230, 118, 0.28) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-logo-badge.ev-white-logo {
+  width: 74px !important;
+  height: 74px !important;
+}
+
+.brand-icon.ev-white-logo {
+  width: 46px !important;
+  height: 46px !important;
+}
+
+.ev-white-logo svg {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.dual-start-banner {
+  font-size: 0.76rem;
+  color: #a5f3fc;
+  background: rgba(6, 182, 212, 0.10);
+  border: 1px dashed rgba(34, 211, 238, 0.35);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  text-align: center;
 }
 
 .extra-bank-card {
@@ -4743,6 +4462,21 @@ body,
   flex: 1 1 200px;
 }
 
+.extra-admin-controls {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.52);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+}
+
+.btn-chip-danger {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(239, 68, 68, 0.6) !important;
+  color: #fca5a5 !important;
+  font-weight: 700;
+}
+
 .ola-energy-card {
   border-color: rgba(56, 189, 248, 0.3) !important;
 }
@@ -4756,6 +4490,55 @@ body,
   font-size: 0.8rem;
   color: #bae6fd;
   text-align: center;
+}
+
+/* 4x4 App Extension Widget Grid (Req 7) */
+.widget-4x4-card {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+.widget-4x4-board {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  cursor: pointer;
+}
+
+.w4-cell {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.w4-cell:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-cyan);
+}
+
+.w4-lbl {
+  font-size: 0.62rem;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.w4-val {
+  font-size: 1.05rem;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  color: var(--accent-cyan);
+  word-break: break-word;
+}
+
+.w4-sub {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
 }
 
 /* Theme Selector Pill / Controls */
@@ -4778,14 +4561,14 @@ body,
   padding: 6px 10px !important;
   font-size: 0.74rem !important;
   border-radius: 10px !important;
-  background: rgba(255, 255, 255, 0.06) !important;
+  background: rgba(15, 23, 42, 0.65) !important;
   color: var(--text-primary) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
   max-width: 100%;
 }
 
 /* ========================================================================= */
-/* 3. MOVING 3 FLOATING BALLS & MULTIPLE THEMES (REQ 6)                      */
+/* 3. MULTI-THEME ENGINE (REQ 6, 8)                                          */
 /* (Default Obsidian Amber theme remains untouched!)                         */
 /* ========================================================================= */
 .liquid-orbs-layer {
@@ -4801,7 +4584,7 @@ body,
   position: absolute;
   border-radius: 50%;
   filter: blur(36px);
-  opacity: 0.78;
+  opacity: 0.72;
   will-change: transform, border-radius;
 }
 
@@ -4850,65 +4633,43 @@ body,
   100% { transform: translate(-24vw, 24vh) scale(1.02); }
 }
 
-/* THEME A: Apple Liquid Glass (70% Transparent + 3 Moving Orbs + High Animation) */
+/* THEME A: Full Transparent Glass — NO Background Circles, Clear Frosted Glass (Req 6) */
 body.theme-liquid-glass {
-  background: linear-gradient(135deg, #060d1f 0%, #0d1d42 52%, #081229 100%) !important;
+  background: linear-gradient(160deg, rgba(6, 12, 24, 0.42) 0%, rgba(12, 20, 38, 0.36) 100%) !important;
   --accent-cyan: #38bdf8;
   --accent-amber: #60a5fa;
-  --border-subtle: rgba(255, 255, 255, 0.24);
+  --border-subtle: rgba(255, 255, 255, 0.28);
 }
 
-body.theme-liquid-glass .liquid-orbs-layer {
-  display: block;
+body.theme-liquid-glass .liquid-orbs-layer,
+body.theme-liquid-glass .ambient-glow {
+  display: none !important;
 }
 
 body.theme-liquid-glass .glass-card,
 body.theme-liquid-glass .app-sidebar,
 body.theme-liquid-glass .main-top-bar,
 body.theme-liquid-glass .modal-card {
-  background: rgba(15, 23, 42, 0.30) !important; /* 70% Transparent Apple Liquid Glass */
-  backdrop-filter: blur(28px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: blur(20px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(165%) !important;
   border: 1px solid rgba(255, 255, 255, 0.28) !important;
   box-shadow:
-    0 20px 44px rgba(0, 0, 0, 0.42),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.12) !important;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, background 0.35s ease !important;
-}
-
-body.theme-liquid-glass .glass-card:hover {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.16) !important;
-  box-shadow:
-    0 26px 56px rgba(14, 165, 233, 0.25),
-    inset 0 2px 2px rgba(255, 255, 255, 0.55) !important;
-}
-
-body.theme-liquid-glass .glass-button {
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease !important;
-}
-
-body.theme-liquid-glass .glass-button:active:not(:disabled) {
-  transform: scale(0.96);
+    0 16px 36px rgba(0, 0, 0, 0.30),
+    inset 0 1px 1px rgba(255, 255, 255, 0.40) !important;
+  transition: transform 0.3s ease, background 0.3s ease !important;
 }
 
 body.theme-liquid-glass .hw-tile,
 body.theme-liquid-glass .metric-box,
-body.theme-liquid-glass .clock-schedule-bar {
-  background: rgba(255, 255, 255, 0.10) !important;
-  border-color: rgba(255, 255, 255, 0.20) !important;
+body.theme-liquid-glass .clock-schedule-bar,
+body.theme-liquid-glass .w4-cell {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
 }
 
-body.theme-liquid-glass .view-page.active {
-  animation: liquidViewBounce 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes liquidViewBounce {
-  0% { opacity: 0; transform: translateY(14px) scale(0.985); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+body.theme-liquid-glass .main-top-bar {
+  background: rgba(12, 18, 32, 0.35) !important;
 }
 
 /* THEME B: Ola EV Hyper-Mint (Electric Mint + Cyan Orbs) */
@@ -4939,13 +4700,13 @@ body.theme-ola-neon .liquid-orb-3 {
 }
 
 body.theme-ola-neon .glass-card {
-  background: rgba(6, 20, 16, 0.55) !important;
-  backdrop-filter: blur(22px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
-  border-color: rgba(0, 245, 160, 0.25) !important;
+  background: rgba(6, 20, 16, 0.65) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border-color: rgba(0, 245, 160, 0.28) !important;
 }
 
-/* THEME C: Midnight Violet Prism */
+/* THEME C: Midnight Prism (Fixed Header Button Contrast & Compositing — Req 8) */
 body.theme-midnight-violet {
   background: #090514 !important;
   --accent-cyan: #c084fc;
@@ -4958,25 +4719,110 @@ body.theme-midnight-violet .liquid-orbs-layer {
 
 body.theme-midnight-violet .liquid-orb-1 {
   background: radial-gradient(circle, #a855f7, #6d28d9);
-  opacity: 0.5;
+  opacity: 0.46;
 }
 
 body.theme-midnight-violet .liquid-orb-2 {
   background: radial-gradient(circle, #ec4899, #be185d);
-  opacity: 0.45;
+  opacity: 0.40;
 }
 
 body.theme-midnight-violet .liquid-orb-3 {
   background: radial-gradient(circle, #6366f1, #38bdf8);
-  opacity: 0.4;
+  opacity: 0.36;
 }
 
 body.theme-midnight-violet .glass-card {
-  background: rgba(20, 12, 38, 0.45) !important;
-  backdrop-filter: blur(22px) saturate(170%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
-  border-color: rgba(192, 132, 252, 0.25) !important;
+  background: rgba(20, 12, 38, 0.68) !important;
+  backdrop-filter: blur(18px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+  border-color: rgba(192, 132, 252, 0.32) !important;
 }
+
+body.theme-midnight-violet .main-top-bar {
+  background: rgba(18, 10, 36, 0.96) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid rgba(192, 132, 252, 0.45) !important;
+  z-index: 120 !important;
+}
+
+body.theme-midnight-violet .btn-toggle-sidebar,
+body.theme-midnight-violet .conn-mode-switcher,
+body.theme-midnight-violet .btn-quick-log,
+body.theme-midnight-violet .diag-pill,
+body.theme-midnight-violet #connStatusPill {
+  background: rgba(46, 26, 84, 0.92) !important;
+  color: #f5d0fe !important;
+  border: 1px solid rgba(192, 132, 252, 0.55) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+body.theme-midnight-violet .mode-btn:not(.state-connecting):not(.state-connected) {
+  background: rgba(30, 18, 56, 0.85) !important;
+  color: #e9d5ff !important;
+}
+
+/* THEME D: Hacker Terminal / Matrix Cyber Grid (Req 8) */
+body.theme-hacker {
+  background-color: #020602 !important;
+  background-image:
+    linear-gradient(rgba(0, 255, 65, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 65, 0.06) 1px, transparent 1px) !important;
+  background-size: 24px 24px !important;
+  --accent-cyan: #00ff41;
+  --accent-amber: #22c55e;
+  --text-primary: #dcfce7;
+  --text-secondary: #86efac;
+  --text-muted: #4ade80;
+  --border-subtle: rgba(0, 255, 65, 0.32);
+  font-family: var(--font-mono) !important;
+}
+
+body.theme-hacker .liquid-orbs-layer {
+  display: none !important;
+}
+
+body.theme-hacker .glass-card,
+body.theme-hacker .app-sidebar,
+body.theme-hacker .modal-card {
+  background: rgba(2, 14, 5, 0.90) !important;
+  border: 1px solid rgba(0, 255, 65, 0.42) !important;
+  box-shadow: 0 0 22px rgba(0, 255, 65, 0.14), inset 0 0 12px rgba(0, 255, 65, 0.06) !important;
+  backdrop-filter: none !important;
+}
+
+body.theme-hacker .main-top-bar {
+  background: rgba(2, 12, 4, 0.96) !important;
+  border-bottom: 1px solid #00ff41 !important;
+  backdrop-filter: none !important;
+}
+
+body.theme-hacker .btn-toggle-sidebar,
+body.theme-hacker .conn-mode-switcher,
+body.theme-hacker .btn-quick-log,
+body.theme-hacker .diag-pill,
+body.theme-hacker .w4-cell,
+body.theme-hacker .hw-tile,
+body.theme-hacker .metric-box {
+  background: rgba(0, 24, 8, 0.92) !important;
+  border-color: rgba(0, 255, 65, 0.45) !important;
+  color: #4ade80 !important;
+}
+
+body.theme-hacker .digital-clock,
+body.theme-hacker .extra-bank-timer,
+body.theme-hacker .w4-val {
+  color: #00ff41 !important;
+  text-shadow: 0 0 12px rgba(0, 255, 65, 0.65) !important;
+}
+
+body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-connecting) {
+  border-color: rgba(0, 255, 65, 0.5) !important;
+  color: #dcfce7 !important;
+}
+
 
 
 

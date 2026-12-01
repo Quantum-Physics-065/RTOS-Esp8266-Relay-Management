@@ -91,9 +91,12 @@ public:
   bool isSundayScheduleEnabled() const { return _sundayScheduleEnabled; }
   void setSundayScheduleEnabled(bool enabled);
 
-  // Admin Emergency Extra Time Bank (3-5 hours Out-of-Battery Override, Req 2, 3, 4)
+  // Admin Emergency Extra Time Bank (3-5 hours Out-of-Battery Override, Req 2, 3, 4, 5)
   bool grantExtraTime(uint16_t minutes, const char* grantedBy = "Yash_Gajjar", const char* reason = "Out of Battery Emergency");
+  bool setExtraTime(uint16_t minutes, const char* adminBy = "Yash_Gajjar");
+  bool clearExtraTime(const char* adminBy = "Yash_Gajjar", bool stopActiveRelay = true);
   bool triggerExtraTime(const char* source = "USER_EXTRA");
+  bool triggerVirtualTouch(const char* source = "APP_TOUCH");
   uint32_t getExtraTimeRemainingSec() const { return _extraTimeRemainingSec; }
   uint32_t getExtraTimeTotalSec() const { return _extraTimeTotalSec; }
 

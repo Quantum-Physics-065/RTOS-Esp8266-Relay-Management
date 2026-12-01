@@ -590,6 +590,66 @@ bool StateManager::triggerExtraTime(const char* source) {
   return true;
 }
 
+bool StateManager::setExtraTime(uint16_t minutes, const char* adminBy) {
+  if (minutes == 0) {
+    return clearExtraTime(adminBy, true);
+  }
+  if (minutes > 720) return false;
+  uint32_t newSec = (uint32_t)minutes * 60UL;
+  const char* adminName = (adminBy && strlen(adminBy) > 0) ? adminBy : "Yash_Gajjar";
+
+  _extraTimeRemainingSec = newSec;
+  if (_relays[0].mode == MODE_RELAY_ON && _isExtraTimeSession) {
+    _relays[0].onRemainingSec = newSec;
+    if (_relays[0].totalOnSec < newSec) _relays[0].totalOnSec = newSec;
+    if (_extraTimeTotalSec < newSec) _extraTimeTotalSec = newSec;
+    if (_timeSynced) _targetEndEpoch = _currentEpoch + newSec;
+    snprintf(_scheduleNote, sizeof(_scheduleNote), "Admin %s edited active Extra Time: %.2fh left", adminName, newSec / 3600.0f);
+  } else {
+    _extraTimeTotalSec = newSec;
+    snprintf(_scheduleNote, sizeof(_scheduleNote), "Admin %s updated Extra Bank: %.2fh ready", adminName, newSec / 3600.0f);
+  }
+
+  _telemetryDirty = true;
+  addSystemLog("EXTRA_EDIT", (String("Admin ") + adminName + " set Extra Time to " + String(minutes / 60.0f, 2) + "h").c_str());
+  persistAllRelays();
+  return true;
+}
+
+bool StateManager::clearExtraTime(const char* adminBy, bool stopActiveRelay) {
+  const char* adminName = (adminBy && strlen(adminBy) > 0) ? adminBy : "Yash_Gajjar";
+  _extraTimeRemainingSec = 0;
+  _extraTimeTotalSec = 0;
+
+  if (stopActiveRelay && _relays[0].mode == MODE_RELAY_ON) {
+    _relays[0].onRemainingSec = 0;
+    transitionRelayTo(0, MODE_LOCKOUT);
+  } else {
+    snprintf(_scheduleNote, sizeof(_scheduleNote), "Admin %s cleared Extra Bank", adminName);
+    persistAllRelays();
+  }
+
+  _telemetryDirty = true;
+  addSystemLog("EXTRA_CLEAR", (String("Admin ") + adminName + " stopped & cleared Extra Time immediately").c_str());
+  return true;
+}
+
+bool StateManager::triggerVirtualTouch(const char* source) {
+  const char* src = (source && strlen(source) > 0) ? source : "APP_TOUCH";
+  if (_relays[0].mode == MODE_RELAY_ON) {
+    addSystemLog("APP_TOUCH", (String("Relay turned OFF via App Touch (") + src + ")").c_str());
+    transitionRelayTo(0, MODE_LOCKOUT);
+    return true;
+  } else if (_relays[0].mode == MODE_LOCKOUT && _extraTimeRemainingSec > 0) {
+    return triggerExtraTime(src);
+  } else if (_relays[0].mode == MODE_IDLE) {
+    addSystemLog("APP_TOUCH", (String("Relay STARTED via App Touch fallback (") + src + ")").c_str());
+    transitionRelayTo(0, MODE_RELAY_ON);
+    return true;
+  }
+  return false;
+}
+
 void StateManager::transitionRelayTo(int index, SystemMode newMode) {
   if (index < 0 || index >= _relayCount) return;
 
