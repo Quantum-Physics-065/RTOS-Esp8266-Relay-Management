@@ -58,6 +58,38 @@ const App = (() => {
     firebaseHost: 'cyber-relay-rtos-default-rtdb.firebaseio.com',
     firebaseAuth: '',
 
+    theme: 'default',
+    lastServerSyncMs: 0,
+    _localTickerId: null,
+
+    extraBank: {
+      remainingSec: 0,
+      totalSec: 0,
+      grantedBy: 'Yash_Gajjar',
+      reason: 'Out of Battery Emergency',
+      offlineCached: false
+    },
+
+    evEnergy: {
+      batteryKwh: 4.0,
+      baseChargeHours: 7.0,
+      chargerKw: 0.571,
+      extraHoursWeek: 0.0,
+      totalWeekHours: 7.0,
+      baseKwh: 4.0,
+      extraKwhWeek: 0.0,
+      totalWeekKwh: 4.0,
+      liveSessionKwh: 0.0
+    },
+
+    otpPending: {
+      user: null,
+      remember: false,
+      code: '',
+      expiresAt: 0,
+      timerId: null
+    },
+
     // Live Hardware & RTOS State
     system: {
       mode: 'IDLE', // 'IDLE', 'RELAY_ON', 'LOCKOUT'
@@ -65,7 +97,7 @@ const App = (() => {
       touchActive: true,
       lockoutActive: false,
       onRemainingSec: 0,
-      totalOnSec: 8 * 3600,
+      totalOnSec: 7 * 3600,
       lockoutRemainingSec: 0,
       totalLockoutSec: 7 * 86400,
       uptimeSeconds: 0,
@@ -104,9 +136,9 @@ const App = (() => {
     },
     extraTimeLogs: [],
 
-    // Timer Calibration Config
+    // Timer Calibration Config (Ola EV 4.0 kWh -> 7.0 hrs base charge)
     config: {
-      onHours: 8.0,
+      onHours: 7.0,
       lockoutDays: 7.0
     },
 
@@ -118,14 +150,14 @@ const App = (() => {
         name: 'Relay 1 (Main)',
         pin: 5,
         activeLevel: 0,
-        onHours: 8.0,
-        lockoutDays: 8.0,
+        onHours: 7.0,
+        lockoutDays: 7.0,
         mode: 'IDLE',
         relayActive: false,
         onRemainingSec: 0,
-        totalOnSec: 8 * 3600,
+        totalOnSec: 7 * 3600,
         lockoutRemainingSec: 0,
-        totalLockoutSec: 8 * 86400,
+        totalLockoutSec: 7 * 86400,
         enabled: true
       }
     ],
@@ -177,6 +209,62 @@ const App = (() => {
     }
 
     startLocalUptime();
+  }
+
+  // Exact 1-second client-side ticker so timers count smoothly (59, 58, 57...) without polling jitter
+  function startLocalUptime() {
+    if (state._localTickerId) clearInterval(state._localTickerId);
+    state._localTickerId = setInterval(() => {
+      let changed = false;
+
+      if (state.system.uptimeSeconds >= 0 && (state.espConnected || state.cloudConnected)) {
+        state.system.uptimeSeconds += 1;
+        const upEl = document.getElementById('espUptime');
+        if (upEl) upEl.textContent = formatDuration(state.system.uptimeSeconds);
+      }
+
+      if (state.system.mode === 'RELAY_ON' && state.system.onRemainingSec > 0) {
+        state.system.onRemainingSec = Math.max(0, state.system.onRemainingSec - 1);
+        changed = true;
+      } else if (state.system.mode === 'LOCKOUT' && state.system.lockoutRemainingSec > 0) {
+        state.system.lockoutRemainingSec = Math.max(0, state.system.lockoutRemainingSec - 1);
+        changed = true;
+      }
+
+      if (tickSelectedAndAllRelays()) {
+        changed = true;
+      }
+
+      // If running on Extra Time Bank while relay is active, keep the bank display in sync smoothly
+      if (state.system.mode === 'RELAY_ON' && state.system.isExtraTimeSession && state.extraBank && state.extraBank.remainingSec > 0) {
+        state.extraBank.remainingSec = Math.max(0, state.extraBank.remainingSec - 1);
+        try {
+          localStorage.setItem('cyberrelay_extra_bank', JSON.stringify(state.extraBank));
+        } catch (e) {}
+        changed = true;
+      }
+
+      if (changed) {
+        updateRadialGauge();
+        if (typeof updateExtraTimeBankUI === 'function') updateExtraTimeBankUI();
+      }
+    }, 1000);
+  }
+
+  // Also tick per-relay timers inside state.relays accurately every second
+  function tickSelectedAndAllRelays() {
+    if (!Array.isArray(state.relays)) return false;
+    let ticked = false;
+    state.relays.forEach(r => {
+      if (r.mode === 'RELAY_ON' && r.onRemainingSec > 0) {
+        r.onRemainingSec = Math.max(0, r.onRemainingSec - 1);
+        ticked = true;
+      } else if (r.mode === 'LOCKOUT' && r.lockoutRemainingSec > 0) {
+        r.lockoutRemainingSec = Math.max(0, r.lockoutRemainingSec - 1);
+        ticked = true;
+      }
+    });
+    return ticked;
   }
 
   function setupEventListeners() {
@@ -316,6 +404,53 @@ const App = (() => {
     if (savedProvider) state.cloudProvider = savedProvider;
     const savedTopic = localStorage.getItem('cyberrelay_mqtt_topic');
     if (savedTopic) state.mqttTopicPrefix = savedTopic;
+
+    // Load Theme preference (default Obsidian Amber untouched, plus Liquid Glass / Ola Neon / Midnight Violet)
+    try {
+      const savedTheme = localStorage.getItem('cyberrelay_theme') || 'default';
+      applyTheme(savedTheme);
+    } catch (e) { }
+
+    // Restore offline cached Extra Time Bank so users can see remaining hrs even during network failure
+    try {
+      const savedBank = localStorage.getItem('cyberrelay_extra_bank');
+      if (savedBank) {
+        const parsed = JSON.parse(savedBank);
+        if (parsed && typeof parsed.remainingSec === 'number') {
+          state.extraBank = { ...state.extraBank, ...parsed, offlineCached: true };
+        }
+      }
+    } catch (e) { }
+  }
+
+  function applyTheme(themeName) {
+    const allowed = ['default', 'liquid-glass', 'ola-neon', 'midnight-violet'];
+    const target = allowed.includes(themeName) ? themeName : 'default';
+    state.theme = target;
+
+    document.body.classList.remove('theme-default', 'theme-liquid-glass', 'theme-ola-neon', 'theme-midnight-violet');
+    if (target !== 'default') {
+      document.body.classList.add(`theme-${target}`);
+    }
+
+    const s1 = document.getElementById('loginThemeSelect');
+    const s2 = document.getElementById('sidebarThemeSelect');
+    if (s1) s1.value = target;
+    if (s2) s2.value = target;
+  }
+
+  function setTheme(themeName) {
+    applyTheme(themeName);
+    try {
+      localStorage.setItem('cyberrelay_theme', state.theme);
+    } catch (e) { }
+    const labelMap = {
+      'default': 'Obsidian Amber (Classic)',
+      'liquid-glass': 'Apple Liquid Glass (70% Transparent)',
+      'ola-neon': 'Ola EV Hyper-Mint',
+      'midnight-violet': 'Midnight Prism'
+    };
+    toast(`Theme switched to ${labelMap[state.theme] || state.theme}`, 'info');
   }
 
   function loadCustomUsers() {
@@ -529,18 +664,8 @@ const App = (() => {
       return;
     }
 
-    // Success!
-    vibrate(60);
-    toast(`Welcome, ${matched.username}! Access Granted.`, 'success');
-
-    if (remember) {
-      savePermanentSession(matched);
-    } else {
-      state.currentUser = matched;
-    }
-
-    showDashboardView();
-    startPolling();
+    // OTP Gate (Req 7): Skip OTP ONLY on first-ever Admin login; require 6-digit OTP for all subsequent logins & users
+    completeAuthenticatedLogin(matched, remember, false);
   }
 
   function handleRegisterSubmit() {
@@ -578,17 +703,173 @@ const App = (() => {
       }
     } catch (ignored) { }
 
-    vibrate(80);
-    toast(`Account '${username}' created successfully!`, 'success');
+    completeAuthenticatedLogin(newUser, remember, true);
+  }
+
+  function completeAuthenticatedLogin(user, remember, isNewReg) {
+    const isFirstAdmin = (user.role === 'admin') && !localStorage.getItem('cyberrelay_first_admin_done');
+    if (isFirstAdmin) {
+      try {
+        localStorage.setItem('cyberrelay_first_admin_done', 'true');
+      } catch (e) { }
+      logConsole('AUTH', `First Admin sign-in (${user.username}): OTP automatically bypassed.`);
+      finalizeLoginSession(user, remember, isNewReg);
+      return;
+    }
+
+    initiateOtpChallenge(user, remember, isNewReg);
+  }
+
+  function finalizeLoginSession(user, remember, isNewReg) {
+    vibrate(60);
+    if (isNewReg) {
+      toast(`Account '${user.username}' created & OTP verified!`, 'success');
+    } else {
+      toast(`Welcome, ${user.username}! Access Granted.`, 'success');
+    }
 
     if (remember) {
-      savePermanentSession(newUser);
+      savePermanentSession(user);
     } else {
-      state.currentUser = newUser;
+      state.currentUser = user;
     }
 
     showDashboardView();
     startPolling();
+  }
+
+  async function dispatchOtpToChannels(user, code) {
+    const infoEl = document.getElementById('otpDispatchInfo');
+    let channels = [];
+
+    // 1. Try local ESP8266 Hardware (plays OTP chime + prints to Serial & System Logs)
+    try {
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 2500);
+      const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/auth/otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: user.username, role: user.role, otp: code }),
+        signal: controller.signal
+      });
+      clearTimeout(tid);
+      if (res.ok) channels.push('ESP8266 Serial/Logs');
+    } catch (e) { }
+
+    // 2. Try ntfy Push channel so admin phone receives OTP remotely
+    if (state.ntfyTopic) {
+      try {
+        fetch(`https://ntfy.sh/${encodeURIComponent(state.ntfyTopic)}`, {
+          method: 'POST',
+          headers: {
+            'Title': `Cyber-Relay OTP: ${code}`,
+            'Priority': 'high',
+            'Tags': 'key,lock'
+          },
+          body: `Login OTP for ${user.username} (${user.role}): ${code} — Valid 2 minutes.`
+        }).catch(() => {});
+        channels.push(`Push (${state.ntfyTopic})`);
+      } catch (e) { }
+    }
+
+    logConsole('AUTH', `6-digit OTP ${code} generated for ${user.username} (${user.role})`);
+    if (infoEl) {
+      infoEl.textContent = channels.length > 0
+        ? `Dispatched via ${channels.join(' + ')}. Check Admin phone notification or ESP8266 Logs.`
+        : `Offline mode: ESP unreachable. Click "Show Local/Admin OTP" below to view your local OTP.`;
+    }
+  }
+
+  function initiateOtpChallenge(user, remember, isNewReg) {
+    if (state.otpPending.timerId) {
+      clearInterval(state.otpPending.timerId);
+    }
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    state.otpPending = {
+      user,
+      remember: !!remember,
+      isNewReg: !!isNewReg,
+      code,
+      expiresAt: Date.now() + 120000,
+      timerId: null
+    };
+
+    const modal = document.getElementById('otpVerificationModal');
+    const nameEl = document.getElementById('otpTargetUsername');
+    const inputEl = document.getElementById('inputLoginOtp');
+    const countEl = document.getElementById('otpCountdownText');
+    if (nameEl) nameEl.textContent = `${user.username} (${user.role})`;
+    if (inputEl) {
+      inputEl.value = '';
+      setTimeout(() => inputEl.focus(), 120);
+    }
+    if (countEl) countEl.textContent = '120s';
+    if (modal) modal.classList.remove('hidden');
+
+    state.otpPending.timerId = setInterval(() => {
+      const left = Math.max(0, Math.ceil((state.otpPending.expiresAt - Date.now()) / 1000));
+      const cEl = document.getElementById('otpCountdownText');
+      if (cEl) cEl.textContent = left > 0 ? `${left}s` : 'EXPIRED';
+      if (left <= 0 && state.otpPending.timerId) {
+        clearInterval(state.otpPending.timerId);
+        state.otpPending.timerId = null;
+      }
+    }, 1000);
+
+    dispatchOtpToChannels(user, code);
+    toast(`OTP verification required for ${user.username}`, 'info');
+  }
+
+  function verifyLoginOtp() {
+    const inputEl = document.getElementById('inputLoginOtp');
+    const entered = (inputEl ? inputEl.value : '').trim();
+    if (!state.otpPending || !state.otpPending.user) {
+      toast('No active OTP session. Please sign in again.', 'error');
+      cancelOtpLogin();
+      return;
+    }
+    if (Date.now() > state.otpPending.expiresAt) {
+      vibrate(200);
+      toast('OTP expired! Click Resend OTP to generate a fresh code.', 'error');
+      return;
+    }
+    if (entered !== state.otpPending.code) {
+      vibrate(200);
+      toast('Invalid 6-digit OTP. Check Admin push alert or Serial log.', 'error');
+      return;
+    }
+
+    const { user, remember, isNewReg } = state.otpPending;
+    cancelOtpLogin(true);
+    finalizeLoginSession(user, remember, isNewReg);
+  }
+
+  function resendLoginOtp() {
+    if (!state.otpPending || !state.otpPending.user) return;
+    const { user, remember, isNewReg } = state.otpPending;
+    initiateOtpChallenge(user, remember, isNewReg);
+    toast('New 6-digit OTP generated and dispatched!', 'success');
+  }
+
+  function revealOfflineOtpHint() {
+    if (!state.otpPending || !state.otpPending.code) return;
+    const infoEl = document.getElementById('otpDispatchInfo');
+    if (infoEl) {
+      infoEl.innerHTML = `Local/Offline Verification OTP: <strong style="color:#34d399; font-size:1.05rem; letter-spacing:2px;">${escapeHtml(state.otpPending.code)}</strong>`;
+    }
+    toast(`Local OTP: ${state.otpPending.code}`, 'info');
+  }
+
+  function cancelOtpLogin(keepPendingSilent) {
+    if (state.otpPending && state.otpPending.timerId) {
+      clearInterval(state.otpPending.timerId);
+    }
+    const modal = document.getElementById('otpVerificationModal');
+    if (modal) modal.classList.add('hidden');
+    state.otpPending = { user: null, remember: false, isNewReg: false, code: '', expiresAt: 0, timerId: null };
+    if (!keepPendingSilent) {
+      toast('Login OTP cancelled', 'info');
+    }
   }
 
   function logout() {
@@ -1443,16 +1724,59 @@ const App = (() => {
 
   // Apply parsed telemetry from ESP, MQTT Cloud, or Firebase
   function applyTelemetryData(data) {
-    state.system.mode = data.mode || 'IDLE';
+    const prevMode = state.system.mode;
+    const nextMode = data.mode || 'IDLE';
+    state.lastServerSyncMs = Date.now();
+    state.system.mode = nextMode;
     state.system.relayActive = data.relayActive === true;
     state.system.touchActive = data.touchActive !== false;
     state.system.lockoutActive = data.lockoutActive === true;
-    state.system.onRemainingSec = parseInt(data.onRemainingSec || 0, 10);
-    state.system.totalOnSec = parseInt(data.totalOnSec || (data.config?.onHours || 8) * 3600, 10);
-    state.system.lockoutRemainingSec = parseInt(data.lockoutRemainingSec || 0, 10);
+
+    // Smooth anti-jitter sync (Req 5): let 1s client ticker count smoothly (59, 58, 57...) without polling odd-number jumps
+    const nextOn = parseInt(data.onRemainingSec || 0, 10);
+    const nextLock = parseInt(data.lockoutRemainingSec || 0, 10);
+    if (prevMode !== nextMode || nextOn === 0 || state.system.onRemainingSec === 0 || Math.abs(nextOn - state.system.onRemainingSec) >= 2) {
+      state.system.onRemainingSec = nextOn;
+    }
+    if (prevMode !== nextMode || nextLock === 0 || state.system.lockoutRemainingSec === 0 || Math.abs(nextLock - state.system.lockoutRemainingSec) >= 2) {
+      state.system.lockoutRemainingSec = nextLock;
+    }
+
+    state.system.totalOnSec = parseInt(data.totalOnSec || (data.config?.onHours || 7) * 3600, 10);
     state.system.totalLockoutSec = parseInt(data.totalLockoutSec || (data.config?.lockoutDays || 7) * 86400, 10);
     state.system.uptimeSeconds = parseInt(data.uptimeSeconds || 0, 10);
     state.system.freeHeap = data.freeHeap || state.system.freeHeap;
+
+    // Extra Time Bank (Req 2, 3, 4): bank persisted across pause/stop & network outages
+    if (data.extraTimeRemainingSec !== undefined || data.extraTimeTotalSec !== undefined) {
+      const nextExtraRem = parseInt(data.extraTimeRemainingSec || 0, 10);
+      const nextExtraTot = parseInt(data.extraTimeTotalSec || 0, 10);
+      if (state.system.mode !== 'RELAY_ON' || nextExtraRem === 0 || state.extraBank.remainingSec === 0 || Math.abs(nextExtraRem - state.extraBank.remainingSec) >= 2) {
+        state.extraBank.remainingSec = nextExtraRem;
+      }
+      state.extraBank.totalSec = nextExtraTot;
+      if (data.extraGrantedBy) state.extraBank.grantedBy = data.extraGrantedBy;
+      if (data.extraReason) state.extraBank.reason = data.extraReason;
+      state.extraBank.offlineCached = false;
+      try {
+        localStorage.setItem('cyberrelay_extra_bank', JSON.stringify(state.extraBank));
+      } catch (e) {}
+    }
+
+    // Ola EV 4.0 kWh Battery & Weekly Hours Backend Calculation (Req 9)
+    if (data.evEnergy) {
+      state.evEnergy = {
+        batteryKwh: parseFloat(data.evEnergy.batteryKwh || 4.0),
+        baseChargeHours: parseFloat(data.evEnergy.baseChargeHours || 7.0),
+        chargerKw: parseFloat(data.evEnergy.chargerKw || 0.571),
+        extraHoursWeek: parseFloat(data.evEnergy.extraHoursWeek || 0),
+        totalWeekHours: parseFloat(data.evEnergy.totalWeekHours || 7.0),
+        baseKwh: parseFloat(data.evEnergy.baseKwh || 4.0),
+        extraKwhWeek: parseFloat(data.evEnergy.extraKwhWeek || 0),
+        totalWeekKwh: parseFloat(data.evEnergy.totalWeekKwh || 4.0),
+        liveSessionKwh: parseFloat(data.evEnergy.liveSessionKwh || 0)
+      };
+    }
 
     // Date & Time Sync & Sunday-to-Sunday Schedule fields
     state.system.timeSynced = data.timeSynced === true;
@@ -1487,7 +1811,7 @@ const App = (() => {
     }
 
     if (data.config) {
-      state.config.onHours = parseFloat(data.config.onHours || 8.0);
+      state.config.onHours = parseFloat(data.config.onHours || 7.0);
       state.config.lockoutDays = parseFloat(data.config.lockoutDays || 7.0);
     }
 
@@ -1514,8 +1838,20 @@ const App = (() => {
     }
 
     if (data.relays && Array.isArray(data.relays)) {
-      state.relays = data.relays;
-      checkRelayStateTransitions(data.relays);
+      const prevMap = new Map((state.relays || []).map(x => [x.id, x]));
+      state.relays = data.relays.map(nr => {
+        const old = prevMap.get(nr.id);
+        if (old && old.mode === nr.mode) {
+          if (nr.onRemainingSec > 0 && old.onRemainingSec > 0 && Math.abs(nr.onRemainingSec - old.onRemainingSec) < 2) {
+            nr.onRemainingSec = old.onRemainingSec;
+          }
+          if (nr.lockoutRemainingSec > 0 && old.lockoutRemainingSec > 0 && Math.abs(nr.lockoutRemainingSec - old.lockoutRemainingSec) < 2) {
+            nr.lockoutRemainingSec = old.lockoutRemainingSec;
+          }
+        }
+        return nr;
+      });
+      checkRelayStateTransitions(state.relays);
     }
 
     if (data.ack) {
@@ -2078,9 +2414,25 @@ const App = (() => {
     }
     const reason = (customReason || document.getElementById('inputExtraReason')?.value || 'Out of Battery Emergency').trim();
     const hoursStr = (minutes / 60).toFixed(1);
-    if (!confirm(`Grant temporary extra time of +${hoursStr} hours (${minutes} min) for "${reason}"?\nThis will be logged to ESP storage for the month-end brief report.`)) {
+    if (!confirm(`Bank Extra Time of +${hoursStr} hours (${minutes} min) for "${reason}"?\n\nNote: Relay will NOT start immediately. It starts only when the user touches D2 or presses "Start Remaining Extra Time". Stopping early saves remaining time locally.`)) {
       return;
     }
+
+    const bankSeconds = Math.round(minutes * 60);
+    const cacheBankLocally = (offlineFlag) => {
+      state.extraBank = {
+        remainingSec: (state.extraBank.remainingSec || 0) + bankSeconds,
+        totalSec: (state.extraBank.totalSec || 0) + bankSeconds,
+        grantedBy: state.currentUser.username,
+        reason,
+        offlineCached: !!offlineFlag
+      };
+      try {
+        localStorage.setItem('cyberrelay_extra_bank', JSON.stringify(state.extraBank));
+      } catch (e) {}
+      updateExtraTimeBankUI();
+      updateOlaEnergyUI();
+    };
 
     vibrate(60);
     if (state.connectionMode === 'cloud') {
@@ -2089,7 +2441,8 @@ const App = (() => {
         reason,
         requestedBy: state.currentUser.username
       });
-      toast(`Extra Time (+${hoursStr}h) granted via Cloud & logged!`, 'success');
+      cacheBankLocally(false);
+      toast(`Extra Time (+${hoursStr}h) banked! Touch D2 or click Start when ready to charge.`, 'success');
     } else {
       try {
         const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/control`, {
@@ -2105,10 +2458,51 @@ const App = (() => {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Extra time grant failed');
-        toast(data.message || `Granted +${hoursStr}h extra time!`, 'success');
+        cacheBankLocally(false);
+        toast(data.message || `Banked +${hoursStr}h extra time! Press D2 touch or Start to begin.`, 'success');
         fetchStatus();
       } catch (e) {
-        toast('Grant failed: ' + e.message, 'error');
+        toast('ESP unreachable — banked in phone storage; retry sync when ESP is in range: ' + e.message, 'warning');
+      }
+    }
+  }
+
+  // Normal User / Admin starts already-banked Extra Time without wiping unused hours on pause (Req 2, 3)
+  async function startExtraTimeBank() {
+    if (!checkLocalWifiBeforeAction('Start Extra Time Bank')) return;
+    if (!state.currentUser || state.currentUser.role === 'guest_analytics') {
+      toast('Guest Analytics accounts are read-only.', 'error');
+      return;
+    }
+    if (!state.extraBank || (state.extraBank.remainingSec || 0) <= 0) {
+      toast('No remaining Extra Time available in Bank.', 'warning');
+      return;
+    }
+
+    vibrate([40, 60, 40]);
+    const remHrs = (state.extraBank.remainingSec / 3600).toFixed(2);
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand('START_EXTRA_TIME', {
+        requestedBy: state.currentUser.username
+      });
+      toast(`Started charging from Extra Time Bank (${remHrs}h remaining)!`, 'success');
+    } else {
+      try {
+        const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/control`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'start_extra_time',
+            userRole: state.currentUser.role,
+            requestedBy: state.currentUser.username
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Failed to start Extra Time');
+        toast(data.message || `Charging started with ${remHrs}h remaining Extra Time!`, 'success');
+        fetchStatus();
+      } catch (e) {
+        toast('ESP offline/unreachable — press physical D2 Touch Sensor directly to start offline! (' + e.message + ')', 'warning');
       }
     }
   }
@@ -2580,6 +2974,8 @@ const App = (() => {
     updateUserProfile();
     updateOperationalState();
     updateRadialGauge();
+    updateExtraTimeBankUI();
+    updateOlaEnergyUI();
     updateHardwareTiles();
     updateActionButtons();
     updateAnalyticsDisplay();
@@ -2591,6 +2987,102 @@ const App = (() => {
     renderAcknowledgeView();
     renderLiveConsole();
     updateConsoleBadges();
+  }
+
+  function updateExtraTimeBankUI() {
+    const card = document.getElementById('extraTimeBankCard');
+    if (!card) return;
+
+    const bank = state.extraBank || { remainingSec: 0, totalSec: 0 };
+    const remSec = Math.max(0, parseInt(bank.remainingSec || 0, 10));
+    const totSec = Math.max(remSec, parseInt(bank.totalSec || 0, 10));
+
+    if (remSec <= 0) {
+      card.style.display = 'none';
+      return;
+    }
+    card.style.display = 'block';
+
+    const hrs = Math.floor(remSec / 3600);
+    const mins = Math.floor((remSec % 3600) / 60);
+    const secs = remSec % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+
+    const timerEl = document.getElementById('extraBankTimerDisplay');
+    const badgeEl = document.getElementById('extraBankStatusBadge');
+    const metaEl = document.getElementById('extraBankGrantedMeta');
+    const offEl = document.getElementById('extraBankOfflineMeta');
+    const barEl = document.getElementById('extraBankProgressBar');
+    const btnStart = document.getElementById('btnStartExtraBank');
+    const btnPause = document.getElementById('btnPauseExtraBank');
+
+    const isRunningExtra = (state.system.mode === 'RELAY_ON' && state.system.isExtraTimeSession);
+    const role = state.currentUser ? state.currentUser.role : 'guest_analytics';
+
+    if (timerEl) timerEl.textContent = `${pad(hrs)}h : ${pad(mins)}m : ${pad(secs)}s`;
+    if (badgeEl) {
+      badgeEl.textContent = isRunningExtra ? 'RUNNING NOW' : 'READY IN BANK';
+      badgeEl.className = 'state-badge ' + (isRunningExtra ? 'badge-on' : 'badge-active');
+    }
+    if (metaEl) {
+      metaEl.textContent = `Granted by: ${bank.grantedBy || 'Yash_Gajjar'} (${bank.reason || 'Out of Battery'})`;
+    }
+    if (offEl) {
+      offEl.textContent = !state.connected
+        ? '📴 Offline Cached on Phone & ESP Flash — D2 Touch Works Offline'
+        : '💾 Synced on ESP Flash & App — Stop early anytime to save remaining hrs';
+    }
+    if (barEl) {
+      const pct = totSec > 0 ? Math.min(100, Math.max(2, (remSec / totSec) * 100)) : 100;
+      barEl.style.width = `${pct.toFixed(1)}%`;
+    }
+    if (btnStart) {
+      btnStart.style.display = isRunningExtra ? 'none' : 'inline-flex';
+      btnStart.disabled = (role === 'guest_analytics');
+    }
+    if (btnPause) {
+      btnPause.style.display = (isRunningExtra && role !== 'guest_analytics') ? 'inline-flex' : 'none';
+    }
+  }
+
+  function updateOlaEnergyUI() {
+    const ev = state.evEnergy || {};
+    const baseHours = parseFloat(ev.baseChargeHours || state.config.onHours || 7.0);
+    const batteryKwh = parseFloat(ev.batteryKwh || 4.0);
+    const chargerKw = parseFloat(ev.chargerKw || (batteryKwh / Math.max(0.5, baseHours)));
+    let extraHours = parseFloat(ev.extraHoursWeek || 0);
+    if (extraHours <= 0 && (state.analytics.extraTimeTotalMinutes || 0) > 0) {
+      extraHours = state.analytics.extraTimeTotalMinutes / 60.0;
+    } else if (extraHours <= 0 && state.extraBank && state.extraBank.totalSec > 0) {
+      extraHours = state.extraBank.totalSec / 3600.0;
+    }
+
+    const totalHours = parseFloat(ev.totalWeekHours || (baseHours + extraHours));
+    const extraKwh = parseFloat(ev.extraKwhWeek || (extraHours * chargerKw));
+    const totalKwh = parseFloat(ev.totalWeekKwh || (batteryKwh + extraKwh));
+
+    const elRate = document.getElementById('olaChargerRateBadge');
+    const elBaseH = document.getElementById('olaBaseHours');
+    const elBaseKwh = document.getElementById('olaBaseKwhDesc');
+    const elExH = document.getElementById('olaExtraHours');
+    const elExKwh = document.getElementById('olaExtraKwhDesc');
+    const elTotH = document.getElementById('olaTotalWeekHours');
+    const elTotKwh = document.getElementById('olaTotalWeekKwhDesc');
+    const elFormula = document.getElementById('olaFormulaBanner');
+
+    if (elRate) elRate.textContent = `${chargerKw.toFixed(3)} kW Rate`;
+    if (elBaseH) elBaseH.textContent = baseHours.toFixed(1);
+    if (elBaseKwh) elBaseKwh.textContent = `${batteryKwh.toFixed(1)} kWh Battery Pack`;
+    if (elExH) elExH.textContent = `+${extraHours.toFixed(1)}`;
+    if (elExKwh) elExKwh.textContent = `+${extraKwh.toFixed(2)} kWh Extra`;
+    if (elTotH) elTotH.textContent = totalHours.toFixed(1);
+    if (elTotKwh) elTotKwh.textContent = `${totalKwh.toFixed(2)} kWh/week Total`;
+    if (elFormula) {
+      const liveStr = (state.system.mode === 'RELAY_ON' && ev.liveSessionKwh > 0)
+        ? ` | Live Session: ${ev.liveSessionKwh.toFixed(3)} kWh`
+        : '';
+      elFormula.textContent = `Backend Calc: ${batteryKwh.toFixed(1)} kWh Battery ÷ ${baseHours.toFixed(1)} hrs = ${chargerKw.toFixed(3)} kW | Weekly ${baseHours.toFixed(0)} + ${extraHours.toFixed(1)} = ${totalHours.toFixed(1)} hrs (${totalKwh.toFixed(2)} kWh)${liveStr}`;
+    }
   }
 
   function updateConsoleBadges() {
@@ -2767,7 +3259,7 @@ const App = (() => {
       total = r.totalOnSec || state.system.totalOnSec || (state.config.onHours * 3600) || 1;
       rem = r.onRemainingSec !== undefined ? r.onRemainingSec : state.system.onRemainingSec;
       strokeColor = 'url(#amberGlow)';
-      if (countLabel) countLabel.textContent = state.system.isExtraTimeSession ? 'EXTRA TIME ACTIVE (BATTERY GRANT)' : `RELAY ON TIMER (${(r.onHours || 8.0).toFixed(1)}h)`;
+      if (countLabel) countLabel.textContent = state.system.isExtraTimeSession ? 'EXTRA TIME ACTIVE (BATTERY GRANT)' : `RELAY ON TIMER (${(r.onHours || 7.0).toFixed(1)}h)`;
       if (countSub) countSub.textContent = 'Relay energized. Turns OFF automatically at 0 & starts cooldown countdown.';
       if (bulbEl) bulbEl.classList.add('bulb-charging-active', 'bulb-on');
       if (clockEl) clockEl.classList.remove('clock-blue');
@@ -2782,11 +3274,11 @@ const App = (() => {
       if (clockEl) clockEl.classList.add('clock-blue');
     } else {
       // Cooldown ended: Start button of relay turns GREEN!
-      total = (r.onHours || state.config.onHours || 8.0) * 3600;
+      total = (r.onHours || state.config.onHours || 7.0) * 3600;
       rem = 0;
       strokeColor = 'url(#emeraldGlow)';
       if (countLabel) countLabel.textContent = 'COOLDOWN ENDED - READY';
-      if (countSub) countSub.textContent = `Ready! 1 click on D2 touch switch or GREEN button turns Relay ON for ${(r.onHours || 8.0).toFixed(1)} hours.`;
+      if (countSub) countSub.textContent = `Ready! 1 click on D2 touch switch or GREEN button turns Relay ON for ${(r.onHours || 7.0).toFixed(1)} hours.`;
       if (bulbEl) bulbEl.classList.add('bulb-ready');
       if (clockEl) clockEl.classList.remove('clock-blue');
     }
@@ -2800,7 +3292,7 @@ const App = (() => {
     }
 
     if (mode === 'IDLE') {
-      const chargeSec = (r.onHours || state.config.onHours || 8.0) * 3600;
+      const chargeSec = (r.onHours || state.config.onHours || 7.0) * 3600;
       updateClock(chargeSec);
     } else {
       updateClock(rem);
@@ -2900,7 +3392,7 @@ const App = (() => {
         // Cooldown finished: Start button turns VIBRANT GREEN!
         btnTrigger.disabled = false;
         btnTrigger.className = 'glass-button btn-green-start';
-        if (trgText) trgText.textContent = `⚡ START RELAY (${(r.onHours || 8.0).toFixed(0)} HOURS)`;
+        if (trgText) trgText.textContent = `⚡ START RELAY (${(r.onHours || 7.0).toFixed(0)} HOURS)`;
       }
     }
 
@@ -3134,6 +3626,13 @@ const App = (() => {
     testBuzzerSound,
     triggerAckHandshake,
     silenceSiren,
+    // Themes, OTP & Extra Time Bank (Req 2, 3, 6, 7)
+    setTheme,
+    startExtraTimeBank,
+    verifyLoginOtp,
+    resendLoginOtp,
+    revealOfflineOtpHint,
+    cancelOtpLogin,
     // Live Console
     setConsoleFilter,
     toggleConsoleStreaming,

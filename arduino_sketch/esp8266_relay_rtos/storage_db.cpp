@@ -549,6 +549,13 @@ bool StorageDB::loadScheduleTime(ScheduleTimeStore& store) {
   store.targetEndEpoch = 0;
   store.savedLockoutEndEpoch = 0;
   store.sundayScheduleEnabled = true;
+  store.extraTimeRemainingSec = 0;
+  store.extraTimeTotalSec = 0;
+  store.weeklyExtraMinutes = 0;
+  strncpy(store.extraGrantedBy, "Yash_Gajjar", sizeof(store.extraGrantedBy) - 1);
+  store.extraGrantedBy[sizeof(store.extraGrantedBy) - 1] = '\0';
+  strncpy(store.extraReason, "Out of Battery Emergency", sizeof(store.extraReason) - 1);
+  store.extraReason[sizeof(store.extraReason) - 1] = '\0';
   store.valid = false;
 
   if (!_fsMounted || !LittleFS.exists("/schedule_time.json")) {
@@ -556,7 +563,7 @@ bool StorageDB::loadScheduleTime(ScheduleTimeStore& store) {
   }
   File f = LittleFS.open("/schedule_time.json", "r");
   if (!f) return false;
-  StaticJsonDocument<256> doc;
+  StaticJsonDocument<512> doc;
   DeserializationError err = deserializeJson(doc, f);
   f.close();
   if (err) return false;
@@ -566,18 +573,30 @@ bool StorageDB::loadScheduleTime(ScheduleTimeStore& store) {
   store.targetEndEpoch = doc["targetEnd"] | 0;
   store.savedLockoutEndEpoch = doc["savedLockoutEnd"] | 0;
   store.sundayScheduleEnabled = doc["sundayRule"] | true;
+  store.extraTimeRemainingSec = doc["extraRemSec"] | 0;
+  store.extraTimeTotalSec = doc["extraTotSec"] | 0;
+  store.weeklyExtraMinutes = doc["weeklyExtraMins"] | 0;
+  strncpy(store.extraGrantedBy, doc["extraBy"] | "Yash_Gajjar", sizeof(store.extraGrantedBy) - 1);
+  store.extraGrantedBy[sizeof(store.extraGrantedBy) - 1] = '\0';
+  strncpy(store.extraReason, doc["extraReason"] | "Out of Battery Emergency", sizeof(store.extraReason) - 1);
+  store.extraReason[sizeof(store.extraReason) - 1] = '\0';
   store.valid = doc["valid"] | (store.lastKnownEpoch > 1700000000UL);
   return true;
 }
 
 bool StorageDB::saveScheduleTime(const ScheduleTimeStore& store) {
   if (!_fsMounted) return false;
-  StaticJsonDocument<256> doc;
+  StaticJsonDocument<512> doc;
   doc["lastEpoch"] = store.lastKnownEpoch;
   doc["tzOffset"] = store.tzOffsetSec;
   doc["targetEnd"] = store.targetEndEpoch;
   doc["savedLockoutEnd"] = store.savedLockoutEndEpoch;
   doc["sundayRule"] = store.sundayScheduleEnabled;
+  doc["extraRemSec"] = store.extraTimeRemainingSec;
+  doc["extraTotSec"] = store.extraTimeTotalSec;
+  doc["weeklyExtraMins"] = store.weeklyExtraMinutes;
+  doc["extraBy"] = store.extraGrantedBy;
+  doc["extraReason"] = store.extraReason;
   doc["valid"] = store.valid;
 
   File f = LittleFS.open("/schedule_time.json", "w");

@@ -60,6 +60,11 @@ struct ScheduleTimeStore {
   uint32_t targetEndEpoch;      // Target unlock / ON-end timestamp saved across power loss
   uint32_t savedLockoutEndEpoch;// Preserved Sunday-to-Sunday lockout deadline during temp extra time
   bool sundayScheduleEnabled;   // Fixed Sunday-to-Sunday weekly rule
+  uint32_t extraTimeRemainingSec;// Saved unused Extra Time Bank (Req 2, 3, 4)
+  uint32_t extraTimeTotalSec;    // Total granted Extra Time Bank for progress display
+  uint32_t weeklyExtraMinutes;   // Accumulated extra time minutes this week (7h + 3h = 10h)
+  char extraGrantedBy[20];
+  char extraReason[32];
   bool valid;
 };
 

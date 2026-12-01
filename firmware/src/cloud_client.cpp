@@ -286,6 +286,8 @@ void CloudClient::processCommandPayload(const String& payload) {
     }
     const char* reason = doc["reason"] | "Out of Battery Emergency";
     stateManager.grantExtraTime(mins > 0 ? mins : 180, requestedBy, reason);
+  } else if (strcmp(action, "START_EXTRA_TIME") == 0) {
+    stateManager.triggerExtraTime(requestedBy);
   } else if (strcmp(action, "EXTEND") == 0) {
     int extraMinutes = doc["minutes"] | (doc["seconds"] | 0) / 60;
     if (extraMinutes <= 0) extraMinutes = 15;

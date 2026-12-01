@@ -20,10 +20,23 @@ OUT_APKS = [
     os.path.join(ROOT, "android_app", "app", "build", "outputs", "apk", "debug", "app-debug.apk")
 ]
 
+RES_DIR = os.path.join(ROOT, 'android_app', 'app', 'src', 'main', 'res')
+
 ASSETS = {
     'assets/app.js': os.path.join(ROOT, 'web_app', 'app.js'),
     'assets/index.html': os.path.join(ROOT, 'web_app', 'index.html'),
-    'assets/style.css': os.path.join(ROOT, 'web_app', 'style.css')
+    'assets/style.css': os.path.join(ROOT, 'web_app', 'style.css'),
+    'res/drawable/ic_launcher.png': os.path.join(RES_DIR, 'drawable', 'ic_launcher.png'),
+    'res/mipmap-mdpi-v4/ic_launcher.png': os.path.join(RES_DIR, 'mipmap-mdpi', 'ic_launcher.png'),
+    'res/mipmap-mdpi-v4/ic_launcher_round.png': os.path.join(RES_DIR, 'mipmap-mdpi', 'ic_launcher_round.png'),
+    'res/mipmap-hdpi-v4/ic_launcher.png': os.path.join(RES_DIR, 'mipmap-hdpi', 'ic_launcher.png'),
+    'res/mipmap-hdpi-v4/ic_launcher_round.png': os.path.join(RES_DIR, 'mipmap-hdpi', 'ic_launcher_round.png'),
+    'res/mipmap-xhdpi-v4/ic_launcher.png': os.path.join(RES_DIR, 'mipmap-xhdpi', 'ic_launcher.png'),
+    'res/mipmap-xhdpi-v4/ic_launcher_round.png': os.path.join(RES_DIR, 'mipmap-xhdpi', 'ic_launcher_round.png'),
+    'res/mipmap-xxhdpi-v4/ic_launcher.png': os.path.join(RES_DIR, 'mipmap-xxhdpi', 'ic_launcher.png'),
+    'res/mipmap-xxhdpi-v4/ic_launcher_round.png': os.path.join(RES_DIR, 'mipmap-xxhdpi', 'ic_launcher_round.png'),
+    'res/mipmap-xxxhdpi-v4/ic_launcher.png': os.path.join(RES_DIR, 'mipmap-xxxhdpi', 'ic_launcher.png'),
+    'res/mipmap-xxxhdpi-v4/ic_launcher_round.png': os.path.join(RES_DIR, 'mipmap-xxxhdpi', 'ic_launcher_round.png'),
 }
 
 def parse_zip_entries(apk_data):

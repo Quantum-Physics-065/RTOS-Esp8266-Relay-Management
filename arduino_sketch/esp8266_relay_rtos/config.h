@@ -34,11 +34,14 @@
 #define TOUCH_DEBOUNCE_MS    80
 
 // -------------------------------------------------------------------------
-// 2. TIMING CALIBRATION DEFAULTS
+// 2. TIMING CALIBRATION DEFAULTS & OLA EV BATTERY CONSTANTS
 // -------------------------------------------------------------------------
-#define DEFAULT_ON_HOURS          8.0f     // 8.0 hours Relay ON duration (Req 6)
+#define DEFAULT_ON_HOURS          7.0f     // 7.0 hours standard Ola 4kWh charge cycle (Req 9)
 #define MIN_ON_HOURS              0.1f     // Minimum 6 mins (for testing/customizing)
 #define MAX_ON_HOURS              48.0f    // Maximum 48 hours
+
+#define OLA_BATTERY_KWH           4.0f     // Ola S1 Pro 4.0 kWh battery pack
+#define OLA_BASE_CHARGE_HOURS     7.0f     // 4.0 kWh / 7.0h = ~0.571 kW charger power
 
 #define DEFAULT_LOCKOUT_DAYS      7.0f     // 7.0 days Sunday-to-Sunday schedule (Req 3)
 #define MIN_LOCKOUT_DAYS          0.01f    // Minimum (~15 mins for fast testing)

@@ -44,6 +44,7 @@ void WebServerAPI::setupRoutes() {
   _server.on("/api/relay/update", HTTP_OPTIONS, sendCORS);
   _server.on("/api/relay/delete", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/login", HTTP_OPTIONS, sendCORS);
+  _server.on("/api/auth/otp", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/reset_password", HTTP_OPTIONS, sendCORS);
   _server.on("/api/reset-password", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/request_grant", HTTP_OPTIONS, sendCORS);
@@ -127,6 +128,21 @@ void WebServerAPI::setupRoutes() {
   _server.on("/api/relay/update", HTTP_POST, std::bind(&WebServerAPI::handleUpdateRelay, this));
   _server.on("/api/relay/delete", HTTP_POST, std::bind(&WebServerAPI::handleDeleteRelay, this));
   _server.on("/api/auth/login", HTTP_POST, std::bind(&WebServerAPI::handleAuthLogin, this));
+  _server.on("/api/auth/otp", HTTP_POST, [this]() {
+    if (!_server.hasArg("plain")) {
+      sendError(400, "Missing OTP payload");
+      return;
+    }
+    StaticJsonDocument<256> doc;
+    deserializeJson(doc, _server.arg("plain"));
+    const char* user = doc["username"] | "User";
+    const char* code = doc["otp"] | "";
+    stateManager.addSystemLog("AUTH_OTP", (String("Login OTP generated for ") + user + ": " + code).c_str());
+    Serial.printf("[AUTH-OTP] Verification OTP for %s => %s\n", user, code);
+    tone(PIN_BUZZER, 2200); delay(60); noTone(PIN_BUZZER); delay(40);
+    tone(PIN_BUZZER, 2600); delay(80); noTone(PIN_BUZZER); digitalWrite(PIN_BUZZER, LOW);
+    sendJsonResponse(200, "{\"success\":true,\"message\":\"OTP logged on ESP8266\"}");
+  });
   _server.on("/api/auth/reset_password", HTTP_POST, std::bind(&WebServerAPI::handleAuthResetPassword, this));
   _server.on("/api/reset-password", HTTP_POST, std::bind(&WebServerAPI::handleAuthResetPassword, this));
   
@@ -293,8 +309,10 @@ void WebServerAPI::handlePostControl() {
     return;
   }
 
-  // Tier 2: Mahi_Gajjar requires 1-time token
-  if (strcmp(userRole, "guarded_operator") == 0) {
+  // Tier 2: Mahi_Gajjar requires 1-time token, EXCEPT when starting/stopping an Admin-approved Extra Time Bank!
+  bool isExtraAction = (strcmp(action, "start_extra_time") == 0 && stateManager.getExtraTimeRemainingSec() > 0) ||
+                       (strcmp(action, "cancel") == 0);
+  if (strcmp(userRole, "guarded_operator") == 0 && !isExtraAction) {
     if (!oneTimeToken || strlen(oneTimeToken) == 0) {
       sendError(403, "One-Time Admin Authorization required for this operation.");
       return;
@@ -412,12 +430,20 @@ void WebServerAPI::handlePostControl() {
     if (stateManager.grantExtraTime(mins, byUser, reason)) {
       StaticJsonDocument<160> resp;
       resp["success"] = true;
-      resp["message"] = String("Extra time granted: +") + String(mins / 60.0f, 1) + " hours";
+      resp["message"] = String("Extra time banked (+") + String(mins / 60.0f, 1) + "h). Press D2 Touch or Start button to turn Relay ON!";
       String out;
       serializeJson(resp, out);
       sendJsonResponse(200, out);
     } else {
       sendError(500, "Failed to apply extra time");
+    }
+  }
+  else if (strcmp(action, "start_extra_time") == 0) {
+    const char* byUser = doc["requestedBy"] | "USER_APP";
+    if (stateManager.triggerExtraTime(byUser)) {
+      sendJsonResponse(200, "{\"success\":true,\"message\":\"Relay started using Remaining Extra Time Bank!\"}");
+    } else {
+      sendError(400, "No remaining extra time available or relay is already active");
     }
   }
   else if (strcmp(action, "sync_time") == 0) {

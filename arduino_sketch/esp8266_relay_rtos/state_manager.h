@@ -91,8 +91,11 @@ public:
   bool isSundayScheduleEnabled() const { return _sundayScheduleEnabled; }
   void setSundayScheduleEnabled(bool enabled);
 
-  // Admin Emergency Extra Time Grant (3-5 hours Out-of-Battery Override, Req 7)
+  // Admin Emergency Extra Time Bank (3-5 hours Out-of-Battery Override, Req 2, 3, 4)
   bool grantExtraTime(uint16_t minutes, const char* grantedBy = "Yash_Gajjar", const char* reason = "Out of Battery Emergency");
+  bool triggerExtraTime(const char* source = "USER_EXTRA");
+  uint32_t getExtraTimeRemainingSec() const { return _extraTimeRemainingSec; }
+  uint32_t getExtraTimeTotalSec() const { return _extraTimeTotalSec; }
 
   // Security Alert for Cloud, Firebase & All Phones
   bool hasPendingAlert() const { return _hasPendingAlert; }
@@ -159,6 +162,11 @@ private:
   uint32_t _savedLockoutEndEpoch;
   bool _sundayScheduleEnabled;
   bool _isExtraTimeSession;
+  uint32_t _extraTimeRemainingSec;
+  uint32_t _extraTimeTotalSec;
+  uint32_t _weeklyExtraMinutes;
+  char _extraGrantedBy[20];
+  char _extraReason[32];
   bool _telemetryDirty;
   char _scheduleNote[72];
 
