@@ -100,6 +100,29 @@ void StateManager::soundAckBuzzer() {
   digitalWrite(PIN_BUZZER, LOW);
 }
 
+void StateManager::soundDroneStartupTune() {
+  pinMode(PIN_BUZZER, OUTPUT);
+  // Drone ESC + Flight Controller Startup Chime:
+  // Part 1: Fast ascending ESC initialization triad (C5 -> E5 -> G5)
+  const int escNotes[] = {523, 659, 784};
+  for (int i = 0; i < 3; i++) {
+    tone(PIN_BUZZER, escNotes[i]);
+    delay(85);
+    noTone(PIN_BUZZER);
+    delay(25);
+  }
+  delay(110);
+
+  // Part 2: High Flight Controller Armed / Telemetry Ready melody (C6 -> E6 -> G6 -> C7 double chirp)
+  tone(PIN_BUZZER, 1047); delay(95); noTone(PIN_BUZZER); delay(20);
+  tone(PIN_BUZZER, 1319); delay(95); noTone(PIN_BUZZER); delay(20);
+  tone(PIN_BUZZER, 1568); delay(125); noTone(PIN_BUZZER); delay(65);
+  tone(PIN_BUZZER, 2093); delay(90); noTone(PIN_BUZZER); delay(55);
+  tone(PIN_BUZZER, 2093); delay(180);
+  noTone(PIN_BUZZER);
+  digitalWrite(PIN_BUZZER, LOW);
+}
+
 void StateManager::triggerSuspiciousAlarm() {
   pinMode(PIN_BUZZER, OUTPUT);
   _sirenActive = true;
@@ -1170,9 +1193,10 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   ackObj["staIp"] = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "0.0.0.0";
   ackObj["buzzerChimes"] = 3;
 
-  // System & Wireless Event Logs
+  // System & Wireless Event Logs (cap to latest 14 entries to protect ESP8266 Heap)
   JsonArray logsArr = doc.createNestedArray("systemLogs");
-  for (int i = 0; i < _logCount; i++) {
+  int logStart = (_logCount > 14) ? (_logCount - 14) : 0;
+  for (int i = logStart; i < _logCount; i++) {
     JsonObject lObj = logsArr.createNestedObject();
     lObj["uptime"] = _systemLogs[i].uptime;
     lObj["tag"] = _systemLogs[i].tag;

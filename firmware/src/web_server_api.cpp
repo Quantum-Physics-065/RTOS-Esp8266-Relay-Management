@@ -378,6 +378,10 @@ void WebServerAPI::handlePostControl() {
     stateManager.soundBuzzer(false);
     sendJsonResponse(200, "{\"success\":true,\"message\":\"Buzzer test fired on D8\"}");
   }
+  else if (strcmp(action, "drone_tune") == 0) {
+    stateManager.soundDroneStartupTune();
+    sendJsonResponse(200, "{\"success\":true,\"message\":\"Drone controller startup tune played on D8\"}");
+  }
   else if (strcmp(action, "check_ack") == 0 || strcmp(action, "sound_ack") == 0) {
     stateManager.soundAckBuzzer();
     stateManager.setAckVerified(true);

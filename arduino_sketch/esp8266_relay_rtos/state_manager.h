@@ -72,6 +72,7 @@ public:
   void soundBuzzer(bool turningOn);
   void soundHazardAlarm(bool starting); // Big 3-dual-tone high/low fire/hazard alarm on relay start or stop
   void soundAckBuzzer();                // 3-tone audio acknowledge confirmation
+  void soundDroneStartupTune();         // FPV/Drone ESC + Flight Controller boot chime (Req 2)
   void triggerSuspiciousAlarm();        // 30-second high/low pitch siren for unauthorized touch (Req 4)
   void triggerOneMinuteSiren() { triggerSuspiciousAlarm(); }
   void stopSiren();                     // Silence siren immediately

@@ -42,6 +42,7 @@ void FirebaseClient::checkWiFiConnection() {
 
 static bool useFallbackHost = false;
 static unsigned long firebaseFailCount = 0;
+static bool firebaseDisabled404 = false;
 
 void FirebaseClient::update() {
   #if !ENABLE_INTERNET_WIFI
@@ -55,10 +56,15 @@ void FirebaseClient::update() {
     checkWiFiConnection();
   }
 
-  if (!_wifiConnected) return;
+  if (!_wifiConnected || firebaseDisabled404) return;
 
-  // Back off Firebase retries to 30s if DB returns 404/error so alternate MQTT Cloud stays fast!
-  unsigned long interval = (firebaseFailCount >= 2) ? 30000 : FIREBASE_SYNC_INTERVAL_MS;
+  // Safety guard: never allocate 20KB+ BearSSL context if free heap is low (prevents OOM panic!)
+  if (ESP.getFreeHeap() < 28000) {
+    return;
+  }
+
+  // Back off Firebase retries if failing so alternate MQTT Cloud & Local AP stay instant
+  unsigned long interval = (firebaseFailCount >= 2) ? 60000 : FIREBASE_SYNC_INTERVAL_MS;
   if (currentMillis - _lastSyncMillis >= interval) {
     _lastSyncMillis = currentMillis;
     syncToFirebase();
@@ -71,10 +77,10 @@ void FirebaseClient::update() {
 void FirebaseClient::syncToFirebase() {
   WiFiClientSecure client;
   client.setInsecure(); // Allows fast HTTPS without maintaining dynamic root certificates
-  client.setBufferSizes(4096, 512); // CRITICAL ESP8266 RAM optimization: 4096 RX for Google TLS certs
+  client.setBufferSizes(2048, 512); // Lower RAM footprint; safe alongside heap guard
   
   HTTPClient http;
-  http.setTimeout(3000);
+  http.setTimeout(2500);
 
   const char* hostToUse = useFallbackHost ? FIREBASE_HOST_FALLBACK : FIREBASE_HOST;
   String url = String("https://") + hostToUse + "/esp8266_relay/telemetry.json";
@@ -101,7 +107,12 @@ void FirebaseClient::syncToFirebase() {
     } else {
       _cloudSynced = false;
       firebaseFailCount++;
-      if (httpCode < 0 || httpCode == 404) {
+      if (httpCode == 404 && firebaseFailCount >= 2) {
+        // Both primary & fallback Firebase RTDB endpoints returned 404 (not provisioned).
+        // Disable background Firebase TLS polling to save 22KB heap & prevent OOM crashes!
+        firebaseDisabled404 = true;
+        stateManager.addSystemLog("FIREBASE_OFF", "Firebase RTDB 404 on both hosts -> Parked TLS to protect RAM; MQTT Cloud active.");
+      } else if (httpCode < 0 || httpCode == 404) {
         useFallbackHost = !useFallbackHost;
       }
       static int lastLoggedCode = 0;

@@ -141,7 +141,7 @@ const App = (() => {
       verified: false,
       bootReason: 'Power On',
       wifiConnected: false,
-      softApSsid: 'CYBER-RELAY-HUB',
+      softApSsid: 'Xenithra_Tech_Wifi',
       softApIp: '192.168.4.1',
       staIp: '0.0.0.0',
       buzzerChimes: 3
@@ -963,46 +963,79 @@ const App = (() => {
     clearConsoleLogs();
   }
 
-  // 1. Fetch from Local ESP8266 (192.168.4.1)
-  async function fetchLocalEspStatus() {
-    const url = `${state.espHost.replace(/\/+$/, '')}/api/status`;
-    const t0 = performance.now();
+  // 1. Fetch from Local ESP8266 (192.168.4.1 or discovered Router STA IP)
+  async function tryFetchEspHost(hostUrl, timeoutMs = 4500) {
+    const cleanHost = hostUrl.replace(/\/+$/, '');
+    const url = `${cleanHost}/api/status`;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2500);
-
+      // Simple GET with NO custom headers so WebView skips CORS preflight OPTIONS!
       const response = await fetch(url, {
-        signal: controller.signal,
-        headers: {
-          'Authorization': state.currentUser ? `Bearer ${state.currentUser.token || 'auth'}` : ''
-        }
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller.signal
       });
       clearTimeout(timeoutId);
-
-      const rtt = Math.round(performance.now() - t0);
-      state.pingMs = rtt;
-
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-      const data = await response.json();
-      if (data.wifiRssi !== undefined && data.wifiRssi !== 0) {
-        state.wifiRssi = data.wifiRssi;
-      } else {
-        state.wifiRssi = -46;
-      }
-
-      applyTelemetryData(data);
-      state.connected = true;
-      state.consecutiveErrors = 0;
-      hideConnNotice();
-      updateUI();
-      logCloudEvent('POLL', `GET /api/status HTTP/200 (${rtt}ms) - Mode: ${state.system.mode}, Relay: ${state.system.relayActive ? 'ON' : 'OFF'}`);
-    } catch (err) {
-      const rtt = Math.round(performance.now() - t0);
-      state.pingMs = rtt;
-      handleConnectionFailure(err, 'Local AP');
-      logCloudEvent('ERR', `Local AP status error: ${err.message} (${rtt}ms)`);
+      return await response.json();
+    } catch (e) {
+      clearTimeout(timeoutId);
+      throw e;
     }
+  }
+
+  async function fetchLocalEspStatus() {
+    const t0 = performance.now();
+    const primaryHost = (state.espHost || 'http://192.168.4.1').replace(/\/+$/, '');
+    const savedStaIp = localStorage.getItem('cyberrelay_last_sta_ip');
+    let data = null;
+    let usedHost = primaryHost;
+
+    try {
+      data = await tryFetchEspHost(primaryHost, 4500);
+    } catch (primaryErr) {
+      // Fallback: if connected on home router instead of SoftAP, try saved STA IP
+      if (savedStaIp && savedStaIp !== '0.0.0.0' && !primaryHost.includes(savedStaIp)) {
+        try {
+          usedHost = `http://${savedStaIp}`;
+          data = await tryFetchEspHost(usedHost, 3000);
+          state.espHost = usedHost;
+          localStorage.setItem('cyberrelay_esp_host', usedHost);
+        } catch (fallbackErr) {
+          const rtt = Math.round(performance.now() - t0);
+          state.pingMs = rtt;
+          handleConnectionFailure(primaryErr, 'Local AP');
+          logCloudEvent('ERR', `Local AP error (${primaryHost}): ${primaryErr.message} (${rtt}ms)`);
+          return;
+        }
+      } else {
+        const rtt = Math.round(performance.now() - t0);
+        state.pingMs = rtt;
+        handleConnectionFailure(primaryErr, 'Local AP');
+        logCloudEvent('ERR', `Local AP error (${primaryHost}): ${primaryErr.message} (${rtt}ms)`);
+        return;
+      }
+    }
+
+    const rtt = Math.round(performance.now() - t0);
+    state.pingMs = rtt;
+    if (data.wifiRssi !== undefined && data.wifiRssi !== 0) {
+      state.wifiRssi = data.wifiRssi;
+    } else {
+      state.wifiRssi = -46;
+    }
+
+    if (data.ack && data.ack.staIp && data.ack.staIp !== '0.0.0.0') {
+      localStorage.setItem('cyberrelay_last_sta_ip', data.ack.staIp);
+    }
+
+    applyTelemetryData(data);
+    state.connected = true;
+    state.consecutiveErrors = 0;
+    hideConnNotice();
+    updateUI();
+    logCloudEvent('POLL', `GET ${usedHost}/api/status HTTP/200 (${rtt}ms) - Mode: ${state.system.mode}, Relay: ${state.system.relayActive ? 'ON' : 'OFF'}`);
   }
 
   // ---------------------------------------------------------------------------
@@ -1345,8 +1378,8 @@ const App = (() => {
       toast(`${context} connection lost`, 'error');
     }
 
-    // After 2 consecutive failures, display non-intrusive connection assistance banner
-    if (state.consecutiveErrors >= 2) {
+    // After 3 consecutive failures, display non-intrusive connection assistance banner
+    if (state.consecutiveErrors >= 3) {
       showConnNotice();
     }
 
@@ -2443,7 +2476,7 @@ const App = (() => {
     // Stage 2: SoftAP & Wi-Fi Network
     const s2Desc = document.getElementById('ackStep2Desc');
     const s2Detail = document.getElementById('ackStep2Detail');
-    if (s2Desc) s2Desc.textContent = `SoftAP: ${state.ack.softApSsid || 'CYBER-RELAY-HUB'} (${state.ack.softApIp || '192.168.4.1'})`;
+    if (s2Desc) s2Desc.textContent = `SoftAP: ${state.ack.softApSsid || 'Xenithra_Tech_Wifi'} (${state.ack.softApIp || '192.168.4.1'})`;
     if (s2Detail) {
       if (state.ack.wifiConnected && state.ack.staIp && state.ack.staIp !== '0.0.0.0') {
         s2Detail.textContent = `Station: Connected (${state.ack.staIp}) ${state.wifiRssi ? state.wifiRssi + 'dBm' : ''}`;

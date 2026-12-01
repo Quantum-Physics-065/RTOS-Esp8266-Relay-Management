@@ -35,11 +35,12 @@ void taskMqttCloud() {
 
 // Task 5: Background diagnostic logger (60000 ms)
 void taskDiagnosticLog() {
-  Serial.printf("[DIAG] Heap: %u bytes | Mode: %s | Relay: %d | Cloud: %d | Up: %u s\n",
+  Serial.printf("[DIAG] Heap: %u bytes | Mode: %s | Relay: %d | Cloud: %d (MQTT:%d) | Up: %u s\n",
     ESP.getFreeHeap(),
     stateManager.getModeString(),
     stateManager.isRelayActive(),
-    firebaseClient.isConnected(),
+    (cloudClient.isConnected() || firebaseClient.isConnected()),
+    cloudClient.isConnected(),
     stateManager.getUptime()
   );
 }
@@ -60,8 +61,9 @@ void setup() {
   // 2. Initialize Hardware Relay & Touch State Manager
   stateManager.begin();
 
-  // 3. Configure Wi-Fi Dual AP + Station Mode
+  // 3. Configure Wi-Fi Dual AP + Station Mode (disable WiFi modem sleep so phone AP stays fast!)
   WiFi.mode(WIFI_AP_STA);
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);
   WiFi.softAPConfig(
     IPAddress(192, 168, 4, 1),
     IPAddress(192, 168, 4, 1),
@@ -96,6 +98,9 @@ void setup() {
   rtosScheduler.registerTask("MqttCloud", 50, taskMqttCloud);
   rtosScheduler.registerTask("Diagnostics", 60000, taskDiagnosticLog);
   rtosScheduler.begin();
+
+  // Play Drone Controller Startup Tune on D8 Buzzer!
+  stateManager.soundDroneStartupTune();
 
   Serial.println(F("[SYSTEM] Setup completed. System ready for operation."));
 }

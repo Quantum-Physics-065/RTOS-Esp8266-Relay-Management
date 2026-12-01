@@ -3,7 +3,6 @@
 #include "storage_db.h"
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
-#include <WiFiClientSecure.h>
 #include <ArduinoJson.h>
 
 CloudClient cloudClient;
@@ -173,12 +172,11 @@ void CloudClient::publishTelemetryNow() {
 
 void CloudClient::sendNtfyPushAlert(const char* msg) {
   if (WiFi.status() != WL_CONNECTED || !msg) return;
-  WiFiClientSecure client;
-  client.setInsecure();
-  client.setBufferSizes(2048, 512);
+  // Use plain HTTP on port 80 (0 KB BearSSL RAM -> prevents ESP8266 OOM crash!)
+  WiFiClient client;
   HTTPClient http;
   http.setTimeout(2500);
-  String url = String("https://") + NTFY_ALERT_HOST + "/" + NTFY_ALERT_TOPIC;
+  String url = String("http://") + NTFY_ALERT_HOST + "/" + NTFY_ALERT_TOPIC;
   if (http.begin(client, url)) {
     http.addHeader("Title", "ALERT: ESP8266 Suspicious Activity");
     http.addHeader("Priority", "urgent");
