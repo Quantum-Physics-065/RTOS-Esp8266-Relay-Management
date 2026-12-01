@@ -43,6 +43,12 @@
 #define OLA_BATTERY_KWH           4.0f     // Ola S1 Pro 4.0 kWh battery pack
 #define OLA_BASE_CHARGE_HOURS     7.0f     // 4.0 kWh / 7.0h = ~0.571 kW charger power
 
+// Live Voltage / Current (Amps) / Watt Calculation (W = V * A)
+#define MAINS_VOLTAGE_NOMINAL     230.0f   // Standard 230V AC supply
+#define OLA_CHARGER_NOMINAL_AMPS  2.484f   // 4000Wh / 7h / 230V = ~2.484 A nominal load
+#define ACS712_ADC_ENABLED        false    // Set true if ACS712-20A current sensor connected to A0
+#define ACS712_MV_PER_AMP         100.0f   // Sensitivity (100 mV/A for 20A module)
+
 #define DEFAULT_LOCKOUT_DAYS      7.0f     // 7.0 days Sunday-to-Sunday schedule (Req 3)
 #define MIN_LOCKOUT_DAYS          0.01f    // Minimum (~15 mins for fast testing)
 #define MAX_LOCKOUT_DAYS          30.0f    // Maximum 30 days

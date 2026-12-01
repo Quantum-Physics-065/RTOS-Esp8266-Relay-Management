@@ -160,6 +160,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (webView != null) {
             webView.onResume();
+            webView.evaluateJavascript("window.App && App.onAppResume && App.onAppResume();", null);
         }
     }
 

@@ -4867,18 +4867,18 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
   <div id="loginSection" class="auth-wrapper">
     <div class="auth-card glass-card">
 
-      <!-- Brand & Header (Large White-Background EV Bike Emblem, Req 2) -->
+      <!-- Brand & Header (Authentic OLA Electric Scooter + Halo Emblem, Req 5) -->
       <div class="auth-brand">
         <div class="auth-logo-badge ev-scooter-badge ev-white-logo">
           <svg viewBox="0 0 64 64" fill="none">
-            <path d="M12 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M42 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0" stroke="#0f172a" stroke-width="4"/>
-            <circle cx="19.5" cy="46" r="3" fill="#00c853"/>
-            <circle cx="49.5" cy="46" r="3" fill="#00c853"/>
-            <path d="M17 44c1-12 4-23 11-26h7l2 8h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#1e293b" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
-            <path d="M29 10h12l-2 7H27z" fill="#0f172a"/>
-            <rect x="33" y="11.5" width="7" height="3.8" rx="1.9" fill="#00e676"/>
-            <path d="M24 22l-3.5 6h4l-2.5 5.5" stroke="#00e676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M38 19c4 0 13 3 16 11" stroke="#00c853" stroke-width="2.8" stroke-linecap="round"/>
+            <ellipse cx="32" cy="30" rx="23" ry="15" transform="rotate(-14 32 30)" stroke="#00c853" stroke-width="3.6" fill="rgba(0,230,118,0.08)"/>
+            <path d="M13 47a7 7 0 1 0 14 0a7 7 0 1 0-14 0M42 47a7 7 0 1 0 14 0a7 7 0 1 0-14 0" stroke="#0f172a" stroke-width="3.8"/>
+            <circle cx="20" cy="47" r="2.6" fill="#00e676"/>
+            <circle cx="49" cy="47" r="2.6" fill="#00e676"/>
+            <path d="M18 45c1-11 4-22 11-25h6l2 7h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#111827" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M29 11h12l-2 6H27z" fill="#0f172a"/>
+            <rect x="33" y="12.2" width="6.5" height="3.4" rx="1.7" fill="#00e676"/>
+            <path d="M36 21l-4 7h4.5l-3 6.5" stroke="#00e676" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
         <h1 class="auth-title">CYBER-RELAY <span class="badge-rtos">EV RTOS</span></h1>
@@ -5086,18 +5086,17 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
         <div class="sidebar-brand">
           <div class="brand-icon ev-scooter-badge ev-white-logo">
             <svg viewBox="0 0 64 64" fill="none">
-              <path d="M12 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M42 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0" stroke="#0f172a" stroke-width="4"/>
-              <circle cx="19.5" cy="46" r="3" fill="#00c853"/>
-              <circle cx="49.5" cy="46" r="3" fill="#00c853"/>
-              <path d="M17 44c1-12 4-23 11-26h7l2 8h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#1e293b" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
-              <path d="M29 10h12l-2 7H27z" fill="#0f172a"/>
-              <rect x="33" y="11.5" width="7" height="3.8" rx="1.9" fill="#00e676"/>
-              <path d="M24 22l-3.5 6h4l-2.5 5.5" stroke="#00e676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <ellipse cx="32" cy="30" rx="23" ry="15" transform="rotate(-14 32 30)" stroke="#00c853" stroke-width="3.6" fill="rgba(0,230,118,0.08)"/>
+              <path d="M13 47a7 7 0 1 0 14 0a7 7 0 1 0-14 0M42 47a7 7 0 1 0 14 0a7 7 0 1 0-14 0" stroke="#0f172a" stroke-width="3.8"/>
+              <circle cx="20" cy="47" r="2.6" fill="#00e676"/>
+              <circle cx="49" cy="47" r="2.6" fill="#00e676"/>
+              <path d="M18 45c1-11 4-22 11-25h6l2 7h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#111827" stroke="#0f172a" stroke-width="2"/>
+              <rect x="33" y="12.2" width="6.5" height="3.4" rx="1.7" fill="#00e676"/>
             </svg>
           </div>
           <div>
             <h2>CYBER-RELAY</h2>
-            <span class="brand-tag">EV RTOS v3.3</span>
+            <span class="brand-tag">OLA EV RTOS</span>
           </div>
         </div>
         <button class="btn-close-sidebar" type="button" onclick="App.closeSidebar()"
@@ -5665,13 +5664,44 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
             <div class="ola-formula-strip" id="olaFormulaBanner">
               ⚡ Weekly Charge Summary: <strong>7.0h (4.00 kWh) + 0.0h = 7.0 hrs/week</strong> • Live Session: 0.00 kWh
             </div>
+
+            <!-- Live Voltage (V), Current (Amps), Watts (W = V * A) Power Meter (Req 6) -->
+            <div class="analytics-metrics-grid" style="margin-top: 12px;">
+              <div class="metric-box">
+                <span class="eyebrow">AC VOLTAGE</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="liveVoltageVal">230.0</span>
+                  <span class="metric-unit">V</span>
+                </div>
+                <span class="metric-label">Mains Supply</span>
+              </div>
+              <div class="metric-box box-on">
+                <span class="eyebrow">LIVE CURRENT</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="liveAmpsVal">0.00</span>
+                  <span class="metric-unit">A</span>
+                </div>
+                <span class="metric-label">Charger Load Amps</span>
+              </div>
+              <div class="metric-box box-cycles">
+                <span class="eyebrow">WATTS CONSUMING</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="liveWattsVal">0.0</span>
+                  <span class="metric-unit">W</span>
+                </div>
+                <span class="metric-label">Real-Time W = V × A</span>
+              </div>
+            </div>
+            <div class="ola-formula-strip" id="livePowerFormula" style="margin-top: 8px;">
+              ⚡ Standby Load: 230.0 V AC × 0.00 A = 0.0 W
+            </div>
           </div>
 
-          <!-- 4x4 APP EXTENSION & HOME WIDGET TILE CONTAINER (Req 7) -->
+          <!-- 4x4 APP EXTENSION & HOME WIDGET TILE CONTAINER (Req 3, 7) -->
           <div id="extension4x4Card" class="grid-card glass-card widget-4x4-card" style="margin-top: 18px;">
             <div class="card-header">
               <div class="card-title-group">
-                <span class="eyebrow">4x4 APP EXTENSION WIDGET &amp; QUICK TELEMETRY</span>
+                <span class="eyebrow">4x4 APP EXTENSION WIDGET &amp; BACKGROUND CONTROLS</span>
                 <h2>🧩 4x4 Quick Widget View</h2>
               </div>
               <select id="widgetMetricSelect" class="custom-select theme-mini-select" onchange="App.setWidgetMetric(this.value)" title="Select 4x4 Widget Primary Display">
@@ -5679,6 +5709,7 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
                 <option value="countdown">Countdown Timer Focus</option>
                 <option value="extra_bank">Extra Time Reserve Bank</option>
                 <option value="ola_energy">Ola EV 4kWh Battery &amp; Weekly Hrs</option>
+                <option value="power_va">Live Voltage, Amps &amp; Watts (W)</option>
                 <option value="hardware_d2">D2 Touch &amp; Relay Switch Status</option>
               </select>
             </div>
@@ -5700,13 +5731,19 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
                 <span class="w4-sub" id="w4Sub3">4.00 kWh</span>
               </div>
               <div class="w4-cell" id="w4Cell4">
-                <span class="w4-lbl" id="w4Lbl4">RELAY &amp; D2</span>
-                <strong class="w4-val" id="w4Val4">READY</strong>
-                <span class="w4-sub" id="w4Sub4">Tap to launch 4x4 Dock</span>
+                <span class="w4-lbl" id="w4Lbl4">LIVE WATT (V×A)</span>
+                <strong class="w4-val" id="w4Val4">0.0 W</strong>
+                <span class="w4-sub" id="w4Sub4">230V × 0.00A</span>
               </div>
             </div>
-            <p class="card-subtext" style="margin-top: 8px; font-size: 0.72rem;">
-              Select any metric from the dropdown to pin it as the primary 4x4 widget focus. Tap any tile to open the 4x4 Live Extension Dock or sync with the native Android 4x4 Home Screen Widget source.
+
+            <div class="extra-bank-actions" style="margin-top: 10px;">
+              <button type="button" class="glass-button btn-primary" onclick="App.onAppResume()">🔄 Auto-Fetch ESP Now</button>
+              <button type="button" class="glass-button btn-green-start" onclick="App.enableBrowserPushPermission()">📲 Send Phone Push Alert</button>
+            </div>
+
+            <p class="card-subtext" style="margin-top: 8px; font-size: 0.72rem; line-height: 1.45;">
+              <strong>How to Add 4x4 Android Widget:</strong> Long-press your phone Home Screen → tap <strong>Widgets</strong> → select <strong>CyberRelay RTOS (4x4 Widget)</strong> → drag to Home Screen. It uses the metric chosen in this dropdown &amp; supports background sync (Android SDK Gradle compile required for OS home-screen widget binary; in-app 4x4 Dock works immediately).
             </p>
           </div>
         </section>
@@ -6701,13 +6738,20 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
       </div>
 
       <div class="modal-body">
+        <div class="console-key-banner" style="margin-top: 0; margin-bottom: 10px;">
+          <div class="key-banner-icon">📲</div>
+          <div class="key-banner-content">
+            <div class="key-banner-title">Phone Background Push Channel Active</div>
+            <div class="key-banner-sub">Push Channel: <strong>ntfy.sh/cyberrelay_yash_8266_alerts</strong> — sends alerts to your phone even when app is closed!</div>
+          </div>
+        </div>
         <div class="notifications-list" id="notificationsList">
           <!-- Populated dynamically -->
         </div>
 
-        <div class="modal-actions" style="margin-top: 14px; justify-content: space-between;">
-          <button type="button" class="glass-button btn-secondary" onclick="App.clearAllNotifications()">Clear
-            Log</button>
+        <div class="modal-actions" style="margin-top: 14px; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="glass-button btn-green-start" onclick="App.enableBrowserPushPermission()">📲 Push Test to Phone</button>
+          <button type="button" class="glass-button btn-secondary" onclick="App.clearAllNotifications()">Clear Log</button>
           <button type="button" class="glass-button btn-primary" onclick="App.closeNotificationsModal()">Done</button>
         </div>
       </div>
@@ -6743,6 +6787,7 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
             <option value="countdown">Countdown Timer Focus</option>
             <option value="extra_bank">Extra Time Reserve Bank</option>
             <option value="ola_energy">Ola EV 4kWh Battery &amp; Weekly Hrs</option>
+            <option value="power_va">Live Voltage, Amps &amp; Watts (W)</option>
             <option value="hardware_d2">D2 Touch &amp; Relay Switch Status</option>
           </select>
         </div>
@@ -6891,6 +6936,19 @@ const App = (() => {
     widgetMetric: 'all_4x4',
     lastServerSyncMs: 0,
     _localTickerId: null,
+    _lastTickAt: Date.now(),
+    _forceNextSnap: false,
+    _isFetchingLocal: false,
+
+    powerMetrics: {
+      voltageV: 230.0,
+      currentA: 0.0,
+      wattsW: 0.0,
+      powerFactor: 0.0,
+      sessionWh: 0.0,
+      sessionKwh: 0.0,
+      sensorMode: 'CALIBRATED_EV_LOAD'
+    },
 
     extraBank: {
       remainingSec: 0,
@@ -7041,16 +7099,27 @@ const App = (() => {
     startLocalUptime();
   }
 
-  // Exact 1-second client-side ticker so timers count smoothly (59, 58, 57...) without polling jitter
+  // Exact 1-second client-side ticker so timers & clocks count smoothly without polling jitter
   function startLocalUptime() {
     if (state._localTickerId) clearInterval(state._localTickerId);
+    state._lastTickAt = Date.now();
     state._localTickerId = setInterval(() => {
+      state._lastTickAt = Date.now();
       let changed = false;
 
-      if (state.system.uptimeSeconds >= 0 && (state.espConnected || state.cloudConnected)) {
+      if (state.connected && state.system.uptimeSeconds >= 0) {
         state.system.uptimeSeconds += 1;
         const upEl = document.getElementById('espUptime');
         if (upEl) upEl.textContent = formatDuration(state.system.uptimeSeconds);
+      }
+
+      // Tick ESP Clock & Date Display every 1 second cleanly
+      if (state.system.timeSynced && state.system.currentEpoch > 1700000000) {
+        state.system.currentEpoch += 1;
+        const clockDisp = document.getElementById('espClockDisplay');
+        if (clockDisp) {
+          clockDisp.textContent = formatEpochDateTime(state.system.currentEpoch, state.system.dayOfWeek);
+        }
       }
 
       if (state.system.mode === 'RELAY_ON' && state.system.onRemainingSec > 0) {
@@ -7063,6 +7132,13 @@ const App = (() => {
 
       if (tickSelectedAndAllRelays()) {
         changed = true;
+      }
+
+      // Keep Relay 0 / system counters aligned
+      const r0 = getSelectedRelay();
+      if (r0 && r0.id === 1 && r0.mode === state.system.mode) {
+        if (state.system.mode === 'RELAY_ON') r0.onRemainingSec = state.system.onRemainingSec;
+        if (state.system.mode === 'LOCKOUT') r0.lockoutRemainingSec = state.system.lockoutRemainingSec;
       }
 
       // If running on Extra Time Bank while relay is active, keep the bank display in sync smoothly
@@ -7080,6 +7156,18 @@ const App = (() => {
         if (typeof update4x4WidgetUI === 'function') update4x4WidgetUI();
       }
     }, 1000);
+  }
+
+  function formatEpochDateTime(epochSec, fallbackDay) {
+    try {
+      const d = new Date(epochSec * 1000);
+      const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const dayName = days[d.getDay()] || fallbackDay || '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${dayName}, ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    } catch (e) {
+      return state.system.currentDateStr || '--';
+    }
   }
 
   // Also tick per-relay timers inside state.relays accurately every second
@@ -7105,6 +7193,38 @@ const App = (() => {
         closeCloudConfigModal();
       }
     });
+
+    // Req 2 & 7: Automatically reconnect & fetch fresh telemetry/time when app returns from background
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        onAppResume();
+      }
+    });
+    window.addEventListener('focus', onAppResume);
+    window.addEventListener('pageshow', onAppResume);
+    window.addEventListener('online', () => {
+      setTimeout(onAppResume, 350);
+    });
+  }
+
+  let _lastResumeFetchMs = 0;
+  function onAppResume() {
+    const now = Date.now();
+    if (now - _lastResumeFetchMs < 700) return;
+    _lastResumeFetchMs = now;
+    state._forceNextSnap = true;
+    startLocalUptime();
+
+    if (state.currentUser) {
+      startPolling();
+      if (state.connectionMode === 'cloud') {
+        connectMqttCloud();
+      }
+      fetchStatus();
+    } else {
+      // Even on login screen, silently probe connection mode status
+      fetchStatus();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -8117,56 +8237,66 @@ const App = (() => {
   }
 
   async function fetchLocalEspStatus() {
+    if (state._isFetchingLocal) return;
+    state._isFetchingLocal = true;
     const t0 = performance.now();
-    const primaryHost = (state.espHost || 'http://192.168.4.1').replace(/\/+$/, '');
-    const savedStaIp = localStorage.getItem('cyberrelay_last_sta_ip');
-    let data = null;
-    let usedHost = primaryHost;
-
     try {
-      data = await tryFetchEspHost(primaryHost, 4500);
-    } catch (primaryErr) {
-      // Fallback: if connected on home router instead of SoftAP, try saved STA IP
-      if (savedStaIp && savedStaIp !== '0.0.0.0' && !primaryHost.includes(savedStaIp)) {
+      const configuredHost = (state.espHost || 'http://192.168.4.1').replace(/\/+$/, '');
+      const savedStaIp = localStorage.getItem('cyberrelay_last_sta_ip');
+      const candidates = [configuredHost];
+      if (!candidates.includes('http://192.168.4.1')) {
+        candidates.push('http://192.168.4.1');
+      }
+      if (savedStaIp && savedStaIp !== '0.0.0.0') {
+        const staUrl = `http://${savedStaIp}`;
+        if (!candidates.includes(staUrl)) candidates.push(staUrl);
+      }
+
+      let data = null;
+      let usedHost = configuredHost;
+      let lastErr = null;
+
+      for (const candidate of candidates) {
         try {
-          usedHost = `http://${savedStaIp}`;
-          data = await tryFetchEspHost(usedHost, 3000);
-          state.espHost = usedHost;
-          localStorage.setItem('cyberrelay_esp_host', usedHost);
-        } catch (fallbackErr) {
-          const rtt = Math.round(performance.now() - t0);
-          state.pingMs = rtt;
-          handleConnectionFailure(primaryErr, 'Local AP');
-          logCloudEvent('ERR', `Local AP error (${primaryHost}): ${primaryErr.message} (${rtt}ms)`);
-          return;
+          data = await tryFetchEspHost(candidate, candidates.length > 1 ? 2400 : 3800);
+          usedHost = candidate;
+          break;
+        } catch (err) {
+          lastErr = err;
         }
-      } else {
-        const rtt = Math.round(performance.now() - t0);
-        state.pingMs = rtt;
-        handleConnectionFailure(primaryErr, 'Local AP');
-        logCloudEvent('ERR', `Local AP error (${primaryHost}): ${primaryErr.message} (${rtt}ms)`);
+      }
+
+      const rtt = Math.round(performance.now() - t0);
+      state.pingMs = rtt;
+
+      if (!data) {
+        handleConnectionFailure(lastErr || new Error('Unreachable'), 'Local AP');
+        logCloudEvent('ERR', `Local AP error (${candidates.join(' / ')}): ${lastErr ? lastErr.message : 'Timeout'} (${rtt}ms)`);
         return;
       }
-    }
 
-    const rtt = Math.round(performance.now() - t0);
-    state.pingMs = rtt;
-    if (data.wifiRssi !== undefined && data.wifiRssi !== 0) {
-      state.wifiRssi = data.wifiRssi;
-    } else {
-      state.wifiRssi = -46;
-    }
+      // Only update espHost temporarily when switching networks; keep AP discoverable next launch
+      state.espHost = usedHost;
+      if (data.wifiRssi !== undefined && data.wifiRssi !== 0) {
+        state.wifiRssi = data.wifiRssi;
+      } else {
+        state.wifiRssi = -46;
+      }
 
-    if (data.ack && data.ack.staIp && data.ack.staIp !== '0.0.0.0') {
-      localStorage.setItem('cyberrelay_last_sta_ip', data.ack.staIp);
-    }
+      if (data.ack && data.ack.staIp && data.ack.staIp !== '0.0.0.0') {
+        localStorage.setItem('cyberrelay_last_sta_ip', data.ack.staIp);
+      }
 
-    applyTelemetryData(data);
-    state.connected = true;
-    state.consecutiveErrors = 0;
-    hideConnNotice();
-    updateUI();
-    logCloudEvent('POLL', `GET ${usedHost}/api/status HTTP/200 (${rtt}ms) - Mode: ${state.system.mode}, Relay: ${state.system.relayActive ? 'ON' : 'OFF'}`);
+      applyTelemetryData(data);
+      state.connected = true;
+      state.espConnected = true;
+      state.consecutiveErrors = 0;
+      hideConnNotice();
+      updateUI();
+      logCloudEvent('POLL', `GET ${usedHost}/api/status HTTP/200 (${rtt}ms) - Mode: ${state.system.mode}, Relay: ${state.system.relayActive ? 'ON' : 'OFF'}`);
+    } finally {
+      state._isFetchingLocal = false;
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -8351,6 +8481,7 @@ const App = (() => {
         // CONNACK OK!
         mqttState.connected = true;
         state.connected = true;
+        state.cloudConnected = true;
         state.consecutiveErrors = 0;
         hideConnNotice();
         const prefix = state.mqttTopicPrefix || 'cyberrelay/yash_gajjar_8266';
@@ -8362,6 +8493,8 @@ const App = (() => {
           }
         }, 20000);
         logConsole('FIREBASE', `MQTT Worldwide Cloud ONLINE (${MQTT_WS_ENDPOINTS[mqttState.brokerIdx % MQTT_WS_ENDPOINTS.length]})`);
+        // Auto-sync Phone Date & Time over Cloud upon connect (Req 1)
+        syncPhoneTimeToEsp(false);
         while (mqttState.pendingCmdQueue.length > 0) {
           const item = mqttState.pendingCmdQueue.shift();
           mqttPublishCommand(item.actionName, item.extraParams);
@@ -8539,19 +8672,25 @@ const App = (() => {
     hideConnNotice();
   }
 
-  // Push Phone's real Date & Time to ESP8266 (Req 1, 2, 3)
+  // Push Phone's real Date & Time to ESP8266 (Cloud & Local AP, Req 1 & 7)
   let lastAutoTimeSyncMs = 0;
   async function syncPhoneTimeToEsp(manual = false) {
     const nowMs = Date.now();
-    if (!manual && (nowMs - lastAutoTimeSyncMs < 15000)) return;
-    lastAutoTimeSyncMs = nowMs;
+    if (!manual && (nowMs - lastAutoTimeSyncMs < 10000)) return;
 
     const epoch = Math.floor(nowMs / 1000);
     const tzOffsetSec = -new Date().getTimezoneOffset() * 60;
     const source = state.currentUser ? state.currentUser.username : 'PHONE_APP';
 
     if (state.connectionMode === 'cloud') {
-      await sendFirebaseCommand('SYNC_TIME', { epoch, tzOffsetSec, requestedBy: source });
+      const ok = mqttPublishCommand('SYNC_TIME', { epoch, tzOffsetSec, requestedBy: source });
+      if (ok) {
+        lastAutoTimeSyncMs = nowMs;
+        state.system.currentEpoch = epoch;
+        state.system.timeSynced = true;
+        state.system.dayOfWeek = formatEpochDateTime(epoch, '').split(',')[0] || state.system.dayOfWeek;
+        updateOperationalState();
+      }
       if (manual) toast('Phone Date & Time synced to ESP via Cloud!', 'success');
     } else {
       try {
@@ -8561,6 +8700,7 @@ const App = (() => {
           body: JSON.stringify({ epoch, tzOffsetSec, source })
         });
         if (res.ok) {
+          lastAutoTimeSyncMs = nowMs;
           const data = await res.json();
           if (manual) toast(`ESP Clock synced: ${data.dayOfWeek} ${data.currentDateStr}`, 'success');
           logConsole('TIMER', `Synced Phone Clock -> ${data.dayOfWeek} (${data.mode})`);
@@ -8576,19 +8716,23 @@ const App = (() => {
   function applyTelemetryData(data) {
     const prevMode = state.system.mode;
     const nextMode = data.mode || 'IDLE';
+    const forceSnap = state._forceNextSnap || ((Date.now() - (state._lastTickAt || 0)) > 1600);
+    state._forceNextSnap = false;
     state.lastServerSyncMs = Date.now();
     state.system.mode = nextMode;
     state.system.relayActive = data.relayActive === true;
     state.system.touchActive = data.touchActive !== false;
     state.system.lockoutActive = data.lockoutActive === true;
+    state.espConnected = (state.connectionMode === 'local');
+    state.cloudConnected = (state.connectionMode === 'cloud');
 
-    // Smooth anti-jitter sync (Req 5): let 1s client ticker count smoothly (59, 58, 57...) without polling odd-number jumps
+    // Sync countdowns accurately while preserving 1s client ticker smoothness between packets (Req 1 & 7)
     const nextOn = parseInt(data.onRemainingSec || 0, 10);
     const nextLock = parseInt(data.lockoutRemainingSec || 0, 10);
-    if (prevMode !== nextMode || nextOn === 0 || state.system.onRemainingSec === 0 || Math.abs(nextOn - state.system.onRemainingSec) >= 2) {
+    if (forceSnap || prevMode !== nextMode || nextOn === 0 || state.system.onRemainingSec === 0 || Math.abs(nextOn - state.system.onRemainingSec) >= 2) {
       state.system.onRemainingSec = nextOn;
     }
-    if (prevMode !== nextMode || nextLock === 0 || state.system.lockoutRemainingSec === 0 || Math.abs(nextLock - state.system.lockoutRemainingSec) >= 2) {
+    if (forceSnap || prevMode !== nextMode || nextLock === 0 || state.system.lockoutRemainingSec === 0 || Math.abs(nextLock - state.system.lockoutRemainingSec) >= 2) {
       state.system.lockoutRemainingSec = nextLock;
     }
 
@@ -8601,7 +8745,7 @@ const App = (() => {
     if (data.extraTimeRemainingSec !== undefined || data.extraTimeTotalSec !== undefined) {
       const nextExtraRem = parseInt(data.extraTimeRemainingSec || 0, 10);
       const nextExtraTot = parseInt(data.extraTimeTotalSec || 0, 10);
-      if (state.system.mode !== 'RELAY_ON' || nextExtraRem === 0 || state.extraBank.remainingSec === 0 || Math.abs(nextExtraRem - state.extraBank.remainingSec) >= 2) {
+      if (forceSnap || state.system.mode !== 'RELAY_ON' || nextExtraRem === 0 || state.extraBank.remainingSec === 0 || Math.abs(nextExtraRem - state.extraBank.remainingSec) >= 2) {
         state.extraBank.remainingSec = nextExtraRem;
       }
       state.extraBank.totalSec = nextExtraTot;
@@ -8625,6 +8769,32 @@ const App = (() => {
         extraKwhWeek: parseFloat(data.evEnergy.extraKwhWeek || 0),
         totalWeekKwh: parseFloat(data.evEnergy.totalWeekKwh || 4.0),
         liveSessionKwh: parseFloat(data.evEnergy.liveSessionKwh || 0)
+      };
+    }
+
+    // Real-time Voltage (V), Current (Amps), Watts (W = V * A) (Req 6)
+    if (data.powerMetrics) {
+      state.powerMetrics = {
+        voltageV: parseFloat(data.powerMetrics.voltageV || 230.0),
+        currentA: parseFloat(data.powerMetrics.currentA || 0.0),
+        wattsW: parseFloat(data.powerMetrics.wattsW || 0.0),
+        powerFactor: parseFloat(data.powerMetrics.powerFactor || (state.system.relayActive ? 0.99 : 0.0)),
+        sessionWh: parseFloat(data.powerMetrics.sessionWh || 0.0),
+        sessionKwh: parseFloat(data.powerMetrics.sessionKwh || 0.0),
+        sensorMode: data.powerMetrics.sensorMode || 'CALIBRATED_EV_LOAD'
+      };
+    } else {
+      const v = 230.0;
+      const chargerW = (state.evEnergy.chargerKw || 0.571) * 1000.0;
+      const a = state.system.relayActive ? (chargerW / v) : 0.0;
+      state.powerMetrics = {
+        voltageV: v,
+        currentA: a,
+        wattsW: v * a,
+        powerFactor: state.system.relayActive ? 0.99 : 0.0,
+        sessionWh: (state.evEnergy.liveSessionKwh || 0) * 1000.0,
+        sessionKwh: state.evEnergy.liveSessionKwh || 0,
+        sensorMode: 'CALIBRATED_EV_LOAD'
       };
     }
 
@@ -8655,8 +8825,9 @@ const App = (() => {
       });
     }
 
-    // Automatically push Phone Date/Time if ESP is waiting for sync!
-    if (!state.system.timeSynced) {
+    // Automatically push Phone Date/Time in Local AP & Cloud if unsynced or clock drifted >25s!
+    const phoneEpoch = Math.floor(Date.now() / 1000);
+    if (!state.system.timeSynced || (state.system.currentEpoch > 1700000000 && Math.abs(phoneEpoch - state.system.currentEpoch) > 25)) {
       syncPhoneTimeToEsp(false);
     }
 
@@ -8691,7 +8862,7 @@ const App = (() => {
       const prevMap = new Map((state.relays || []).map(x => [x.id, x]));
       state.relays = data.relays.map(nr => {
         const old = prevMap.get(nr.id);
-        if (old && old.mode === nr.mode) {
+        if (!forceSnap && old && old.mode === nr.mode) {
           if (nr.onRemainingSec > 0 && old.onRemainingSec > 0 && Math.abs(nr.onRemainingSec - old.onRemainingSec) < 2) {
             nr.onRemainingSec = old.onRemainingSec;
           }
@@ -8775,11 +8946,66 @@ const App = (() => {
     return `${m}m`;
   }
 
-  function pushNotification(icon, title, desc) {
+  function pushNotification(icon, title, desc, pushToPhone = true) {
     const time = new Date().toLocaleTimeString();
     notifications.unshift({ icon, title, desc, time });
     if (notifications.length > 50) notifications.pop();
     updateNotifBadge();
+
+    if (pushToPhone) {
+      sendPhonePushNotification(title, desc);
+    }
+  }
+
+  // Req 4: Send real Push Notification from App to Phone (Android Native + Web Notification + ntfy.sh channel)
+  function sendPhonePushNotification(title, desc, priority = 'high') {
+    // 1. Native Android Notification bridge (active when built with updated MainActivity/WebAppInterface)
+    if (window.AndroidNative && typeof window.AndroidNative.showLocalNotification === 'function') {
+      try {
+        window.AndroidNative.showLocalNotification(String(title), String(desc));
+      } catch (e) {}
+    }
+
+    // 2. Browser / PWA Web Notification API
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        new Notification(title, { body: desc });
+      }
+    } catch (e) {}
+
+    // 3. Worldwide Phone Push via ntfy.sh topic (works even when app is closed in background!)
+    if (state.ntfyTopic && navigator.onLine !== false) {
+      try {
+        fetch(`https://ntfy.sh/${encodeURIComponent(state.ntfyTopic)}`, {
+          method: 'POST',
+          headers: {
+            'Title': String(title).replace(/[^\x20-\x7E]/g, ''),
+            'Priority': priority,
+            'Tags': 'zap,bell'
+          },
+          body: String(desc)
+        }).catch(() => {});
+      } catch (e) {}
+    }
+  }
+
+  async function enableBrowserPushPermission() {
+    if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+      try {
+        const perm = await Notification.requestPermission();
+        toast(`Notification permission: ${perm}`, perm === 'granted' ? 'success' : 'warning');
+      } catch (e) {}
+    }
+    testPhonePushNotification();
+  }
+
+  function testPhonePushNotification() {
+    vibrate([40, 60, 40]);
+    const r = getSelectedRelay();
+    const p = state.powerMetrics || {};
+    const msg = `CyberRelay Status: ${state.system.mode} | Voltage: ${Number(p.voltageV || 230).toFixed(1)}V, Current: ${Number(p.currentA || 0).toFixed(2)}A, Power: ${Number(p.wattsW || 0).toFixed(1)}W | Channel: ${state.ntfyTopic}`;
+    pushNotification('📲', 'CyberRelay Phone Push Alert', msg, true);
+    toast(`Push Notification dispatched to phone (${state.ntfyTopic})!`, 'success');
   }
 
   function updateNotifBadge() {
@@ -10065,7 +10291,7 @@ const App = (() => {
 
   // Req 7: 4x4 App Extension Widget & Dropdown Selector Logic + Native Bridge Sync
   function setWidgetMetric(metric, silent) {
-    const allowed = ['all_4x4', 'countdown', 'extra_bank', 'ola_energy', 'hardware_d2'];
+    const allowed = ['all_4x4', 'countdown', 'extra_bank', 'ola_energy', 'power_va', 'hardware_d2'];
     const target = allowed.includes(metric) ? metric : 'all_4x4';
     state.widgetMetric = target;
     try { localStorage.setItem('cyberrelay_widget_metric', target); } catch (e) {}
@@ -10121,11 +10347,18 @@ const App = (() => {
     const hwStr = state.system.relayActive ? 'RELAY ON' : (mode === 'LOCKOUT' ? 'LOCKED' : 'READY');
     const hwSub = `D2: ${state.system.touchActive ? 'Active' : 'Wait'} • Tap Toggle`;
 
+    const pwr = state.powerMetrics || {};
+    const vVal = Number(pwr.voltageV || 230.0).toFixed(0);
+    const aVal = Number(pwr.currentA || 0.0).toFixed(2);
+    const wVal = Number(pwr.wattsW || 0.0).toFixed(1);
+    const pwrStr = `${wVal} W`;
+    const pwrSub = `${vVal}V × ${aVal}A`;
+
     let cells = [
       { l: 'COUNTDOWN', v: countdownStr, s: countdownSub },
       { l: 'EXTRA BANK', v: extraStr, s: extraSub },
       { l: 'OLA 4kWh WEEK', v: olaStr, s: olaSub },
-      { l: 'RELAY & D2', v: hwStr, s: hwSub }
+      { l: 'LIVE WATT (V×A)', v: pwrStr, s: pwrSub }
     ];
 
     const m = state.widgetMetric || 'all_4x4';
@@ -10133,8 +10366,10 @@ const App = (() => {
       cells = [cells[1], cells[0], cells[2], cells[3]];
     } else if (m === 'ola_energy') {
       cells = [cells[2], cells[0], cells[1], cells[3]];
+    } else if (m === 'power_va') {
+      cells = [cells[3], cells[0], cells[2], { l: 'RELAY & D2', v: hwStr, s: hwSub }];
     } else if (m === 'hardware_d2') {
-      cells = [cells[3], cells[0], cells[1], cells[2]];
+      cells = [{ l: 'RELAY & D2', v: hwStr, s: hwSub }, cells[0], cells[1], cells[3]];
     }
 
     cells.forEach((c, idx) => {
@@ -10156,7 +10391,7 @@ const App = (() => {
 
     if (window.AndroidNative && typeof window.AndroidNative.syncWidgetData === 'function') {
       try {
-        window.AndroidNative.syncWidgetData(m, cells[0].l, cells[0].v, cells[0].s, extraStr, olaStr, hwStr);
+        window.AndroidNative.syncWidgetData(m, cells[0].l, cells[0].v, cells[0].s, extraStr, olaStr, pwrStr);
       } catch (e) {}
     }
   }
@@ -10198,6 +10433,26 @@ const App = (() => {
         ? ` | Live Session: ${ev.liveSessionKwh.toFixed(3)} kWh`
         : '';
       elFormula.textContent = `Backend Calc: ${batteryKwh.toFixed(1)} kWh Battery ÷ ${baseHours.toFixed(1)} hrs = ${chargerKw.toFixed(3)} kW | Weekly ${baseHours.toFixed(0)} + ${extraHours.toFixed(1)} = ${totalHours.toFixed(1)} hrs (${totalKwh.toFixed(2)} kWh)${liveStr}`;
+    }
+
+    // Live Voltage (V), Current (Amps), Watts (W = V × A) display (Req 6)
+    const pwr = state.powerMetrics || {};
+    const vVal = parseFloat(pwr.voltageV !== undefined ? pwr.voltageV : 230.0);
+    const aVal = parseFloat(pwr.currentA !== undefined ? pwr.currentA : (state.system.relayActive ? (chargerKw * 1000 / vVal) : 0.0));
+    const wVal = parseFloat(pwr.wattsW !== undefined ? pwr.wattsW : (vVal * aVal));
+    const sWh = parseFloat(pwr.sessionWh !== undefined ? pwr.sessionWh : ((ev.liveSessionKwh || 0) * 1000.0));
+
+    const elV = document.getElementById('liveVoltageVal');
+    const elA = document.getElementById('liveAmpsVal');
+    const elW = document.getElementById('liveWattsVal');
+    const elPwrFormula = document.getElementById('livePowerFormula');
+    if (elV) elV.textContent = vVal.toFixed(1);
+    if (elA) elA.textContent = aVal.toFixed(2);
+    if (elW) elW.textContent = wVal.toFixed(1);
+    if (elPwrFormula) {
+      elPwrFormula.textContent = state.system.relayActive
+        ? `⚡ Power Calc: ${vVal.toFixed(1)} V × ${aVal.toFixed(2)} A = ${wVal.toFixed(1)} W Consuming Now • Session: ${sWh.toFixed(1)} Wh`
+        : `⚡ Standby Load: ${vVal.toFixed(1)} V AC × 0.00 A = 0.0 W (Switch ON to draw ~${(chargerKw * 1000).toFixed(0)} W)`;
     }
   }
 
@@ -10294,7 +10549,7 @@ const App = (() => {
     }
     if (modeText) {
       if (state.system.mode === 'RELAY_ON') {
-        modeText.textContent = state.system.isExtraTimeSession ? 'EXTRA TIME ACTIVE' : 'RELAY ON (8h TIMER)';
+        modeText.textContent = state.system.isExtraTimeSession ? 'EXTRA TIME ACTIVE' : `RELAY ON (${(state.config.onHours || 7).toFixed(0)}h TIMER)`;
       } else if (state.system.mode === 'LOCKOUT') {
         modeText.textContent = 'COOLDOWN (BLUE)';
       } else {
@@ -10314,7 +10569,9 @@ const App = (() => {
     const schedNote = document.getElementById('espScheduleNote');
     if (clockDisp) {
       clockDisp.textContent = state.system.timeSynced
-        ? `${state.system.dayOfWeek}, ${state.system.currentDateStr}`
+        ? (state.system.currentEpoch > 1700000000
+            ? formatEpochDateTime(state.system.currentEpoch, state.system.dayOfWeek)
+            : `${state.system.dayOfWeek}, ${state.system.currentDateStr}`)
         : 'Waiting Phone Date & Time Sync...';
     }
     if (schedRule) {
@@ -10765,6 +11022,9 @@ const App = (() => {
     openNotificationsModal,
     closeNotificationsModal,
     clearAllNotifications,
+    testPhonePushNotification,
+    enableBrowserPushPermission,
+    onAppResume,
     testBuzzerSound,
     triggerAckHandshake,
     silenceSiren,

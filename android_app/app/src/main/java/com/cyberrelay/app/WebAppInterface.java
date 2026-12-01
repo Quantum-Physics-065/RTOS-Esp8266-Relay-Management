@@ -209,6 +209,40 @@ public class WebAppInterface {
         }
     }
 
+    /**
+     * Trigger Native Android Phone Push Notification in Status Bar (Req 4)
+     */
+    @JavascriptInterface
+    public void showLocalNotification(String title, String body) {
+        try {
+            android.app.NotificationManager nm = (android.app.NotificationManager)
+                    context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            String channelId = "cyberrelay_alerts";
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                android.app.NotificationChannel ch = new android.app.NotificationChannel(
+                        channelId, "CyberRelay EV Alerts", android.app.NotificationManager.IMPORTANCE_HIGH);
+                nm.createNotificationChannel(ch);
+            }
+            android.content.Intent intent = new android.content.Intent(context, MainActivity.class);
+            int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= android.app.PendingIntent.FLAG_IMMUTABLE;
+            }
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(context, 0, intent, flags);
+            android.app.Notification.Builder builder = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                    ? new android.app.Notification.Builder(context, channelId)
+                    : new android.app.Notification.Builder(context);
+            builder.setContentTitle(title != null ? title : "CyberRelay RTOS")
+                    .setContentText(body != null ? body : "Telemetry update")
+                    .setSmallIcon(R.drawable.ic_launcher)
+                    .setContentIntent(pi)
+                    .setAutoCancel(true);
+            nm.notify((int) (System.currentTimeMillis() & 0xFFFF), builder.build());
+        } catch (Exception ignored) {
+        }
+    }
+
     private String escapeJson(String s) {
         if (s == null) return "";
         return s.replace("\\", "\\\\")

@@ -28,18 +28,18 @@
   <div id="loginSection" class="auth-wrapper">
     <div class="auth-card glass-card">
 
-      <!-- Brand & Header (Large White-Background EV Bike Emblem, Req 2) -->
+      <!-- Brand & Header (Authentic OLA Electric Scooter + Halo Emblem, Req 5) -->
       <div class="auth-brand">
         <div class="auth-logo-badge ev-scooter-badge ev-white-logo">
           <svg viewBox="0 0 64 64" fill="none">
-            <path d="M12 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M42 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0" stroke="#0f172a" stroke-width="4"/>
-            <circle cx="19.5" cy="46" r="3" fill="#00c853"/>
-            <circle cx="49.5" cy="46" r="3" fill="#00c853"/>
-            <path d="M17 44c1-12 4-23 11-26h7l2 8h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#1e293b" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
-            <path d="M29 10h12l-2 7H27z" fill="#0f172a"/>
-            <rect x="33" y="11.5" width="7" height="3.8" rx="1.9" fill="#00e676"/>
-            <path d="M24 22l-3.5 6h4l-2.5 5.5" stroke="#00e676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M38 19c4 0 13 3 16 11" stroke="#00c853" stroke-width="2.8" stroke-linecap="round"/>
+            <ellipse cx="32" cy="30" rx="23" ry="15" transform="rotate(-14 32 30)" stroke="#00c853" stroke-width="3.6" fill="rgba(0,230,118,0.08)"/>
+            <path d="M13 47a7 7 0 1 0 14 0a7 7 0 1 0-14 0M42 47a7 7 0 1 0 14 0a7 7 0 1 0-14 0" stroke="#0f172a" stroke-width="3.8"/>
+            <circle cx="20" cy="47" r="2.6" fill="#00e676"/>
+            <circle cx="49" cy="47" r="2.6" fill="#00e676"/>
+            <path d="M18 45c1-11 4-22 11-25h6l2 7h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#111827" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M29 11h12l-2 6H27z" fill="#0f172a"/>
+            <rect x="33" y="12.2" width="6.5" height="3.4" rx="1.7" fill="#00e676"/>
+            <path d="M36 21l-4 7h4.5l-3 6.5" stroke="#00e676" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
         <h1 class="auth-title">CYBER-RELAY <span class="badge-rtos">EV RTOS</span></h1>
@@ -247,18 +247,17 @@
         <div class="sidebar-brand">
           <div class="brand-icon ev-scooter-badge ev-white-logo">
             <svg viewBox="0 0 64 64" fill="none">
-              <path d="M12 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M42 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0" stroke="#0f172a" stroke-width="4"/>
-              <circle cx="19.5" cy="46" r="3" fill="#00c853"/>
-              <circle cx="49.5" cy="46" r="3" fill="#00c853"/>
-              <path d="M17 44c1-12 4-23 11-26h7l2 8h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#1e293b" stroke="#0f172a" stroke-width="2.4" stroke-linejoin="round"/>
-              <path d="M29 10h12l-2 7H27z" fill="#0f172a"/>
-              <rect x="33" y="11.5" width="7" height="3.8" rx="1.9" fill="#00e676"/>
-              <path d="M24 22l-3.5 6h4l-2.5 5.5" stroke="#00e676" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <ellipse cx="32" cy="30" rx="23" ry="15" transform="rotate(-14 32 30)" stroke="#00c853" stroke-width="3.6" fill="rgba(0,230,118,0.08)"/>
+              <path d="M13 47a7 7 0 1 0 14 0a7 7 0 1 0-14 0M42 47a7 7 0 1 0 14 0a7 7 0 1 0-14 0" stroke="#0f172a" stroke-width="3.8"/>
+              <circle cx="20" cy="47" r="2.6" fill="#00e676"/>
+              <circle cx="49" cy="47" r="2.6" fill="#00e676"/>
+              <path d="M18 45c1-11 4-22 11-25h6l2 7h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#111827" stroke="#0f172a" stroke-width="2"/>
+              <rect x="33" y="12.2" width="6.5" height="3.4" rx="1.7" fill="#00e676"/>
             </svg>
           </div>
           <div>
             <h2>CYBER-RELAY</h2>
-            <span class="brand-tag">EV RTOS v3.3</span>
+            <span class="brand-tag">OLA EV RTOS</span>
           </div>
         </div>
         <button class="btn-close-sidebar" type="button" onclick="App.closeSidebar()"
@@ -826,13 +825,44 @@
             <div class="ola-formula-strip" id="olaFormulaBanner">
               ⚡ Weekly Charge Summary: <strong>7.0h (4.00 kWh) + 0.0h = 7.0 hrs/week</strong> • Live Session: 0.00 kWh
             </div>
+
+            <!-- Live Voltage (V), Current (Amps), Watts (W = V * A) Power Meter (Req 6) -->
+            <div class="analytics-metrics-grid" style="margin-top: 12px;">
+              <div class="metric-box">
+                <span class="eyebrow">AC VOLTAGE</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="liveVoltageVal">230.0</span>
+                  <span class="metric-unit">V</span>
+                </div>
+                <span class="metric-label">Mains Supply</span>
+              </div>
+              <div class="metric-box box-on">
+                <span class="eyebrow">LIVE CURRENT</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="liveAmpsVal">0.00</span>
+                  <span class="metric-unit">A</span>
+                </div>
+                <span class="metric-label">Charger Load Amps</span>
+              </div>
+              <div class="metric-box box-cycles">
+                <span class="eyebrow">WATTS CONSUMING</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="liveWattsVal">0.0</span>
+                  <span class="metric-unit">W</span>
+                </div>
+                <span class="metric-label">Real-Time W = V × A</span>
+              </div>
+            </div>
+            <div class="ola-formula-strip" id="livePowerFormula" style="margin-top: 8px;">
+              ⚡ Standby Load: 230.0 V AC × 0.00 A = 0.0 W
+            </div>
           </div>
 
-          <!-- 4x4 APP EXTENSION & HOME WIDGET TILE CONTAINER (Req 7) -->
+          <!-- 4x4 APP EXTENSION & HOME WIDGET TILE CONTAINER (Req 3, 7) -->
           <div id="extension4x4Card" class="grid-card glass-card widget-4x4-card" style="margin-top: 18px;">
             <div class="card-header">
               <div class="card-title-group">
-                <span class="eyebrow">4x4 APP EXTENSION WIDGET &amp; QUICK TELEMETRY</span>
+                <span class="eyebrow">4x4 APP EXTENSION WIDGET &amp; BACKGROUND CONTROLS</span>
                 <h2>🧩 4x4 Quick Widget View</h2>
               </div>
               <select id="widgetMetricSelect" class="custom-select theme-mini-select" onchange="App.setWidgetMetric(this.value)" title="Select 4x4 Widget Primary Display">
@@ -840,6 +870,7 @@
                 <option value="countdown">Countdown Timer Focus</option>
                 <option value="extra_bank">Extra Time Reserve Bank</option>
                 <option value="ola_energy">Ola EV 4kWh Battery &amp; Weekly Hrs</option>
+                <option value="power_va">Live Voltage, Amps &amp; Watts (W)</option>
                 <option value="hardware_d2">D2 Touch &amp; Relay Switch Status</option>
               </select>
             </div>
@@ -861,13 +892,19 @@
                 <span class="w4-sub" id="w4Sub3">4.00 kWh</span>
               </div>
               <div class="w4-cell" id="w4Cell4">
-                <span class="w4-lbl" id="w4Lbl4">RELAY &amp; D2</span>
-                <strong class="w4-val" id="w4Val4">READY</strong>
-                <span class="w4-sub" id="w4Sub4">Tap to launch 4x4 Dock</span>
+                <span class="w4-lbl" id="w4Lbl4">LIVE WATT (V×A)</span>
+                <strong class="w4-val" id="w4Val4">0.0 W</strong>
+                <span class="w4-sub" id="w4Sub4">230V × 0.00A</span>
               </div>
             </div>
-            <p class="card-subtext" style="margin-top: 8px; font-size: 0.72rem;">
-              Select any metric from the dropdown to pin it as the primary 4x4 widget focus. Tap any tile to open the 4x4 Live Extension Dock or sync with the native Android 4x4 Home Screen Widget source.
+
+            <div class="extra-bank-actions" style="margin-top: 10px;">
+              <button type="button" class="glass-button btn-primary" onclick="App.onAppResume()">🔄 Auto-Fetch ESP Now</button>
+              <button type="button" class="glass-button btn-green-start" onclick="App.enableBrowserPushPermission()">📲 Send Phone Push Alert</button>
+            </div>
+
+            <p class="card-subtext" style="margin-top: 8px; font-size: 0.72rem; line-height: 1.45;">
+              <strong>How to Add 4x4 Android Widget:</strong> Long-press your phone Home Screen → tap <strong>Widgets</strong> → select <strong>CyberRelay RTOS (4x4 Widget)</strong> → drag to Home Screen. It uses the metric chosen in this dropdown &amp; supports background sync (Android SDK Gradle compile required for OS home-screen widget binary; in-app 4x4 Dock works immediately).
             </p>
           </div>
         </section>
@@ -1862,13 +1899,20 @@
       </div>
 
       <div class="modal-body">
+        <div class="console-key-banner" style="margin-top: 0; margin-bottom: 10px;">
+          <div class="key-banner-icon">📲</div>
+          <div class="key-banner-content">
+            <div class="key-banner-title">Phone Background Push Channel Active</div>
+            <div class="key-banner-sub">Push Channel: <strong>ntfy.sh/cyberrelay_yash_8266_alerts</strong> — sends alerts to your phone even when app is closed!</div>
+          </div>
+        </div>
         <div class="notifications-list" id="notificationsList">
           <!-- Populated dynamically -->
         </div>
 
-        <div class="modal-actions" style="margin-top: 14px; justify-content: space-between;">
-          <button type="button" class="glass-button btn-secondary" onclick="App.clearAllNotifications()">Clear
-            Log</button>
+        <div class="modal-actions" style="margin-top: 14px; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="glass-button btn-green-start" onclick="App.enableBrowserPushPermission()">📲 Push Test to Phone</button>
+          <button type="button" class="glass-button btn-secondary" onclick="App.clearAllNotifications()">Clear Log</button>
           <button type="button" class="glass-button btn-primary" onclick="App.closeNotificationsModal()">Done</button>
         </div>
       </div>
@@ -1904,6 +1948,7 @@
             <option value="countdown">Countdown Timer Focus</option>
             <option value="extra_bank">Extra Time Reserve Bank</option>
             <option value="ola_energy">Ola EV 4kWh Battery &amp; Weekly Hrs</option>
+            <option value="power_va">Live Voltage, Amps &amp; Watts (W)</option>
             <option value="hardware_d2">D2 Touch &amp; Relay Switch Status</option>
           </select>
         </div>

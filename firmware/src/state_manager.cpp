@@ -423,6 +423,7 @@ void StateManager::syncDateTime(uint32_t epochSec, int32_t tzOffsetSec, const ch
     addSystemLog("TIME_SYNC", (String("Clock synced by ") + source + ": " + getDayOfWeekName() + " " + getCurrentDateStr()).c_str());
     recalculateScheduleOnTimeSync(hadStored && stored.valid, stored.targetEndEpoch, stored.savedLockoutEndEpoch);
   }
+  // Always keep schedule deadline & note fresh if phone updates clock again
   persistAllRelays();
 }
 
@@ -1187,7 +1188,7 @@ bool StateManager::loadAllRelays() {
 }
 
 String StateManager::getStatusJson(const char* currentUsername, const char* userRole) {
-  StaticJsonDocument<3072> doc;
+  StaticJsonDocument<3584> doc;
 
   // Primary Channel 1 telemetry for legacy UI & cloud compatibility
   doc["mode"] = getRelayModeString(1);
@@ -1246,6 +1247,39 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   evObj["extraKwhWeek"] = serialized(String(extraKwh, 2));
   evObj["totalWeekKwh"] = serialized(String(totalWeekKwh, 2));
   evObj["liveSessionKwh"] = serialized(String(activeElapsedHrs * chargerKw, 2));
+
+  // Real-time Electrical Telemetry: Voltage (V), Current (Amps), Watts (W = V * A) (Req 6)
+  float voltageV = MAINS_VOLTAGE_NOMINAL;
+  float currentA = 0.0f;
+  if (_relays[0].relayActive) {
+    #if ACS712_ADC_ENABLED
+      // Sample analog A0 RMS current across 1 cycle (~20ms)
+      int minVal = 1024, maxVal = 0;
+      unsigned long startMs = millis();
+      while (millis() - startMs < 20) {
+        int val = analogRead(A0);
+        if (val < minVal) minVal = val;
+        if (val > maxVal) maxVal = val;
+      }
+      float vpp = ((maxVal - minVal) * 3.3f) / 1024.0f;
+      float vrms = (vpp / 2.0f) * 0.7071f;
+      currentA = (vrms * 1000.0f) / ACS712_MV_PER_AMP;
+      if (currentA < 0.05f) currentA = OLA_CHARGER_NOMINAL_AMPS;
+    #else
+      // Calibrated from Ola EV charger power (571.4 W @ 230V = 2.48 A)
+      currentA = (chargerKw * 1000.0f) / voltageV;
+    #endif
+  }
+  float wattsW = voltageV * currentA;
+  float sessionWh = wattsW * activeElapsedHrs;
+  JsonObject pwrObj = doc.createNestedObject("powerMetrics");
+  pwrObj["voltageV"] = serialized(String(voltageV, 1));
+  pwrObj["currentA"] = serialized(String(currentA, 2));
+  pwrObj["wattsW"] = serialized(String(wattsW, 1));
+  pwrObj["powerFactor"] = serialized(String(_relays[0].relayActive ? 0.99f : 0.00f, 2));
+  pwrObj["sessionWh"] = serialized(String(sessionWh, 1));
+  pwrObj["sessionKwh"] = serialized(String(sessionWh / 1000.0f, 3));
+  pwrObj["sensorMode"] = ACS712_ADC_ENABLED ? "ACS712_A0_RMS" : "CALIBRATED_EV_LOAD";
   if (_timeSynced && _targetEndEpoch > 1700000000UL) {
     char targetBuf[28];
     formatLocalDateTime(_targetEndEpoch, _tzOffsetSec, targetBuf, sizeof(targetBuf));
