@@ -60,6 +60,7 @@ const App = (() => {
 
     theme: 'default',
     widgetMetric: 'all_4x4',
+    widgetSize: '4x4',
     lastServerSyncMs: 0,
     _localTickerId: null,
     _lastTickAt: Date.now(),
@@ -211,6 +212,17 @@ const App = (() => {
     loadSavedSettings();
     loadCustomUsers();
     setupEventListeners();
+
+    // Req 2: Support direct QR code URL access (?qr=CYBER_QR:... or #qr=CYBER_QR:...)
+    try {
+      const searchQ = new URLSearchParams(window.location.search).get('qr');
+      const hashQ = (window.location.hash || '').startsWith('#qr=') ? decodeURIComponent(window.location.hash.slice(4)) : '';
+      const qrToken = searchQ || hashQ;
+      if (qrToken && loginWithQrToken(qrToken, true)) {
+        startLocalUptime();
+        return;
+      }
+    } catch (e) {}
 
     // Check for permanent session on phone
     const hasActiveSession = checkAndRestoreSession();
@@ -499,10 +511,12 @@ const App = (() => {
       }
     } catch (e) { }
 
-    // Load 4x4 Extension Widget preferred display metric
+    // Load 4x4 / 4x6 Extension Widget preferred display metric & size
     try {
       const savedWidget = localStorage.getItem('cyberrelay_widget_metric') || 'all_4x4';
       setWidgetMetric(savedWidget, true);
+      const savedSize = localStorage.getItem('cyberrelay_widget_size') || '4x4';
+      setWidgetSize(savedSize, true);
     } catch (e) { }
   }
 
@@ -656,19 +670,113 @@ const App = (() => {
   function switchAuthTab(tab) {
     const tabSignIn = document.getElementById('tabBtnSignIn');
     const tabRegister = document.getElementById('tabBtnRegister');
+    const tabQr = document.getElementById('tabBtnQrLogin');
     const contentSignIn = document.getElementById('tabContentSignIn');
     const contentRegister = document.getElementById('tabContentRegister');
+    const contentQr = document.getElementById('tabContentQrLogin');
+
+    [tabSignIn, tabRegister, tabQr].forEach(el => { if (el) el.classList.remove('active'); });
+    [contentSignIn, contentRegister, contentQr].forEach(el => { if (el) el.classList.remove('active'); });
 
     if (tab === 'signin') {
-      tabSignIn.classList.add('active');
-      tabRegister.classList.remove('active');
-      contentSignIn.classList.add('active');
-      contentRegister.classList.remove('active');
+      if (tabSignIn) tabSignIn.classList.add('active');
+      if (contentSignIn) contentSignIn.classList.add('active');
+    } else if (tab === 'qr') {
+      if (tabQr) tabQr.classList.add('active');
+      if (contentQr) contentQr.classList.add('active');
     } else {
-      tabRegister.classList.add('active');
-      tabSignIn.classList.remove('active');
-      contentRegister.classList.add('active');
-      contentSignIn.classList.remove('active');
+      if (tabRegister) tabRegister.classList.add('active');
+      if (contentRegister) contentRegister.classList.add('active');
+    }
+  }
+
+  // Req 2: QR Access Pass Token Sign-In & Image Decoder
+  function computeQrSig(u, r) {
+    const raw = `${u}:${r}:CYBER_OLA_2026`;
+    let h = 0x811c9dc5;
+    for (let i = 0; i < raw.length; i++) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(36);
+  }
+
+  function loginWithQrToken(rawToken, silentFail = false) {
+    try {
+      let cleaned = String(rawToken || '').trim();
+      if (!cleaned) return false;
+      if (cleaned.includes('qr=')) {
+        const idx = cleaned.indexOf('qr=');
+        cleaned = decodeURIComponent(cleaned.slice(idx + 3).split('&')[0]);
+      }
+      if (cleaned.startsWith('CYBER_QR:')) {
+        cleaned = atob(cleaned.slice(9));
+      }
+      const payload = JSON.parse(cleaned);
+      if (!payload || !payload.u || !payload.r || payload.k !== computeQrSig(payload.u, payload.r)) {
+        if (!silentFail) toast('Invalid QR Access Pass signature!', 'error');
+        return false;
+      }
+
+      const disabledList = JSON.parse(localStorage.getItem('cyberrelay_disabled_accounts') || '[]');
+      if (disabledList.includes(payload.u)) {
+        toast(`Access Denied: '${payload.u}' is disabled by Admin.`, 'error');
+        return false;
+      }
+
+      let matched = findUser(payload.u);
+      if (!matched) {
+        matched = {
+          id: Date.now(),
+          username: payload.u,
+          role: payload.r,
+          label: payload.r === 'admin' ? 'Super Administrator' : (payload.r === 'guarded_operator' ? 'Guarded Operator' : 'Guest Analytics'),
+          password: ''
+        };
+        state.users.push(matched);
+      }
+
+      vibrate([40, 60, 40]);
+      toast(`QR Pass Verified! Direct Login: ${matched.username}`, 'success');
+      savePermanentSession(matched);
+      showDashboardView();
+      startPolling();
+      return true;
+    } catch (e) {
+      if (!silentFail) toast('Invalid QR token format: ' + e.message, 'error');
+      return false;
+    }
+  }
+
+  function handleQrTokenLogin() {
+    const val = document.getElementById('inputQrAccessToken')?.value || '';
+    if (!val.trim()) {
+      toast('Scan a QR code image or paste CYBER_QR:... token first', 'error');
+      return;
+    }
+    loginWithQrToken(val, false);
+  }
+
+  async function scanQrImageFile(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    if (typeof BarcodeDetector === 'undefined') {
+      toast('Image auto-decode unavailable on this WebView — paste the CYBER_QR:... token from Admin.', 'warning');
+      return;
+    }
+    try {
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      const bmp = await createImageBitmap(file);
+      const codes = await detector.detect(bmp);
+      if (codes && codes.length > 0 && codes[0].rawValue) {
+        const tokenInput = document.getElementById('inputQrAccessToken');
+        if (tokenInput) tokenInput.value = codes[0].rawValue;
+        loginWithQrToken(codes[0].rawValue, false);
+      } else {
+        toast('No QR code detected in photo. Try a clearer shot or paste the token.', 'error');
+      }
+    } catch (e) {
+      toast('QR Scan error: ' + e.message, 'error');
     }
   }
 
@@ -868,13 +976,33 @@ const App = (() => {
     if (state.otpPending.timerId) {
       clearInterval(state.otpPending.timerId);
     }
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+
+    // Check if Admin already issued a dedicated User OTP (Req 2 separate Admin->User OTP flow)
+    let code = '';
+    const adminOtpKey = `cyberrelay_admin_otp_${user.username.toLowerCase()}`;
+    try {
+      const rawIssued = localStorage.getItem(adminOtpKey);
+      if (rawIssued) {
+        const parsed = JSON.parse(rawIssued);
+        if (parsed && parsed.code && Date.now() < parsed.expiresAt) {
+          code = String(parsed.code);
+        }
+      }
+    } catch (e) {}
+
+    if (!code) {
+      code = String(Math.floor(100000 + Math.random() * 900000));
+      try {
+        localStorage.setItem(adminOtpKey, JSON.stringify({ code, expiresAt: Date.now() + 300000 }));
+      } catch (e) {}
+    }
+
     state.otpPending = {
       user,
       remember: !!remember,
       isNewReg: !!isNewReg,
       code,
-      expiresAt: Date.now() + 120000,
+      expiresAt: Date.now() + 300000,
       timerId: null
     };
 
@@ -882,12 +1010,22 @@ const App = (() => {
     const nameEl = document.getElementById('otpTargetUsername');
     const inputEl = document.getElementById('inputLoginOtp');
     const countEl = document.getElementById('otpCountdownText');
+    const hintBtn = document.getElementById('btnAdminOfflineOtpHint');
+    const infoEl = document.getElementById('otpDispatchInfo');
+
     if (nameEl) nameEl.textContent = `${user.username} (${user.role})`;
     if (inputEl) {
       inputEl.value = '';
       setTimeout(() => inputEl.focus(), 120);
     }
-    if (countEl) countEl.textContent = '120s';
+    if (countEl) countEl.textContent = '300s';
+    // Non-admin users MUST get the 6-digit OTP from Admin (push / Admin OTP Desk) and enter it back!
+    if (hintBtn) hintBtn.style.display = (user.role === 'admin') ? 'inline-block' : 'none';
+    if (infoEl) {
+      infoEl.textContent = user.role === 'admin'
+        ? 'Admin verification OTP dispatched to ntfy.sh Push & ESP8266 Serial/Logs.'
+        : `OTP sent to Admin (Yash_Gajjar) & Admin OTP Desk. Get the 6-digit OTP from Admin and enter it below.`;
+    }
     if (modal) modal.classList.remove('hidden');
 
     state.otpPending.timerId = setInterval(() => {
@@ -901,7 +1039,7 @@ const App = (() => {
     }, 1000);
 
     dispatchOtpToChannels(user, code);
-    toast(`OTP verification required for ${user.username}`, 'info');
+    toast(`Enter 6-digit OTP from Admin for ${user.username}`, 'info');
   }
 
   function verifyLoginOtp() {
@@ -914,16 +1052,29 @@ const App = (() => {
     }
     if (Date.now() > state.otpPending.expiresAt) {
       vibrate(200);
-      toast('OTP expired! Click Resend OTP to generate a fresh code.', 'error');
+      toast('OTP expired! Click Request Admin OTP Again.', 'error');
       return;
     }
-    if (entered !== state.otpPending.code) {
+    // Accept either state.otpPending.code OR any live Admin-issued OTP stored for this user
+    let validCode = state.otpPending.code;
+    try {
+      const rawIssued = localStorage.getItem(`cyberrelay_admin_otp_${state.otpPending.user.username.toLowerCase()}`);
+      if (rawIssued) {
+        const parsed = JSON.parse(rawIssued);
+        if (parsed && parsed.code && Date.now() < parsed.expiresAt && entered === String(parsed.code)) {
+          validCode = String(parsed.code);
+        }
+      }
+    } catch (e) {}
+
+    if (entered !== validCode) {
       vibrate(200);
-      toast('Invalid 6-digit OTP. Check Admin push alert or Serial log.', 'error');
+      toast('Invalid 6-digit OTP. Confirm code with Admin Yash_Gajjar.', 'error');
       return;
     }
 
     const { user, remember, isNewReg } = state.otpPending;
+    try { localStorage.removeItem(`cyberrelay_admin_otp_${user.username.toLowerCase()}`); } catch (e) {}
     cancelOtpLogin(true);
     finalizeLoginSession(user, remember, isNewReg);
   }
@@ -2660,13 +2811,11 @@ const App = (() => {
       toast('Strict Admin Only: Yash_Gajjar must grant temporary extra time', 'error');
       return;
     }
+    const clampedMins = Math.max(1, Math.min(720, Math.round(minutes)));
     const reason = (customReason || document.getElementById('inputExtraReason')?.value || 'Out of Battery Emergency').trim();
-    const hoursStr = (minutes / 60).toFixed(1);
-    if (!confirm(`Bank Extra Time of +${hoursStr} hours (${minutes} min) for "${reason}"?\n\nNote: Relay will NOT start immediately. It starts only when the user touches D2 or presses "Start Remaining Extra Time". Stopping early saves remaining time locally.`)) {
-      return;
-    }
+    const hoursStr = (clampedMins / 60).toFixed(clampedMins % 60 === 0 ? 1 : 2);
 
-    const bankSeconds = Math.round(minutes * 60);
+    const bankSeconds = clampedMins * 60;
     const cacheBankLocally = (offlineFlag) => {
       state.extraBank = {
         remainingSec: (state.extraBank.remainingSec || 0) + bankSeconds,
@@ -2680,17 +2829,18 @@ const App = (() => {
       } catch (e) {}
       updateExtraTimeBankUI();
       updateOlaEnergyUI();
+      update4x4WidgetUI();
     };
 
     vibrate(60);
     if (state.connectionMode === 'cloud') {
       await sendFirebaseCommand('EXTRA_TIME', {
-        minutes,
+        minutes: clampedMins,
         reason,
         requestedBy: state.currentUser.username
       });
       cacheBankLocally(false);
-      toast(`Extra Time (+${hoursStr}h) banked! Touch D2 or click Start when ready to charge.`, 'success');
+      toast(`Extra Time (+${hoursStr}h) sent via Cloud! Touch D2 or click Start when ready.`, 'success');
     } else {
       try {
         const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/control`, {
@@ -2698,7 +2848,7 @@ const App = (() => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'extra_time',
-            minutes,
+            minutes: clampedMins,
             reason,
             requestedBy: state.currentUser.username,
             userRole: state.currentUser.role
@@ -2710,7 +2860,7 @@ const App = (() => {
         toast(data.message || `Banked +${hoursStr}h extra time! Press D2 touch or Start to begin.`, 'success');
         fetchStatus();
       } catch (e) {
-        toast('ESP unreachable — banked in phone storage; retry sync when ESP is in range: ' + e.message, 'warning');
+        toast('ESP Sync Failed: ' + e.message, 'error');
       }
     }
   }
@@ -3429,7 +3579,19 @@ const App = (() => {
 
     update4x4WidgetUI();
     if (!silent) {
-      toast(`4x4 Extension display updated: ${target.replace('_', ' ').toUpperCase()}`, 'info');
+      toast(`Widget display updated: ${target.replace('_', ' ').toUpperCase()}`, 'info');
+    }
+  }
+
+  function setWidgetSize(size, silent) {
+    const target = (size === '4x6') ? '4x6' : '4x4';
+    state.widgetSize = target;
+    try { localStorage.setItem('cyberrelay_widget_size', target); } catch (e) {}
+    const sel = document.getElementById('widgetSizeSelect');
+    if (sel) sel.value = target;
+    update4x4WidgetUI();
+    if (!silent) {
+      toast(`Widget layout switched to ${target.toUpperCase()} Grid`, 'info');
     }
   }
 
@@ -3519,6 +3681,29 @@ const App = (() => {
       try {
         window.AndroidNative.syncWidgetData(m, cells[0].l, cells[0].v, cells[0].s, extraStr, olaStr, pwrStr);
       } catch (e) {}
+    }
+
+    // Show/update 4x6 Extended Cells (#w4Cell5 & #w4Cell6)
+    const is4x6 = (state.widgetSize === '4x6');
+    const c5 = document.getElementById('w4Cell5');
+    const c6 = document.getElementById('w4Cell6');
+    if (c5) {
+      c5.style.display = is4x6 ? 'flex' : 'none';
+      const l5 = document.getElementById('w4Lbl5');
+      const v5 = document.getElementById('w4Val5');
+      const s5 = document.getElementById('w4Sub5');
+      if (l5) l5.textContent = 'SCHEDULE';
+      if (v5) v5.textContent = state.system.sundayScheduleEnabled ? 'SUN → SUN' : `${state.config.lockoutDays}d`;
+      if (s5) s5.textContent = state.system.timeSynced ? (state.system.dayOfWeek || 'Synced') : 'Wait Sync';
+    }
+    if (c6) {
+      c6.style.display = is4x6 ? 'flex' : 'none';
+      const l6 = document.getElementById('w4Lbl6');
+      const v6 = document.getElementById('w4Val6');
+      const s6 = document.getElementById('w4Sub6');
+      if (l6) l6.textContent = 'RELAY & D2';
+      if (v6) v6.textContent = hwStr;
+      if (s6) s6.textContent = hwSub;
     }
   }
 
@@ -3732,6 +3917,229 @@ const App = (() => {
     if (nameEl) nameEl.textContent = state.currentUser.username;
     if (roleEl) roleEl.textContent = state.currentUser.role;
     if (avatarEl) avatarEl.textContent = (state.currentUser.username || 'U')[0].toUpperCase();
+    renderUserTable();
+  }
+
+  function renderUserTable() {
+    const tbody = document.getElementById('userTableBody');
+    const cntEl = document.getElementById('userCountText');
+    const otpCard = document.getElementById('adminOtpQrCard');
+    const otpSel = document.getElementById('selectAdminOtpUser');
+    const isAdmin = state.currentUser && state.currentUser.role === 'admin';
+    const disabledList = JSON.parse(localStorage.getItem('cyberrelay_disabled_accounts') || '[]');
+
+    if (cntEl) cntEl.textContent = `${state.users.length} Enrolled`;
+    if (otpCard) otpCard.style.display = isAdmin ? 'block' : 'none';
+
+    if (otpSel) {
+      const prev = otpSel.value;
+      otpSel.innerHTML = state.users.map(u => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.username)} (${escapeHtml(u.role)})</option>`).join('');
+      if (prev && state.users.some(u => u.username === prev)) otpSel.value = prev;
+      else if (state.users.some(u => u.username === 'Mahi_Gajjar')) otpSel.value = 'Mahi_Gajjar';
+    }
+
+    if (!tbody) return;
+    tbody.innerHTML = state.users.map(u => {
+      const isDisabled = disabledList.includes(u.username) || u.status === 'disabled';
+      const statusBadge = isDisabled
+        ? '<span class="user-status-pill status-disabled">DISABLED</span>'
+        : '<span class="user-status-pill status-active">ACTIVE</span>';
+      const actionBtn = isAdmin && u.username !== 'Yash_Gajjar'
+        ? `<button type="button" class="glass-button ${isDisabled ? 'btn-green-start' : 'btn-danger'}" style="padding:5px 10px; font-size:0.72rem;" onclick="App.toggleUserStatus('${escapeHtml(u.username)}', '${isDisabled ? 'active' : 'disabled'}')">${isDisabled ? 'Enable' : 'Disable'}</button>`
+        : '<span style="color:var(--text-muted); font-size:0.75rem;">Protected</span>';
+      return `
+        <tr>
+          <td><strong>${escapeHtml(u.username)}</strong></td>
+          <td><span class="role-pill">${escapeHtml(u.role)}</span></td>
+          <td>${statusBadge}</td>
+          <td>${actionBtn}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // Req 2: Admin issues 6-digit OTP for User login verification
+  function adminIssueUserOtp() {
+    if (!state.currentUser || state.currentUser.role !== 'admin') {
+      toast('Only Admin (Yash_Gajjar) can issue User OTPs', 'error');
+      return;
+    }
+    const targetUser = document.getElementById('selectAdminOtpUser')?.value || 'Mahi_Gajjar';
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const expiresAt = Date.now() + 300000;
+    try {
+      localStorage.setItem(`cyberrelay_admin_otp_${targetUser.toLowerCase()}`, JSON.stringify({ code, expiresAt }));
+    } catch (e) {}
+
+    const disp = document.getElementById('adminIssuedOtpDisplay');
+    const meta = document.getElementById('adminIssuedOtpMeta');
+    if (disp) disp.textContent = code;
+    if (meta) meta.textContent = `Issued for ${targetUser} (valid 5 min) — User enters this code back in OTP popup.`;
+
+    const matched = findUser(targetUser) || { username: targetUser, role: 'guarded_operator' };
+    dispatchOtpToChannels(matched, code);
+    toast(`Issued OTP ${code} for ${targetUser}!`, 'success');
+  }
+
+  // Req 2: Zero-dependency ISO-18004 QR Code Matrix Generator (EC-Level L, Versions 1-5)
+  function drawQrToCanvas(canvas, text) {
+    if (!canvas) return;
+    const bytes = Array.from(new TextEncoder().encode(text));
+    const CAP = [
+      null,
+      { v: 1, size: 21, data: 19, ec: 7, align: [] },
+      { v: 2, size: 25, data: 34, ec: 10, align: [6, 18] },
+      { v: 3, size: 29, data: 55, ec: 15, align: [6, 22] },
+      { v: 4, size: 33, data: 80, ec: 20, align: [6, 26] },
+      { v: 5, size: 37, data: 108, ec: 26, align: [6, 30] },
+    ];
+    let cfg = CAP.slice(1).find(c => bytes.length + 2 <= c.data) || CAP[5];
+    const n = cfg.size;
+
+    const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+    let x = 1;
+    for (let i = 0; i < 255; i++) {
+      EXP[i] = x; EXP[i + 255] = x; LOG[x] = i;
+      x = (x << 1) ^ (x & 0x80 ? 0x11d : 0);
+    }
+    const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+    const rsPoly = (deg) => {
+      let p = [1];
+      for (let i = 0; i < deg; i++) {
+        const q = [1, EXP[i]], next = new Array(p.length + 1).fill(0);
+        for (let a = 0; a < p.length; a++)
+          for (let b = 0; b < q.length; b++) next[a + b] ^= gfMul(p[a], q[b]);
+        p = next;
+      }
+      return p;
+    };
+
+    const bits = [];
+    const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+    pushBits(0b0100, 4);
+    const maxBytes = Math.min(bytes.length, cfg.data - 2);
+    pushBits(maxBytes, 8);
+    for (let i = 0; i < maxBytes; i++) pushBits(bytes[i], 8);
+    const maxBits = cfg.data * 8;
+    pushBits(0, Math.min(4, maxBits - bits.length));
+    while (bits.length % 8 !== 0) bits.push(0);
+    const padBytes = [0xec, 0x11];
+    for (let pi = 0; bits.length < maxBits; pi++) pushBits(padBytes[pi % 2], 8);
+
+    const dataWords = [];
+    for (let i = 0; i < cfg.data; i++) {
+      let b = 0;
+      for (let j = 0; j < 8; j++) b = (b << 1) | bits[i * 8 + j];
+      dataWords.push(b);
+    }
+    const gen = rsPoly(cfg.ec);
+    const msg = dataWords.concat(new Array(cfg.ec).fill(0));
+    for (let i = 0; i < dataWords.length; i++) {
+      const coef = msg[i];
+      if (coef !== 0) for (let j = 0; j < gen.length; j++) msg[i + j] ^= gfMul(gen[j], coef);
+    }
+    const stream = [];
+    dataWords.concat(msg.slice(dataWords.length)).forEach(cw => {
+      for (let b = 7; b >= 0; b--) stream.push((cw >> b) & 1);
+    });
+
+    const mat = Array.from({ length: n }, () => new Int8Array(n).fill(0));
+    const isRes = Array.from({ length: n }, () => new Uint8Array(n));
+    const setMod = (r, c, v) => { mat[r][c] = v ? 1 : 0; isRes[r][c] = 1; };
+
+    const placeFinder = (r0, c0) => {
+      for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+        const rr = r0 + r, cc = c0 + c;
+        if (rr < 0 || rr >= n || cc < 0 || cc >= n) continue;
+        setMod(rr, cc, r >= 0 && r <= 6 && c >= 0 && c <= 6 && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4)));
+      }
+    };
+    placeFinder(0, 0); placeFinder(0, n - 7); placeFinder(n - 7, 0);
+    for (let i = 8; i < n - 8; i++) { setMod(6, i, i % 2 === 0); setMod(i, 6, i % 2 === 0); }
+    setMod(n - 8, 8, 1);
+    if (cfg.align.length === 2) {
+      const pos = cfg.align[1];
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) setMod(pos + dr, pos + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+    }
+    for (let i = 0; i <= 8; i++) if (i !== 6) { isRes[8][i] = 1; isRes[i][8] = 1; }
+    for (let i = n - 8; i < n; i++) isRes[8][i] = 1;
+    for (let i = n - 7; i < n; i++) isRes[i][8] = 1;
+
+    let bitIdx = 0, dir = -1;
+    for (let right = n - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let step = 0; step < n; step++) {
+        const r = dir === -1 ? (n - 1 - step) : step;
+        for (let colOff = 0; colOff < 2; colOff++) {
+          const c = right - colOff;
+          if (isRes[r][c]) continue;
+          let v = bitIdx < stream.length ? stream[bitIdx++] : 0;
+          if ((r + c) % 2 === 0) v ^= 1;
+          mat[r][c] = v;
+        }
+      }
+      dir = -dir;
+    }
+
+    const fmt = 0x77c4;
+    for (let i = 0; i < 6; i++) { const b = (fmt >> (14 - i)) & 1; mat[8][i] = b; mat[n - 1 - i][8] = b; }
+    mat[8][7] = (fmt >> 8) & 1; mat[n - 7][8] = (fmt >> 8) & 1;
+    mat[8][8] = (fmt >> 7) & 1; mat[8][n - 8] = (fmt >> 7) & 1;
+    mat[7][8] = (fmt >> 6) & 1; mat[8][n - 7] = (fmt >> 6) & 1;
+    for (let i = 0; i < 6; i++) { const b = (fmt >> (5 - i)) & 1; mat[5 - i][8] = b; mat[8][n - 6 + i] = b; }
+
+    const ctx = canvas.getContext('2d');
+    const quiet = 3;
+    const scale = Math.floor(canvas.width / (n + quiet * 2));
+    const drawSize = scale * (n + quiet * 2);
+    const offset = Math.floor((canvas.width - drawSize) / 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#0f172a';
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (mat[r][c] === 1) ctx.fillRect(offset + (c + quiet) * scale, offset + (r + quiet) * scale, scale, scale);
+      }
+    }
+  }
+
+  function generateAccountQrCode() {
+    if (!state.currentUser || state.currentUser.role !== 'admin') {
+      toast('Only Admin can generate Direct Access QR Codes', 'error');
+      return;
+    }
+    const targetName = document.getElementById('selectAdminOtpUser')?.value || 'Mahi_Gajjar';
+    const userObj = findUser(targetName) || { username: targetName, role: 'guarded_operator' };
+    const compactPayload = JSON.stringify({
+      u: userObj.username,
+      r: userObj.role,
+      k: computeQrSig(userObj.username, userObj.role)
+    });
+    const qrToken = 'CYBER_QR:' + btoa(compactPayload);
+
+    const box = document.getElementById('adminQrOutputBox');
+    const canvas = document.getElementById('adminQrCanvas');
+    const outInput = document.getElementById('adminQrTokenOut');
+    if (box) box.style.display = 'flex';
+    if (outInput) outInput.value = qrToken;
+    if (canvas) drawQrToCanvas(canvas, qrToken);
+    toast(`Generated Direct Access QR Code for ${userObj.username}!`, 'success');
+  }
+
+  function copyAccountQrToken() {
+    const val = document.getElementById('adminQrTokenOut')?.value || '';
+    if (!val) return;
+    navigator.clipboard.writeText(val).then(() => toast('QR Access Pass token copied!', 'success')).catch(() => toast('Copy failed', 'error'));
+  }
+
+  function downloadAccountQr() {
+    const canvas = document.getElementById('adminQrCanvas');
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = 'CyberRelay-Access-QR.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    toast('QR Code PNG downloaded!', 'success');
   }
 
   function updateRadialGauge() {
@@ -4164,12 +4572,19 @@ const App = (() => {
     updateExtraTimeBankCustom,
     clearExtraTimeBankNow,
     setWidgetMetric,
+    setWidgetSize,
     openWidgetQuickFocus,
     closeWidgetQuickFocus,
     verifyLoginOtp,
     resendLoginOtp,
     revealOfflineOtpHint,
     cancelOtpLogin,
+    handleQrTokenLogin,
+    scanQrImageFile,
+    adminIssueUserOtp,
+    generateAccountQrCode,
+    copyAccountQrToken,
+    downloadAccountQr,
     // Live Console
     setConsoleFilter,
     toggleConsoleStreaming,

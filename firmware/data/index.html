@@ -4386,32 +4386,97 @@ body,
 }
 
 /* ========================================================================= */
-/* 2. BIG WHITE EV LOGO, DUAL-START, EXTRA BANK & 4x4 WIDGET (REQ 2,4,5,7,9) */
+/* 2. OLA PEARL LOGO, COMPACT TIME PANEL, EXTRA BANK & 4x4/4x6 WIDGET        */
 /* ========================================================================= */
-.ev-white-logo {
-  background: #ffffff !important;
-  border: 2px solid rgba(16, 185, 129, 0.65) !important;
+.ev-ola-pearl {
+  background: linear-gradient(160deg, #eff3f8 0%, #d8dee6 100%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
   border-radius: 18px !important;
-  padding: 5px !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 18px rgba(0, 230, 118, 0.28) !important;
+  padding: 6px !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.9) !important;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.auth-logo-badge.ev-white-logo {
-  width: 74px !important;
-  height: 74px !important;
+.auth-logo-badge.ev-ola-pearl {
+  width: 68px !important;
+  height: 68px !important;
 }
 
-.brand-icon.ev-white-logo {
-  width: 46px !important;
-  height: 46px !important;
+.brand-icon.ev-ola-pearl {
+  width: 44px !important;
+  height: 44px !important;
 }
 
-.ev-white-logo svg {
+.ev-ola-pearl svg {
   width: 100% !important;
   height: 100% !important;
+}
+
+/* Compact Admin Time Grant Panel (Req 4) */
+.compact-time-panel {
+  padding: 10px 12px !important;
+  margin-top: 10px !important;
+}
+
+.compact-chips-grid {
+  display: grid !important;
+  grid-template-columns: repeat(6, 1fr) !important;
+  gap: 6px !important;
+}
+
+.compact-chips-grid .btn-extend-chip {
+  padding: 6px 4px !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  min-width: 0;
+}
+
+.compact-custom-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center;
+  gap: 6px !important;
+  margin-top: 8px !important;
+}
+
+.compact-num-in {
+  flex: 0 1 78px !important;
+  min-width: 64px !important;
+  padding: 7px 8px !important;
+  font-size: 0.78rem !important;
+}
+
+.compact-unit-sel {
+  flex: 0 1 76px !important;
+  min-width: 68px !important;
+  padding: 7px 6px !important;
+  font-size: 0.76rem !important;
+}
+
+.compact-reason-in {
+  flex: 1 1 120px !important;
+  min-width: 100px !important;
+  padding: 7px 10px !important;
+  font-size: 0.78rem !important;
+}
+
+.compact-apply-btn {
+  flex: 0 1 auto !important;
+  padding: 7px 14px !important;
+  font-size: 0.78rem !important;
+  white-space: nowrap !important;
+}
+
+@media (max-width: 560px) {
+  .compact-chips-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+  .compact-apply-btn {
+    width: 100%;
+    flex: 1 1 100% !important;
+  }
 }
 
 .dual-start-banner {
@@ -4501,7 +4566,7 @@ body,
   text-align: center;
 }
 
-/* 4x4 App Extension Widget Grid (Req 7) */
+/* 4x4 & 4x6 App Extension Widget Grid (Req 3) */
 .widget-4x4-card {
   border-color: rgba(16, 185, 129, 0.35) !important;
 }
@@ -4570,103 +4635,45 @@ body,
   padding: 6px 10px !important;
   font-size: 0.74rem !important;
   border-radius: 10px !important;
-  background: rgba(15, 23, 42, 0.65) !important;
+  background: rgba(15, 23, 42, 0.75) !important;
   color: var(--text-primary) !important;
   border: 1px solid rgba(255, 255, 255, 0.18) !important;
   max-width: 100%;
 }
 
 /* ========================================================================= */
-/* 3. MULTI-THEME ENGINE (REQ 6, 8)                                          */
-/* (Default Obsidian Amber theme remains untouched!)                         */
+/* 3. HARMONIOUS DARK BACKGROUNDS & THEME PALETTES (REQ 5)                   */
+/* (Default Obsidian Amber kept untouched; orbs hidden for crisp dark UI)    */
 /* ========================================================================= */
 .liquid-orbs-layer {
-  display: none;
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
+  display: none !important;
 }
 
-.liquid-orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(36px);
-  opacity: 0.72;
-  will-change: transform, border-radius;
-}
-
-.liquid-orb-1 {
-  width: 340px;
-  height: 340px;
-  top: -60px;
-  left: -40px;
-  background: radial-gradient(circle at 30% 30%, #38bdf8, #2563eb);
-  animation: floatOrb1 14s ease-in-out infinite alternate;
-}
-
-.liquid-orb-2 {
-  width: 380px;
-  height: 380px;
-  bottom: -70px;
-  right: -50px;
-  background: radial-gradient(circle at 35% 35%, #a855f7, #ec4899);
-  animation: floatOrb2 18s ease-in-out infinite alternate;
-}
-
-.liquid-orb-3 {
-  width: 280px;
-  height: 280px;
-  top: 38%;
-  left: 35%;
-  background: radial-gradient(circle at 40% 40%, #10b981, #06b6d4);
-  animation: floatOrb3 16s ease-in-out infinite alternate;
-}
-
-@keyframes floatOrb1 {
-  0% { transform: translate(0, 0) scale(1); border-radius: 50%; }
-  50% { transform: translate(45vw, 22vh) scale(1.18); border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; }
-  100% { transform: translate(18vw, 55vh) scale(0.95); border-radius: 55% 45% 40% 60%; }
-}
-
-@keyframes floatOrb2 {
-  0% { transform: translate(0, 0) scale(1); border-radius: 50%; }
-  50% { transform: translate(-42vw, -28vh) scale(1.22); border-radius: 58% 42% 37% 63% / 56% 41% 59% 44%; }
-  100% { transform: translate(-15vw, -55vh) scale(1.05); border-radius: 46% 54% 52% 48%; }
-}
-
-@keyframes floatOrb3 {
-  0% { transform: translate(-10vw, -10vh) scale(0.9); }
-  50% { transform: translate(22vw, 18vh) scale(1.25); }
-  100% { transform: translate(-24vw, 24vh) scale(1.02); }
-}
-
-/* THEME A: Full Transparent Glass — NO Background Circles, Clear Frosted Glass (Req 6) */
+/* THEME A: Full Transparent Glass — Crisp Deep Ink Backdrop + Frosted Ice Cyan Accents */
 body.theme-liquid-glass {
-  background: linear-gradient(160deg, rgba(6, 12, 24, 0.42) 0%, rgba(12, 20, 38, 0.36) 100%) !important;
+  background: #070b12 !important;
   --accent-cyan: #38bdf8;
-  --accent-amber: #60a5fa;
-  --border-subtle: rgba(255, 255, 255, 0.28);
+  --accent-amber: #7dd3fc;
+  --border-subtle: rgba(186, 230, 253, 0.24);
 }
 
-body.theme-liquid-glass .liquid-orbs-layer,
 body.theme-liquid-glass .ambient-glow {
   display: none !important;
 }
 
 body.theme-liquid-glass .glass-card,
 body.theme-liquid-glass .app-sidebar,
-body.theme-liquid-glass .main-top-bar,
 body.theme-liquid-glass .modal-card {
-  background: rgba(255, 255, 255, 0.06) !important;
-  backdrop-filter: blur(20px) saturate(165%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(165%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.28) !important;
-  box-shadow:
-    0 16px 36px rgba(0, 0, 0, 0.30),
-    inset 0 1px 1px rgba(255, 255, 255, 0.40) !important;
-  transition: transform 0.3s ease, background 0.3s ease !important;
+  background: rgba(15, 23, 42, 0.34) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  border: 1px solid rgba(186, 230, 253, 0.26) !important;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+body.theme-liquid-glass .main-top-bar {
+  background: rgba(10, 16, 28, 0.88) !important;
+  border-bottom: 1px solid rgba(186, 230, 253, 0.26) !important;
 }
 
 body.theme-liquid-glass .hw-tile,
@@ -4674,82 +4681,48 @@ body.theme-liquid-glass .metric-box,
 body.theme-liquid-glass .clock-schedule-bar,
 body.theme-liquid-glass .w4-cell {
   background: rgba(255, 255, 255, 0.05) !important;
-  border-color: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(186, 230, 253, 0.18) !important;
 }
 
-body.theme-liquid-glass .main-top-bar {
-  background: rgba(12, 18, 32, 0.35) !important;
-}
-
-/* THEME B: Ola EV Hyper-Mint (Electric Mint + Cyan Orbs) */
+/* THEME B: Ola EV Pearl & Emerald (Deep Graphite + Emerald #00e676 + Ice Silver) */
 body.theme-ola-neon {
-  background: #030b09 !important;
-  --accent-cyan: #00f5a0;
-  --accent-amber: #00d9f5;
-  --border-glow: rgba(0, 245, 160, 0.35);
+  background: #080c0f !important;
+  --accent-cyan: #00e676;
+  --accent-amber: #38bdf8;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --border-subtle: rgba(0, 230, 118, 0.24);
 }
 
-body.theme-ola-neon .liquid-orbs-layer {
-  display: block;
+body.theme-ola-neon .glass-card,
+body.theme-ola-neon .app-sidebar,
+body.theme-ola-neon .modal-card {
+  background: rgba(14, 21, 26, 0.90) !important;
+  border-color: rgba(0, 230, 118, 0.26) !important;
 }
 
-body.theme-ola-neon .liquid-orb-1 {
-  background: radial-gradient(circle, #00f5a0, #059669);
-  opacity: 0.45;
+body.theme-ola-neon .main-top-bar {
+  background: rgba(10, 16, 20, 0.96) !important;
+  border-bottom: 1px solid rgba(0, 230, 118, 0.35) !important;
 }
 
-body.theme-ola-neon .liquid-orb-2 {
-  background: radial-gradient(circle, #00d9f5, #0284c7);
-  opacity: 0.42;
-}
-
-body.theme-ola-neon .liquid-orb-3 {
-  background: radial-gradient(circle, #34d399, #06b6d4);
-  opacity: 0.38;
-}
-
-body.theme-ola-neon .glass-card {
-  background: rgba(6, 20, 16, 0.65) !important;
-  backdrop-filter: blur(18px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
-  border-color: rgba(0, 245, 160, 0.28) !important;
-}
-
-/* THEME C: Midnight Prism (Fixed Header Button Contrast & Compositing — Req 8) */
+/* THEME C: Midnight Prism (Deep Obsidian Indigo + Lavender Purple + Cyan) */
 body.theme-midnight-violet {
-  background: #090514 !important;
+  background: #090612 !important;
   --accent-cyan: #c084fc;
-  --accent-amber: #f472b6;
+  --accent-amber: #38bdf8;
+  --border-subtle: rgba(192, 132, 252, 0.26);
 }
 
-body.theme-midnight-violet .liquid-orbs-layer {
-  display: block;
-}
-
-body.theme-midnight-violet .liquid-orb-1 {
-  background: radial-gradient(circle, #a855f7, #6d28d9);
-  opacity: 0.46;
-}
-
-body.theme-midnight-violet .liquid-orb-2 {
-  background: radial-gradient(circle, #ec4899, #be185d);
-  opacity: 0.40;
-}
-
-body.theme-midnight-violet .liquid-orb-3 {
-  background: radial-gradient(circle, #6366f1, #38bdf8);
-  opacity: 0.36;
-}
-
-body.theme-midnight-violet .glass-card {
-  background: rgba(20, 12, 38, 0.68) !important;
-  backdrop-filter: blur(18px) saturate(165%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
-  border-color: rgba(192, 132, 252, 0.32) !important;
+body.theme-midnight-violet .glass-card,
+body.theme-midnight-violet .app-sidebar,
+body.theme-midnight-violet .modal-card {
+  background: rgba(18, 12, 34, 0.88) !important;
+  border-color: rgba(192, 132, 252, 0.30) !important;
 }
 
 body.theme-midnight-violet .main-top-bar {
-  background: rgba(18, 10, 36, 0.96) !important;
+  background: rgba(14, 9, 28, 0.96) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border-bottom: 1px solid rgba(192, 132, 252, 0.45) !important;
@@ -4773,32 +4746,28 @@ body.theme-midnight-violet .mode-btn:not(.state-connecting):not(.state-connected
   color: #e9d5ff !important;
 }
 
-/* THEME D: Hacker Terminal / Matrix Cyber Grid (Req 8) */
+/* THEME D: Hacker Terminal / Matrix Cyber Grid */
 body.theme-hacker {
   background-color: #020602 !important;
   background-image:
-    linear-gradient(rgba(0, 255, 65, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 255, 65, 0.06) 1px, transparent 1px) !important;
+    linear-gradient(rgba(0, 255, 65, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 65, 0.05) 1px, transparent 1px) !important;
   background-size: 24px 24px !important;
   --accent-cyan: #00ff41;
   --accent-amber: #22c55e;
   --text-primary: #dcfce7;
   --text-secondary: #86efac;
   --text-muted: #4ade80;
-  --border-subtle: rgba(0, 255, 65, 0.32);
+  --border-subtle: rgba(0, 255, 65, 0.30);
   font-family: var(--font-mono) !important;
-}
-
-body.theme-hacker .liquid-orbs-layer {
-  display: none !important;
 }
 
 body.theme-hacker .glass-card,
 body.theme-hacker .app-sidebar,
 body.theme-hacker .modal-card {
-  background: rgba(2, 14, 5, 0.90) !important;
-  border: 1px solid rgba(0, 255, 65, 0.42) !important;
-  box-shadow: 0 0 22px rgba(0, 255, 65, 0.14), inset 0 0 12px rgba(0, 255, 65, 0.06) !important;
+  background: rgba(2, 14, 5, 0.92) !important;
+  border: 1px solid rgba(0, 255, 65, 0.38) !important;
+  box-shadow: 0 0 22px rgba(0, 255, 65, 0.12), inset 0 0 12px rgba(0, 255, 65, 0.05) !important;
   backdrop-filter: none !important;
 }
 
@@ -4816,7 +4785,7 @@ body.theme-hacker .w4-cell,
 body.theme-hacker .hw-tile,
 body.theme-hacker .metric-box {
   background: rgba(0, 24, 8, 0.92) !important;
-  border-color: rgba(0, 255, 65, 0.45) !important;
+  border-color: rgba(0, 255, 65, 0.42) !important;
   color: #4ade80 !important;
 }
 
@@ -4824,13 +4793,14 @@ body.theme-hacker .digital-clock,
 body.theme-hacker .extra-bank-timer,
 body.theme-hacker .w4-val {
   color: #00ff41 !important;
-  text-shadow: 0 0 12px rgba(0, 255, 65, 0.65) !important;
+  text-shadow: 0 0 12px rgba(0, 255, 65, 0.6) !important;
 }
 
-body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-connecting) {
-  border-color: rgba(0, 255, 65, 0.5) !important;
+body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-connecting):not(.state-connected) {
+  border-color: rgba(0, 255, 65, 0.48) !important;
   color: #dcfce7 !important;
 }
+
 
 
 
@@ -4858,22 +4828,18 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
   <div id="loginSection" class="auth-wrapper">
     <div class="auth-card glass-card">
 
-      <!-- Brand & Header (Authentic OLA Electric Scooter + Halo Emblem, Req 5) -->
+      <!-- Brand & Header (Minimalist OLA-Style Satin Pearl Geometric Logo, Req 1) -->
       <div class="auth-brand">
-        <div class="auth-logo-badge ev-scooter-badge ev-white-logo">
+        <div class="auth-logo-badge ev-scooter-badge ev-ola-pearl">
           <svg viewBox="0 0 64 64" fill="none">
-            <ellipse cx="32" cy="30" rx="23" ry="15" transform="rotate(-14 32 30)" stroke="#00c853" stroke-width="3.6" fill="rgba(0,230,118,0.08)"/>
-            <path d="M13 47a7 7 0 1 0 14 0a7 7 0 1 0-14 0M42 47a7 7 0 1 0 14 0a7 7 0 1 0-14 0" stroke="#0f172a" stroke-width="3.8"/>
-            <circle cx="20" cy="47" r="2.6" fill="#00e676"/>
-            <circle cx="49" cy="47" r="2.6" fill="#00e676"/>
-            <path d="M18 45c1-11 4-22 11-25h6l2 7h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#111827" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
-            <path d="M29 11h12l-2 6H27z" fill="#0f172a"/>
-            <rect x="33" y="12.2" width="6.5" height="3.4" rx="1.7" fill="#00e676"/>
-            <path d="M36 21l-4 7h4.5l-3 6.5" stroke="#00e676" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="17" cy="32" r="7.5" stroke="#2d333c" stroke-width="5.2"/>
+            <path d="M29 24v15h9" stroke="#2d333c" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M43 40l7.5-15.5L58 40" stroke="#2d333c" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="50.5" cy="38.2" r="2.6" fill="#00d276"/>
           </svg>
         </div>
-        <h1 class="auth-title">CYBER-RELAY <span class="badge-rtos">EV RTOS</span></h1>
-        <p class="auth-subtitle">Smart Ola EV Charger &amp; Worldwide Cloud Portal</p>
+        <h1 class="auth-title">CYBER-RELAY <span class="badge-rtos">OLA EV</span></h1>
+        <p class="auth-subtitle">Smart EV Charger &amp; Worldwide Cloud Portal</p>
       </div>
 
       <!-- Network Mode & Theme Quick Switcher -->
@@ -4892,7 +4858,7 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
         </select>
       </div>
 
-      <!-- Tabs: Sign In / Register -->
+      <!-- Tabs: Sign In / Register / QR Pass (Req 2) -->
       <div class="auth-tabs">
         <button id="tabBtnSignIn" class="auth-tab-btn active" type="button" onclick="App.switchAuthTab('signin')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -4907,7 +4873,16 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
             <line x1="20" y1="8" x2="20" y2="14" />
             <line x1="23" y1="11" x2="17" y2="11" />
           </svg>
-          <span>Register New</span>
+          <span>Register</span>
+        </button>
+        <button id="tabBtnQrLogin" class="auth-tab-btn" type="button" onclick="App.switchAuthTab('qr')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+            <path d="M14 14h3v3h-3zM17 17h4v4h-4z" />
+          </svg>
+          <span>QR Pass</span>
         </button>
       </div>
 
@@ -5052,6 +5027,30 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
         </form>
       </div>
 
+      <!-- TAB 3: DIRECT QR CODE ACCOUNT ACCESS (Req 2) -->
+      <div id="tabContentQrLogin" class="auth-tab-content">
+        <div class="console-key-banner" style="margin-top:0; margin-bottom:12px;">
+          <div class="key-banner-icon">📷</div>
+          <div class="key-banner-content">
+            <div class="key-banner-title">Direct Account Access via Admin QR Pass</div>
+            <div class="key-banner-sub">Scan a QR image generated by Admin or paste your QR Access Pass token to enter directly.</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="qrImageFileInput">Scan / Upload Admin QR Code Image</label>
+          <input type="file" id="qrImageFileInput" accept="image/*" capture="environment" onchange="App.scanQrImageFile(this)"
+            style="padding: 10px; border: 1px dashed var(--accent-cyan); border-radius: 10px; background: rgba(255,255,255,0.03); width: 100%; color: var(--text-primary);">
+        </div>
+        <div class="form-group">
+          <label for="inputQrAccessToken">Or Paste QR Pass Token (CYBER_QR:...)</label>
+          <textarea id="inputQrAccessToken" rows="2" placeholder="Paste CYBER_QR:... token copied from Admin QR Generator"
+            style="width:100%; padding:10px; border-radius:10px; background:rgba(0,0,0,0.35); border:1px solid var(--border-subtle); color:var(--text-primary); font-family:var(--font-mono); font-size:0.78rem;"></textarea>
+        </div>
+        <button type="button" class="glass-button btn-green-start w-full auth-submit-btn" onclick="App.handleQrTokenLogin()">
+          <span>🔓 DIRECT ACCESS ACCOUNT</span>
+        </button>
+      </div>
+
       <!-- App Info Footer inside Auth Card -->
       <div class="auth-footer-meta">
         <span>Protected by Hardware RTOS &amp; AES Session Engine</span>
@@ -5075,14 +5074,12 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
     <aside class="app-sidebar" id="appSidebar">
       <div class="sidebar-header">
         <div class="sidebar-brand">
-          <div class="brand-icon ev-scooter-badge ev-white-logo">
+          <div class="brand-icon ev-scooter-badge ev-ola-pearl">
             <svg viewBox="0 0 64 64" fill="none">
-              <ellipse cx="32" cy="30" rx="23" ry="15" transform="rotate(-14 32 30)" stroke="#00c853" stroke-width="3.6" fill="rgba(0,230,118,0.08)"/>
-              <path d="M13 47a7 7 0 1 0 14 0a7 7 0 1 0-14 0M42 47a7 7 0 1 0 14 0a7 7 0 1 0-14 0" stroke="#0f172a" stroke-width="3.8"/>
-              <circle cx="20" cy="47" r="2.6" fill="#00e676"/>
-              <circle cx="49" cy="47" r="2.6" fill="#00e676"/>
-              <path d="M18 45c1-11 4-22 11-25h6l2 7h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#111827" stroke="#0f172a" stroke-width="2"/>
-              <rect x="33" y="12.2" width="6.5" height="3.4" rx="1.7" fill="#00e676"/>
+              <circle cx="17" cy="32" r="7.5" stroke="#2d333c" stroke-width="5.2"/>
+              <path d="M29 24v15h9" stroke="#2d333c" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M43 40l7.5-15.5L58 40" stroke="#2d333c" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="50.5" cy="38.2" r="2.6" fill="#00d276"/>
             </svg>
           </div>
           <div>
@@ -5526,37 +5523,30 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
               </button>
             </div>
 
-            <!-- SINGLE UNIFIED ADMIN TIME GRANT & EXTEND CONTAINER (Req 1) -->
-            <div id="adminTimeGrantContainer" class="extend-timer-panel extra-time-panel">
-              <div class="extend-header">
-                <span class="extend-title">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 15 14" />
-                  </svg>
-                  <span>Admin Time Grant &amp; Reserve Control (All Durations)</span>
+            <!-- COMPACT UNIFIED ADMIN TIME GRANT CONTAINER (Req 4 Fixed & Bug-Free) -->
+            <div id="adminTimeGrantContainer" class="extend-timer-panel extra-time-panel compact-time-panel">
+              <div class="extend-header" style="margin-bottom: 6px;">
+                <span class="extend-title" style="font-size: 0.82rem;">
+                  ⏱️ Admin Time Reserve &amp; Extend
                 </span>
-                <span class="badge-single-use">Unified Control</span>
+                <span class="badge-single-use" style="font-size: 0.62rem;">Touch/Start Ready</span>
               </div>
-              <p class="card-subtext" style="margin-bottom: 10px;">
-                All time buttons in one panel: small grants extend the live relay when running or bank Extra Time when locked; <strong>3–5h</strong> reserves Extra Battery Time until D2 Touch or App Start.
-              </p>
-              <div class="extend-chips-grid">
-                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(15)">+15 min</button>
-                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(30)">+30 min</button>
-                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(60)">+1 Hour</button>
-                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(180)">+3 Hours</button>
-                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(240)">+4 Hours</button>
-                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(300)">+5 Hours</button>
+              <div class="extend-chips-grid compact-chips-grid">
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(15)">+15m</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(30)">+30m</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(60)">+1h</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(180)">+3h</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(240)">+4h</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(300)">+5h</button>
               </div>
-              <div class="extend-custom-row" style="margin-top: 10px;">
-                <input type="number" id="inputUnifiedTimeVal" placeholder="Custom value (e.g. 45 or 3.5)" min="0.5" max="720" step="0.5" value="3.5">
-                <select id="selectUnifiedTimeUnit" class="custom-select" style="flex: 0 1 115px; min-width: 95px;">
-                  <option value="hours" selected>Hours</option>
-                  <option value="minutes">Minutes</option>
+              <div class="extend-custom-row compact-custom-row">
+                <input type="number" id="inputUnifiedTimeVal" placeholder="Amt" min="0.5" max="720" step="0.5" value="3.5" class="compact-num-in">
+                <select id="selectUnifiedTimeUnit" class="custom-select compact-unit-sel">
+                  <option value="hours" selected>Hrs</option>
+                  <option value="minutes">Min</option>
                 </select>
-                <input type="text" id="inputExtraReason" placeholder="Reason (e.g. Battery Low)" value="Out of Battery Emergency">
-                <button type="button" class="glass-button btn-warning" onclick="App.grantUnifiedTimeCustom()">+ Apply Time</button>
+                <input type="text" id="inputExtraReason" placeholder="Reason" value="Out of Battery" class="compact-reason-in">
+                <button type="button" class="glass-button btn-warning compact-apply-btn" onclick="App.grantUnifiedTimeCustom()">+ Apply</button>
               </div>
             </div>
 
@@ -5688,21 +5678,27 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
             </div>
           </div>
 
-          <!-- 4x4 APP EXTENSION & HOME WIDGET TILE CONTAINER (Req 3, 7) -->
+          <!-- 4x4 / 4x6 APP EXTENSION WIDGET TILE CONTAINER (Req 3) -->
           <div id="extension4x4Card" class="grid-card glass-card widget-4x4-card" style="margin-top: 18px;">
             <div class="card-header">
               <div class="card-title-group">
-                <span class="eyebrow">4x4 APP EXTENSION WIDGET &amp; BACKGROUND CONTROLS</span>
-                <h2>🧩 4x4 Quick Widget View</h2>
+                <span class="eyebrow">4x4 / 4x6 APP EXTENSION WIDGET &amp; BACKGROUND CONTROLS</span>
+                <h2>🧩 Smart Widget Dock (4x4 / 4x6)</h2>
               </div>
-              <select id="widgetMetricSelect" class="custom-select theme-mini-select" onchange="App.setWidgetMetric(this.value)" title="Select 4x4 Widget Primary Display">
-                <option value="all_4x4">4x4 All Telemetry Grid</option>
-                <option value="countdown">Countdown Timer Focus</option>
-                <option value="extra_bank">Extra Time Reserve Bank</option>
-                <option value="ola_energy">Ola EV 4kWh Battery &amp; Weekly Hrs</option>
-                <option value="power_va">Live Voltage, Amps &amp; Watts (W)</option>
-                <option value="hardware_d2">D2 Touch &amp; Relay Switch Status</option>
-              </select>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <select id="widgetSizeSelect" class="custom-select theme-mini-select" onchange="App.setWidgetSize(this.value)" title="Select Widget Grid Size">
+                  <option value="4x4">Size: 4x4 Grid</option>
+                  <option value="4x6">Size: 4x6 Expanded</option>
+                </select>
+                <select id="widgetMetricSelect" class="custom-select theme-mini-select" onchange="App.setWidgetMetric(this.value)" title="Select Widget Primary Display">
+                  <option value="all_4x4">All Telemetry</option>
+                  <option value="countdown">Countdown Focus</option>
+                  <option value="extra_bank">Extra Time Bank</option>
+                  <option value="ola_energy">Ola 4kWh Energy</option>
+                  <option value="power_va">Voltage / Amps / Watt</option>
+                  <option value="hardware_d2">D2 Touch &amp; Relay</option>
+                </select>
+              </div>
             </div>
 
             <div class="widget-4x4-board" id="widget4x4Board" onclick="App.openWidgetQuickFocus()">
@@ -5726,6 +5722,16 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
                 <strong class="w4-val" id="w4Val4">0.0 W</strong>
                 <span class="w4-sub" id="w4Sub4">230V × 0.00A</span>
               </div>
+              <div class="w4-cell w4-extra-4x6" id="w4Cell5" style="display:none;">
+                <span class="w4-lbl" id="w4Lbl5">SCHEDULE</span>
+                <strong class="w4-val" id="w4Val5">SUN → SUN</strong>
+                <span class="w4-sub" id="w4Sub5">Synced</span>
+              </div>
+              <div class="w4-cell w4-extra-4x6" id="w4Cell6" style="display:none;">
+                <span class="w4-lbl" id="w4Lbl6">RELAY &amp; D2</span>
+                <strong class="w4-val" id="w4Val6">READY</strong>
+                <span class="w4-sub" id="w4Sub6">App Touch Active</span>
+              </div>
             </div>
 
             <div class="extra-bank-actions" style="margin-top: 10px;">
@@ -5733,8 +5739,8 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
               <button type="button" class="glass-button btn-green-start" onclick="App.enableBrowserPushPermission()">📲 Send Phone Push Alert</button>
             </div>
 
-            <p class="card-subtext" style="margin-top: 8px; font-size: 0.72rem; line-height: 1.45;">
-              <strong>How to Add 4x4 Android Widget:</strong> Long-press your phone Home Screen → tap <strong>Widgets</strong> → select <strong>CyberRelay RTOS (4x4 Widget)</strong> → drag to Home Screen. It uses the metric chosen in this dropdown &amp; supports background sync (Android SDK Gradle compile required for OS home-screen widget binary; in-app 4x4 Dock works immediately).
+            <p class="card-subtext" style="margin-top: 8px; font-size: 0.71rem; line-height: 1.45;">
+              <strong>Note on Android Home Screen Widget:</strong> Prebuilt APKs patched without Android SDK contain in-app <strong>4x4 / 4x6 Dock</strong> &amp; Browser <em>"Add to Home screen"</em> shortcut. To pin the native OS Home Widget from Android's Widget Drawer (resizable 4x4 &amp; 4x6), compile <code>android_app/</code> once in Android Studio / Gradle.
             </p>
           </div>
         </section>
@@ -5988,6 +5994,48 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
                   <!-- Dynamically populated -->
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          <!-- SEPARATE ADMIN OTP ISSUER & DIRECT QR ACCESS PASS GENERATOR (Req 2) -->
+          <div id="adminOtpQrCard" class="grid-card glass-card" style="margin-top: 18px; display: none;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">SEPARATE USER VERIFICATION &amp; QR ACCESS DESK</span>
+                <h2>🔐 Issue User OTP &amp; Direct Login QR Code</h2>
+              </div>
+              <span class="info-badge">Admin Only</span>
+            </div>
+
+            <p class="card-subtext">
+              Generate a <strong>6-digit Admin OTP</strong> for a user to type into their app login prompt, or generate a <strong>Direct Access QR Code</strong> so the user can scan/enter directly without typing passwords.
+            </p>
+
+            <div class="extend-custom-row" style="margin-top: 8px;">
+              <select id="selectAdminOtpUser" class="custom-select" style="flex: 1 1 180px;">
+                <option value="Mahi_Gajjar">Mahi_Gajjar (guarded_operator)</option>
+                <option value="Guest">Guest (guest_analytics)</option>
+              </select>
+              <button type="button" class="glass-button btn-warning" onclick="App.adminIssueUserOtp()">🔑 Issue 6-Digit OTP</button>
+              <button type="button" class="glass-button btn-green-start" onclick="App.generateAccountQrCode()">📷 Generate Access QR</button>
+            </div>
+
+            <div class="admin-otp-qr-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 14px;">
+              <div class="hw-tile" style="padding: 14px; align-items: flex-start;">
+                <span class="hw-label">ACTIVE ADMIN-ISSUED USER OTP</span>
+                <strong id="adminIssuedOtpDisplay" style="font-size: 1.65rem; font-family: var(--font-mono); letter-spacing: 0.25em; color: #34d399; margin: 6px 0;">------</strong>
+                <span class="hw-sub" id="adminIssuedOtpMeta">Click "Issue 6-Digit OTP" and share code with user.</span>
+              </div>
+
+              <div class="hw-tile" id="adminQrOutputBox" style="padding: 14px; align-items: center; text-align: center; display: none;">
+                <span class="hw-label" style="margin-bottom: 8px;">SCANNABLE DIRECT LOGIN QR CODE</span>
+                <canvas id="adminQrCanvas" width="180" height="180" style="background:#ffffff; padding:8px; border-radius:12px;"></canvas>
+                <input type="text" id="adminQrTokenOut" readonly style="margin-top:8px; width:100%; font-size:0.7rem; font-family:var(--font-mono); padding:6px; border-radius:8px; background:rgba(0,0,0,0.4); color:#bae6fd; border:1px solid rgba(255,255,255,0.14);">
+                <div style="display:flex; gap:8px; margin-top:8px; width:100%;">
+                  <button type="button" class="glass-button btn-secondary" style="flex:1; padding:6px;" onclick="App.copyAccountQrToken()">📋 Copy Token</button>
+                  <button type="button" class="glass-button btn-primary" style="flex:1; padding:6px;" onclick="App.downloadAccountQr()">💾 Save QR</button>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -6757,15 +6805,16 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
   <div id="widget4x4Modal" class="modal-backdrop hidden">
     <div class="modal-card glass-card" style="max-width: 420px;">
       <div class="modal-header">
-        <div class="auth-icon-badge ev-white-logo" style="width: 44px; height: 44px; padding: 4px;">
+        <div class="auth-icon-badge ev-ola-pearl" style="width: 44px; height: 44px; padding: 4px;">
           <svg viewBox="0 0 64 64" fill="none">
-            <path d="M12 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0M42 46a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0" stroke="#0f172a" stroke-width="4.2"/>
-            <path d="M17 44c1-12 4-23 11-26h7l2 8h-5c-2 8 2 14 14 14h6c0-7-5-13-13-13H30" fill="#1e293b"/>
-            <rect x="33" y="11.5" width="7" height="3.8" rx="1.9" fill="#00e676"/>
+            <circle cx="17" cy="32" r="7.5" stroke="#2d333c" stroke-width="5.2"/>
+            <path d="M29 24v15h9" stroke="#2d333c" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M43 40l7.5-15.5L58 40" stroke="#2d333c" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="50.5" cy="38.2" r="2.6" fill="#00d276"/>
           </svg>
         </div>
         <div>
-          <h3>4x4 Widget Dock</h3>
+          <h3>4x4 / 4x6 Widget Dock</h3>
           <p class="modal-subtitle">Compact Live Telemetry &amp; Quick Switch</p>
         </div>
         <button class="close-btn" type="button" onclick="App.closeWidgetQuickFocus()">✕</button>
@@ -6813,7 +6862,9 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
   </div>
 
   <!-- ========================================================================= -->
-  <!-- MODAL 8: 6-DIGIT LOGIN OTP VERIFICATION POPUP MODAL (Req 7)               -->
+  <!-- MODAL 8: 6-DIGIT LOGIN OTP VERIFICATION POPUP MODAL (FIXED HIDDEN WRAP)   -->
+  <!-- ========================================================================= -->
+  <div id="otpVerificationModal" class="modal-backdrop hidden">
     <div class="modal-card glass-card modal-highlight-gold" style="max-width: 440px;">
       <div class="modal-header">
         <div class="auth-icon-badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399;">
@@ -6846,8 +6897,8 @@ body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-co
           </div>
 
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
-            <button type="button" class="btn-link-forgot" onclick="App.resendLoginOtp()">🔄 Resend OTP</button>
-            <button type="button" class="btn-link-forgot" onclick="App.revealOfflineOtpHint()" style="color: var(--accent-cyan);">📡 Show Local/Admin OTP</button>
+            <button type="button" class="btn-link-forgot" onclick="App.resendLoginOtp()">🔄 Request Admin OTP Again</button>
+            <button type="button" id="btnAdminOfflineOtpHint" class="btn-link-forgot" onclick="App.revealOfflineOtpHint()" style="color: var(--accent-cyan);">📡 Admin Recovery OTP</button>
           </div>
 
           <div class="modal-actions">
@@ -6925,6 +6976,7 @@ const App = (() => {
 
     theme: 'default',
     widgetMetric: 'all_4x4',
+    widgetSize: '4x4',
     lastServerSyncMs: 0,
     _localTickerId: null,
     _lastTickAt: Date.now(),
@@ -7076,6 +7128,17 @@ const App = (() => {
     loadSavedSettings();
     loadCustomUsers();
     setupEventListeners();
+
+    // Req 2: Support direct QR code URL access (?qr=CYBER_QR:... or #qr=CYBER_QR:...)
+    try {
+      const searchQ = new URLSearchParams(window.location.search).get('qr');
+      const hashQ = (window.location.hash || '').startsWith('#qr=') ? decodeURIComponent(window.location.hash.slice(4)) : '';
+      const qrToken = searchQ || hashQ;
+      if (qrToken && loginWithQrToken(qrToken, true)) {
+        startLocalUptime();
+        return;
+      }
+    } catch (e) {}
 
     // Check for permanent session on phone
     const hasActiveSession = checkAndRestoreSession();
@@ -7364,10 +7427,12 @@ const App = (() => {
       }
     } catch (e) { }
 
-    // Load 4x4 Extension Widget preferred display metric
+    // Load 4x4 / 4x6 Extension Widget preferred display metric & size
     try {
       const savedWidget = localStorage.getItem('cyberrelay_widget_metric') || 'all_4x4';
       setWidgetMetric(savedWidget, true);
+      const savedSize = localStorage.getItem('cyberrelay_widget_size') || '4x4';
+      setWidgetSize(savedSize, true);
     } catch (e) { }
   }
 
@@ -7521,19 +7586,113 @@ const App = (() => {
   function switchAuthTab(tab) {
     const tabSignIn = document.getElementById('tabBtnSignIn');
     const tabRegister = document.getElementById('tabBtnRegister');
+    const tabQr = document.getElementById('tabBtnQrLogin');
     const contentSignIn = document.getElementById('tabContentSignIn');
     const contentRegister = document.getElementById('tabContentRegister');
+    const contentQr = document.getElementById('tabContentQrLogin');
+
+    [tabSignIn, tabRegister, tabQr].forEach(el => { if (el) el.classList.remove('active'); });
+    [contentSignIn, contentRegister, contentQr].forEach(el => { if (el) el.classList.remove('active'); });
 
     if (tab === 'signin') {
-      tabSignIn.classList.add('active');
-      tabRegister.classList.remove('active');
-      contentSignIn.classList.add('active');
-      contentRegister.classList.remove('active');
+      if (tabSignIn) tabSignIn.classList.add('active');
+      if (contentSignIn) contentSignIn.classList.add('active');
+    } else if (tab === 'qr') {
+      if (tabQr) tabQr.classList.add('active');
+      if (contentQr) contentQr.classList.add('active');
     } else {
-      tabRegister.classList.add('active');
-      tabSignIn.classList.remove('active');
-      contentRegister.classList.add('active');
-      contentSignIn.classList.remove('active');
+      if (tabRegister) tabRegister.classList.add('active');
+      if (contentRegister) contentRegister.classList.add('active');
+    }
+  }
+
+  // Req 2: QR Access Pass Token Sign-In & Image Decoder
+  function computeQrSig(u, r) {
+    const raw = `${u}:${r}:CYBER_OLA_2026`;
+    let h = 0x811c9dc5;
+    for (let i = 0; i < raw.length; i++) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(36);
+  }
+
+  function loginWithQrToken(rawToken, silentFail = false) {
+    try {
+      let cleaned = String(rawToken || '').trim();
+      if (!cleaned) return false;
+      if (cleaned.includes('qr=')) {
+        const idx = cleaned.indexOf('qr=');
+        cleaned = decodeURIComponent(cleaned.slice(idx + 3).split('&')[0]);
+      }
+      if (cleaned.startsWith('CYBER_QR:')) {
+        cleaned = atob(cleaned.slice(9));
+      }
+      const payload = JSON.parse(cleaned);
+      if (!payload || !payload.u || !payload.r || payload.k !== computeQrSig(payload.u, payload.r)) {
+        if (!silentFail) toast('Invalid QR Access Pass signature!', 'error');
+        return false;
+      }
+
+      const disabledList = JSON.parse(localStorage.getItem('cyberrelay_disabled_accounts') || '[]');
+      if (disabledList.includes(payload.u)) {
+        toast(`Access Denied: '${payload.u}' is disabled by Admin.`, 'error');
+        return false;
+      }
+
+      let matched = findUser(payload.u);
+      if (!matched) {
+        matched = {
+          id: Date.now(),
+          username: payload.u,
+          role: payload.r,
+          label: payload.r === 'admin' ? 'Super Administrator' : (payload.r === 'guarded_operator' ? 'Guarded Operator' : 'Guest Analytics'),
+          password: ''
+        };
+        state.users.push(matched);
+      }
+
+      vibrate([40, 60, 40]);
+      toast(`QR Pass Verified! Direct Login: ${matched.username}`, 'success');
+      savePermanentSession(matched);
+      showDashboardView();
+      startPolling();
+      return true;
+    } catch (e) {
+      if (!silentFail) toast('Invalid QR token format: ' + e.message, 'error');
+      return false;
+    }
+  }
+
+  function handleQrTokenLogin() {
+    const val = document.getElementById('inputQrAccessToken')?.value || '';
+    if (!val.trim()) {
+      toast('Scan a QR code image or paste CYBER_QR:... token first', 'error');
+      return;
+    }
+    loginWithQrToken(val, false);
+  }
+
+  async function scanQrImageFile(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    if (typeof BarcodeDetector === 'undefined') {
+      toast('Image auto-decode unavailable on this WebView — paste the CYBER_QR:... token from Admin.', 'warning');
+      return;
+    }
+    try {
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      const bmp = await createImageBitmap(file);
+      const codes = await detector.detect(bmp);
+      if (codes && codes.length > 0 && codes[0].rawValue) {
+        const tokenInput = document.getElementById('inputQrAccessToken');
+        if (tokenInput) tokenInput.value = codes[0].rawValue;
+        loginWithQrToken(codes[0].rawValue, false);
+      } else {
+        toast('No QR code detected in photo. Try a clearer shot or paste the token.', 'error');
+      }
+    } catch (e) {
+      toast('QR Scan error: ' + e.message, 'error');
     }
   }
 
@@ -7733,13 +7892,33 @@ const App = (() => {
     if (state.otpPending.timerId) {
       clearInterval(state.otpPending.timerId);
     }
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+
+    // Check if Admin already issued a dedicated User OTP (Req 2 separate Admin->User OTP flow)
+    let code = '';
+    const adminOtpKey = `cyberrelay_admin_otp_${user.username.toLowerCase()}`;
+    try {
+      const rawIssued = localStorage.getItem(adminOtpKey);
+      if (rawIssued) {
+        const parsed = JSON.parse(rawIssued);
+        if (parsed && parsed.code && Date.now() < parsed.expiresAt) {
+          code = String(parsed.code);
+        }
+      }
+    } catch (e) {}
+
+    if (!code) {
+      code = String(Math.floor(100000 + Math.random() * 900000));
+      try {
+        localStorage.setItem(adminOtpKey, JSON.stringify({ code, expiresAt: Date.now() + 300000 }));
+      } catch (e) {}
+    }
+
     state.otpPending = {
       user,
       remember: !!remember,
       isNewReg: !!isNewReg,
       code,
-      expiresAt: Date.now() + 120000,
+      expiresAt: Date.now() + 300000,
       timerId: null
     };
 
@@ -7747,12 +7926,22 @@ const App = (() => {
     const nameEl = document.getElementById('otpTargetUsername');
     const inputEl = document.getElementById('inputLoginOtp');
     const countEl = document.getElementById('otpCountdownText');
+    const hintBtn = document.getElementById('btnAdminOfflineOtpHint');
+    const infoEl = document.getElementById('otpDispatchInfo');
+
     if (nameEl) nameEl.textContent = `${user.username} (${user.role})`;
     if (inputEl) {
       inputEl.value = '';
       setTimeout(() => inputEl.focus(), 120);
     }
-    if (countEl) countEl.textContent = '120s';
+    if (countEl) countEl.textContent = '300s';
+    // Non-admin users MUST get the 6-digit OTP from Admin (push / Admin OTP Desk) and enter it back!
+    if (hintBtn) hintBtn.style.display = (user.role === 'admin') ? 'inline-block' : 'none';
+    if (infoEl) {
+      infoEl.textContent = user.role === 'admin'
+        ? 'Admin verification OTP dispatched to ntfy.sh Push & ESP8266 Serial/Logs.'
+        : `OTP sent to Admin (Yash_Gajjar) & Admin OTP Desk. Get the 6-digit OTP from Admin and enter it below.`;
+    }
     if (modal) modal.classList.remove('hidden');
 
     state.otpPending.timerId = setInterval(() => {
@@ -7766,7 +7955,7 @@ const App = (() => {
     }, 1000);
 
     dispatchOtpToChannels(user, code);
-    toast(`OTP verification required for ${user.username}`, 'info');
+    toast(`Enter 6-digit OTP from Admin for ${user.username}`, 'info');
   }
 
   function verifyLoginOtp() {
@@ -7779,16 +7968,29 @@ const App = (() => {
     }
     if (Date.now() > state.otpPending.expiresAt) {
       vibrate(200);
-      toast('OTP expired! Click Resend OTP to generate a fresh code.', 'error');
+      toast('OTP expired! Click Request Admin OTP Again.', 'error');
       return;
     }
-    if (entered !== state.otpPending.code) {
+    // Accept either state.otpPending.code OR any live Admin-issued OTP stored for this user
+    let validCode = state.otpPending.code;
+    try {
+      const rawIssued = localStorage.getItem(`cyberrelay_admin_otp_${state.otpPending.user.username.toLowerCase()}`);
+      if (rawIssued) {
+        const parsed = JSON.parse(rawIssued);
+        if (parsed && parsed.code && Date.now() < parsed.expiresAt && entered === String(parsed.code)) {
+          validCode = String(parsed.code);
+        }
+      }
+    } catch (e) {}
+
+    if (entered !== validCode) {
       vibrate(200);
-      toast('Invalid 6-digit OTP. Check Admin push alert or Serial log.', 'error');
+      toast('Invalid 6-digit OTP. Confirm code with Admin Yash_Gajjar.', 'error');
       return;
     }
 
     const { user, remember, isNewReg } = state.otpPending;
+    try { localStorage.removeItem(`cyberrelay_admin_otp_${user.username.toLowerCase()}`); } catch (e) {}
     cancelOtpLogin(true);
     finalizeLoginSession(user, remember, isNewReg);
   }
@@ -9525,13 +9727,11 @@ const App = (() => {
       toast('Strict Admin Only: Yash_Gajjar must grant temporary extra time', 'error');
       return;
     }
+    const clampedMins = Math.max(1, Math.min(720, Math.round(minutes)));
     const reason = (customReason || document.getElementById('inputExtraReason')?.value || 'Out of Battery Emergency').trim();
-    const hoursStr = (minutes / 60).toFixed(1);
-    if (!confirm(`Bank Extra Time of +${hoursStr} hours (${minutes} min) for "${reason}"?\n\nNote: Relay will NOT start immediately. It starts only when the user touches D2 or presses "Start Remaining Extra Time". Stopping early saves remaining time locally.`)) {
-      return;
-    }
+    const hoursStr = (clampedMins / 60).toFixed(clampedMins % 60 === 0 ? 1 : 2);
 
-    const bankSeconds = Math.round(minutes * 60);
+    const bankSeconds = clampedMins * 60;
     const cacheBankLocally = (offlineFlag) => {
       state.extraBank = {
         remainingSec: (state.extraBank.remainingSec || 0) + bankSeconds,
@@ -9545,17 +9745,18 @@ const App = (() => {
       } catch (e) {}
       updateExtraTimeBankUI();
       updateOlaEnergyUI();
+      update4x4WidgetUI();
     };
 
     vibrate(60);
     if (state.connectionMode === 'cloud') {
       await sendFirebaseCommand('EXTRA_TIME', {
-        minutes,
+        minutes: clampedMins,
         reason,
         requestedBy: state.currentUser.username
       });
       cacheBankLocally(false);
-      toast(`Extra Time (+${hoursStr}h) banked! Touch D2 or click Start when ready to charge.`, 'success');
+      toast(`Extra Time (+${hoursStr}h) sent via Cloud! Touch D2 or click Start when ready.`, 'success');
     } else {
       try {
         const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/control`, {
@@ -9563,7 +9764,7 @@ const App = (() => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'extra_time',
-            minutes,
+            minutes: clampedMins,
             reason,
             requestedBy: state.currentUser.username,
             userRole: state.currentUser.role
@@ -9575,7 +9776,7 @@ const App = (() => {
         toast(data.message || `Banked +${hoursStr}h extra time! Press D2 touch or Start to begin.`, 'success');
         fetchStatus();
       } catch (e) {
-        toast('ESP unreachable — banked in phone storage; retry sync when ESP is in range: ' + e.message, 'warning');
+        toast('ESP Sync Failed: ' + e.message, 'error');
       }
     }
   }
@@ -10294,7 +10495,19 @@ const App = (() => {
 
     update4x4WidgetUI();
     if (!silent) {
-      toast(`4x4 Extension display updated: ${target.replace('_', ' ').toUpperCase()}`, 'info');
+      toast(`Widget display updated: ${target.replace('_', ' ').toUpperCase()}`, 'info');
+    }
+  }
+
+  function setWidgetSize(size, silent) {
+    const target = (size === '4x6') ? '4x6' : '4x4';
+    state.widgetSize = target;
+    try { localStorage.setItem('cyberrelay_widget_size', target); } catch (e) {}
+    const sel = document.getElementById('widgetSizeSelect');
+    if (sel) sel.value = target;
+    update4x4WidgetUI();
+    if (!silent) {
+      toast(`Widget layout switched to ${target.toUpperCase()} Grid`, 'info');
     }
   }
 
@@ -10384,6 +10597,29 @@ const App = (() => {
       try {
         window.AndroidNative.syncWidgetData(m, cells[0].l, cells[0].v, cells[0].s, extraStr, olaStr, pwrStr);
       } catch (e) {}
+    }
+
+    // Show/update 4x6 Extended Cells (#w4Cell5 & #w4Cell6)
+    const is4x6 = (state.widgetSize === '4x6');
+    const c5 = document.getElementById('w4Cell5');
+    const c6 = document.getElementById('w4Cell6');
+    if (c5) {
+      c5.style.display = is4x6 ? 'flex' : 'none';
+      const l5 = document.getElementById('w4Lbl5');
+      const v5 = document.getElementById('w4Val5');
+      const s5 = document.getElementById('w4Sub5');
+      if (l5) l5.textContent = 'SCHEDULE';
+      if (v5) v5.textContent = state.system.sundayScheduleEnabled ? 'SUN → SUN' : `${state.config.lockoutDays}d`;
+      if (s5) s5.textContent = state.system.timeSynced ? (state.system.dayOfWeek || 'Synced') : 'Wait Sync';
+    }
+    if (c6) {
+      c6.style.display = is4x6 ? 'flex' : 'none';
+      const l6 = document.getElementById('w4Lbl6');
+      const v6 = document.getElementById('w4Val6');
+      const s6 = document.getElementById('w4Sub6');
+      if (l6) l6.textContent = 'RELAY & D2';
+      if (v6) v6.textContent = hwStr;
+      if (s6) s6.textContent = hwSub;
     }
   }
 
@@ -10597,6 +10833,229 @@ const App = (() => {
     if (nameEl) nameEl.textContent = state.currentUser.username;
     if (roleEl) roleEl.textContent = state.currentUser.role;
     if (avatarEl) avatarEl.textContent = (state.currentUser.username || 'U')[0].toUpperCase();
+    renderUserTable();
+  }
+
+  function renderUserTable() {
+    const tbody = document.getElementById('userTableBody');
+    const cntEl = document.getElementById('userCountText');
+    const otpCard = document.getElementById('adminOtpQrCard');
+    const otpSel = document.getElementById('selectAdminOtpUser');
+    const isAdmin = state.currentUser && state.currentUser.role === 'admin';
+    const disabledList = JSON.parse(localStorage.getItem('cyberrelay_disabled_accounts') || '[]');
+
+    if (cntEl) cntEl.textContent = `${state.users.length} Enrolled`;
+    if (otpCard) otpCard.style.display = isAdmin ? 'block' : 'none';
+
+    if (otpSel) {
+      const prev = otpSel.value;
+      otpSel.innerHTML = state.users.map(u => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.username)} (${escapeHtml(u.role)})</option>`).join('');
+      if (prev && state.users.some(u => u.username === prev)) otpSel.value = prev;
+      else if (state.users.some(u => u.username === 'Mahi_Gajjar')) otpSel.value = 'Mahi_Gajjar';
+    }
+
+    if (!tbody) return;
+    tbody.innerHTML = state.users.map(u => {
+      const isDisabled = disabledList.includes(u.username) || u.status === 'disabled';
+      const statusBadge = isDisabled
+        ? '<span class="user-status-pill status-disabled">DISABLED</span>'
+        : '<span class="user-status-pill status-active">ACTIVE</span>';
+      const actionBtn = isAdmin && u.username !== 'Yash_Gajjar'
+        ? `<button type="button" class="glass-button ${isDisabled ? 'btn-green-start' : 'btn-danger'}" style="padding:5px 10px; font-size:0.72rem;" onclick="App.toggleUserStatus('${escapeHtml(u.username)}', '${isDisabled ? 'active' : 'disabled'}')">${isDisabled ? 'Enable' : 'Disable'}</button>`
+        : '<span style="color:var(--text-muted); font-size:0.75rem;">Protected</span>';
+      return `
+        <tr>
+          <td><strong>${escapeHtml(u.username)}</strong></td>
+          <td><span class="role-pill">${escapeHtml(u.role)}</span></td>
+          <td>${statusBadge}</td>
+          <td>${actionBtn}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // Req 2: Admin issues 6-digit OTP for User login verification
+  function adminIssueUserOtp() {
+    if (!state.currentUser || state.currentUser.role !== 'admin') {
+      toast('Only Admin (Yash_Gajjar) can issue User OTPs', 'error');
+      return;
+    }
+    const targetUser = document.getElementById('selectAdminOtpUser')?.value || 'Mahi_Gajjar';
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const expiresAt = Date.now() + 300000;
+    try {
+      localStorage.setItem(`cyberrelay_admin_otp_${targetUser.toLowerCase()}`, JSON.stringify({ code, expiresAt }));
+    } catch (e) {}
+
+    const disp = document.getElementById('adminIssuedOtpDisplay');
+    const meta = document.getElementById('adminIssuedOtpMeta');
+    if (disp) disp.textContent = code;
+    if (meta) meta.textContent = `Issued for ${targetUser} (valid 5 min) — User enters this code back in OTP popup.`;
+
+    const matched = findUser(targetUser) || { username: targetUser, role: 'guarded_operator' };
+    dispatchOtpToChannels(matched, code);
+    toast(`Issued OTP ${code} for ${targetUser}!`, 'success');
+  }
+
+  // Req 2: Zero-dependency ISO-18004 QR Code Matrix Generator (EC-Level L, Versions 1-5)
+  function drawQrToCanvas(canvas, text) {
+    if (!canvas) return;
+    const bytes = Array.from(new TextEncoder().encode(text));
+    const CAP = [
+      null,
+      { v: 1, size: 21, data: 19, ec: 7, align: [] },
+      { v: 2, size: 25, data: 34, ec: 10, align: [6, 18] },
+      { v: 3, size: 29, data: 55, ec: 15, align: [6, 22] },
+      { v: 4, size: 33, data: 80, ec: 20, align: [6, 26] },
+      { v: 5, size: 37, data: 108, ec: 26, align: [6, 30] },
+    ];
+    let cfg = CAP.slice(1).find(c => bytes.length + 2 <= c.data) || CAP[5];
+    const n = cfg.size;
+
+    const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+    let x = 1;
+    for (let i = 0; i < 255; i++) {
+      EXP[i] = x; EXP[i + 255] = x; LOG[x] = i;
+      x = (x << 1) ^ (x & 0x80 ? 0x11d : 0);
+    }
+    const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+    const rsPoly = (deg) => {
+      let p = [1];
+      for (let i = 0; i < deg; i++) {
+        const q = [1, EXP[i]], next = new Array(p.length + 1).fill(0);
+        for (let a = 0; a < p.length; a++)
+          for (let b = 0; b < q.length; b++) next[a + b] ^= gfMul(p[a], q[b]);
+        p = next;
+      }
+      return p;
+    };
+
+    const bits = [];
+    const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+    pushBits(0b0100, 4);
+    const maxBytes = Math.min(bytes.length, cfg.data - 2);
+    pushBits(maxBytes, 8);
+    for (let i = 0; i < maxBytes; i++) pushBits(bytes[i], 8);
+    const maxBits = cfg.data * 8;
+    pushBits(0, Math.min(4, maxBits - bits.length));
+    while (bits.length % 8 !== 0) bits.push(0);
+    const padBytes = [0xec, 0x11];
+    for (let pi = 0; bits.length < maxBits; pi++) pushBits(padBytes[pi % 2], 8);
+
+    const dataWords = [];
+    for (let i = 0; i < cfg.data; i++) {
+      let b = 0;
+      for (let j = 0; j < 8; j++) b = (b << 1) | bits[i * 8 + j];
+      dataWords.push(b);
+    }
+    const gen = rsPoly(cfg.ec);
+    const msg = dataWords.concat(new Array(cfg.ec).fill(0));
+    for (let i = 0; i < dataWords.length; i++) {
+      const coef = msg[i];
+      if (coef !== 0) for (let j = 0; j < gen.length; j++) msg[i + j] ^= gfMul(gen[j], coef);
+    }
+    const stream = [];
+    dataWords.concat(msg.slice(dataWords.length)).forEach(cw => {
+      for (let b = 7; b >= 0; b--) stream.push((cw >> b) & 1);
+    });
+
+    const mat = Array.from({ length: n }, () => new Int8Array(n).fill(0));
+    const isRes = Array.from({ length: n }, () => new Uint8Array(n));
+    const setMod = (r, c, v) => { mat[r][c] = v ? 1 : 0; isRes[r][c] = 1; };
+
+    const placeFinder = (r0, c0) => {
+      for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+        const rr = r0 + r, cc = c0 + c;
+        if (rr < 0 || rr >= n || cc < 0 || cc >= n) continue;
+        setMod(rr, cc, r >= 0 && r <= 6 && c >= 0 && c <= 6 && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4)));
+      }
+    };
+    placeFinder(0, 0); placeFinder(0, n - 7); placeFinder(n - 7, 0);
+    for (let i = 8; i < n - 8; i++) { setMod(6, i, i % 2 === 0); setMod(i, 6, i % 2 === 0); }
+    setMod(n - 8, 8, 1);
+    if (cfg.align.length === 2) {
+      const pos = cfg.align[1];
+      for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) setMod(pos + dr, pos + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+    }
+    for (let i = 0; i <= 8; i++) if (i !== 6) { isRes[8][i] = 1; isRes[i][8] = 1; }
+    for (let i = n - 8; i < n; i++) isRes[8][i] = 1;
+    for (let i = n - 7; i < n; i++) isRes[i][8] = 1;
+
+    let bitIdx = 0, dir = -1;
+    for (let right = n - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let step = 0; step < n; step++) {
+        const r = dir === -1 ? (n - 1 - step) : step;
+        for (let colOff = 0; colOff < 2; colOff++) {
+          const c = right - colOff;
+          if (isRes[r][c]) continue;
+          let v = bitIdx < stream.length ? stream[bitIdx++] : 0;
+          if ((r + c) % 2 === 0) v ^= 1;
+          mat[r][c] = v;
+        }
+      }
+      dir = -dir;
+    }
+
+    const fmt = 0x77c4;
+    for (let i = 0; i < 6; i++) { const b = (fmt >> (14 - i)) & 1; mat[8][i] = b; mat[n - 1 - i][8] = b; }
+    mat[8][7] = (fmt >> 8) & 1; mat[n - 7][8] = (fmt >> 8) & 1;
+    mat[8][8] = (fmt >> 7) & 1; mat[8][n - 8] = (fmt >> 7) & 1;
+    mat[7][8] = (fmt >> 6) & 1; mat[8][n - 7] = (fmt >> 6) & 1;
+    for (let i = 0; i < 6; i++) { const b = (fmt >> (5 - i)) & 1; mat[5 - i][8] = b; mat[8][n - 6 + i] = b; }
+
+    const ctx = canvas.getContext('2d');
+    const quiet = 3;
+    const scale = Math.floor(canvas.width / (n + quiet * 2));
+    const drawSize = scale * (n + quiet * 2);
+    const offset = Math.floor((canvas.width - drawSize) / 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#0f172a';
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (mat[r][c] === 1) ctx.fillRect(offset + (c + quiet) * scale, offset + (r + quiet) * scale, scale, scale);
+      }
+    }
+  }
+
+  function generateAccountQrCode() {
+    if (!state.currentUser || state.currentUser.role !== 'admin') {
+      toast('Only Admin can generate Direct Access QR Codes', 'error');
+      return;
+    }
+    const targetName = document.getElementById('selectAdminOtpUser')?.value || 'Mahi_Gajjar';
+    const userObj = findUser(targetName) || { username: targetName, role: 'guarded_operator' };
+    const compactPayload = JSON.stringify({
+      u: userObj.username,
+      r: userObj.role,
+      k: computeQrSig(userObj.username, userObj.role)
+    });
+    const qrToken = 'CYBER_QR:' + btoa(compactPayload);
+
+    const box = document.getElementById('adminQrOutputBox');
+    const canvas = document.getElementById('adminQrCanvas');
+    const outInput = document.getElementById('adminQrTokenOut');
+    if (box) box.style.display = 'flex';
+    if (outInput) outInput.value = qrToken;
+    if (canvas) drawQrToCanvas(canvas, qrToken);
+    toast(`Generated Direct Access QR Code for ${userObj.username}!`, 'success');
+  }
+
+  function copyAccountQrToken() {
+    const val = document.getElementById('adminQrTokenOut')?.value || '';
+    if (!val) return;
+    navigator.clipboard.writeText(val).then(() => toast('QR Access Pass token copied!', 'success')).catch(() => toast('Copy failed', 'error'));
+  }
+
+  function downloadAccountQr() {
+    const canvas = document.getElementById('adminQrCanvas');
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = 'CyberRelay-Access-QR.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    toast('QR Code PNG downloaded!', 'success');
   }
 
   function updateRadialGauge() {
@@ -11029,12 +11488,19 @@ const App = (() => {
     updateExtraTimeBankCustom,
     clearExtraTimeBankNow,
     setWidgetMetric,
+    setWidgetSize,
     openWidgetQuickFocus,
     closeWidgetQuickFocus,
     verifyLoginOtp,
     resendLoginOtp,
     revealOfflineOtpHint,
     cancelOtpLogin,
+    handleQrTokenLogin,
+    scanQrImageFile,
+    adminIssueUserOtp,
+    generateAccountQrCode,
+    copyAccountQrToken,
+    downloadAccountQr,
     // Live Console
     setConsoleFilter,
     toggleConsoleStreaming,

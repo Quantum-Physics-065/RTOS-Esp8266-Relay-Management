@@ -4377,32 +4377,97 @@ body,
 }
 
 /* ========================================================================= */
-/* 2. BIG WHITE EV LOGO, DUAL-START, EXTRA BANK & 4x4 WIDGET (REQ 2,4,5,7,9) */
+/* 2. OLA PEARL LOGO, COMPACT TIME PANEL, EXTRA BANK & 4x4/4x6 WIDGET        */
 /* ========================================================================= */
-.ev-white-logo {
-  background: #ffffff !important;
-  border: 2px solid rgba(16, 185, 129, 0.65) !important;
+.ev-ola-pearl {
+  background: linear-gradient(160deg, #eff3f8 0%, #d8dee6 100%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
   border-radius: 18px !important;
-  padding: 5px !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 18px rgba(0, 230, 118, 0.28) !important;
+  padding: 6px !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.9) !important;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.auth-logo-badge.ev-white-logo {
-  width: 74px !important;
-  height: 74px !important;
+.auth-logo-badge.ev-ola-pearl {
+  width: 68px !important;
+  height: 68px !important;
 }
 
-.brand-icon.ev-white-logo {
-  width: 46px !important;
-  height: 46px !important;
+.brand-icon.ev-ola-pearl {
+  width: 44px !important;
+  height: 44px !important;
 }
 
-.ev-white-logo svg {
+.ev-ola-pearl svg {
   width: 100% !important;
   height: 100% !important;
+}
+
+/* Compact Admin Time Grant Panel (Req 4) */
+.compact-time-panel {
+  padding: 10px 12px !important;
+  margin-top: 10px !important;
+}
+
+.compact-chips-grid {
+  display: grid !important;
+  grid-template-columns: repeat(6, 1fr) !important;
+  gap: 6px !important;
+}
+
+.compact-chips-grid .btn-extend-chip {
+  padding: 6px 4px !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  min-width: 0;
+}
+
+.compact-custom-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center;
+  gap: 6px !important;
+  margin-top: 8px !important;
+}
+
+.compact-num-in {
+  flex: 0 1 78px !important;
+  min-width: 64px !important;
+  padding: 7px 8px !important;
+  font-size: 0.78rem !important;
+}
+
+.compact-unit-sel {
+  flex: 0 1 76px !important;
+  min-width: 68px !important;
+  padding: 7px 6px !important;
+  font-size: 0.76rem !important;
+}
+
+.compact-reason-in {
+  flex: 1 1 120px !important;
+  min-width: 100px !important;
+  padding: 7px 10px !important;
+  font-size: 0.78rem !important;
+}
+
+.compact-apply-btn {
+  flex: 0 1 auto !important;
+  padding: 7px 14px !important;
+  font-size: 0.78rem !important;
+  white-space: nowrap !important;
+}
+
+@media (max-width: 560px) {
+  .compact-chips-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+  .compact-apply-btn {
+    width: 100%;
+    flex: 1 1 100% !important;
+  }
 }
 
 .dual-start-banner {
@@ -4492,7 +4557,7 @@ body,
   text-align: center;
 }
 
-/* 4x4 App Extension Widget Grid (Req 7) */
+/* 4x4 & 4x6 App Extension Widget Grid (Req 3) */
 .widget-4x4-card {
   border-color: rgba(16, 185, 129, 0.35) !important;
 }
@@ -4561,103 +4626,45 @@ body,
   padding: 6px 10px !important;
   font-size: 0.74rem !important;
   border-radius: 10px !important;
-  background: rgba(15, 23, 42, 0.65) !important;
+  background: rgba(15, 23, 42, 0.75) !important;
   color: var(--text-primary) !important;
   border: 1px solid rgba(255, 255, 255, 0.18) !important;
   max-width: 100%;
 }
 
 /* ========================================================================= */
-/* 3. MULTI-THEME ENGINE (REQ 6, 8)                                          */
-/* (Default Obsidian Amber theme remains untouched!)                         */
+/* 3. HARMONIOUS DARK BACKGROUNDS & THEME PALETTES (REQ 5)                   */
+/* (Default Obsidian Amber kept untouched; orbs hidden for crisp dark UI)    */
 /* ========================================================================= */
 .liquid-orbs-layer {
-  display: none;
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
+  display: none !important;
 }
 
-.liquid-orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(36px);
-  opacity: 0.72;
-  will-change: transform, border-radius;
-}
-
-.liquid-orb-1 {
-  width: 340px;
-  height: 340px;
-  top: -60px;
-  left: -40px;
-  background: radial-gradient(circle at 30% 30%, #38bdf8, #2563eb);
-  animation: floatOrb1 14s ease-in-out infinite alternate;
-}
-
-.liquid-orb-2 {
-  width: 380px;
-  height: 380px;
-  bottom: -70px;
-  right: -50px;
-  background: radial-gradient(circle at 35% 35%, #a855f7, #ec4899);
-  animation: floatOrb2 18s ease-in-out infinite alternate;
-}
-
-.liquid-orb-3 {
-  width: 280px;
-  height: 280px;
-  top: 38%;
-  left: 35%;
-  background: radial-gradient(circle at 40% 40%, #10b981, #06b6d4);
-  animation: floatOrb3 16s ease-in-out infinite alternate;
-}
-
-@keyframes floatOrb1 {
-  0% { transform: translate(0, 0) scale(1); border-radius: 50%; }
-  50% { transform: translate(45vw, 22vh) scale(1.18); border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; }
-  100% { transform: translate(18vw, 55vh) scale(0.95); border-radius: 55% 45% 40% 60%; }
-}
-
-@keyframes floatOrb2 {
-  0% { transform: translate(0, 0) scale(1); border-radius: 50%; }
-  50% { transform: translate(-42vw, -28vh) scale(1.22); border-radius: 58% 42% 37% 63% / 56% 41% 59% 44%; }
-  100% { transform: translate(-15vw, -55vh) scale(1.05); border-radius: 46% 54% 52% 48%; }
-}
-
-@keyframes floatOrb3 {
-  0% { transform: translate(-10vw, -10vh) scale(0.9); }
-  50% { transform: translate(22vw, 18vh) scale(1.25); }
-  100% { transform: translate(-24vw, 24vh) scale(1.02); }
-}
-
-/* THEME A: Full Transparent Glass — NO Background Circles, Clear Frosted Glass (Req 6) */
+/* THEME A: Full Transparent Glass — Crisp Deep Ink Backdrop + Frosted Ice Cyan Accents */
 body.theme-liquid-glass {
-  background: linear-gradient(160deg, rgba(6, 12, 24, 0.42) 0%, rgba(12, 20, 38, 0.36) 100%) !important;
+  background: #070b12 !important;
   --accent-cyan: #38bdf8;
-  --accent-amber: #60a5fa;
-  --border-subtle: rgba(255, 255, 255, 0.28);
+  --accent-amber: #7dd3fc;
+  --border-subtle: rgba(186, 230, 253, 0.24);
 }
 
-body.theme-liquid-glass .liquid-orbs-layer,
 body.theme-liquid-glass .ambient-glow {
   display: none !important;
 }
 
 body.theme-liquid-glass .glass-card,
 body.theme-liquid-glass .app-sidebar,
-body.theme-liquid-glass .main-top-bar,
 body.theme-liquid-glass .modal-card {
-  background: rgba(255, 255, 255, 0.06) !important;
-  backdrop-filter: blur(20px) saturate(165%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(165%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.28) !important;
-  box-shadow:
-    0 16px 36px rgba(0, 0, 0, 0.30),
-    inset 0 1px 1px rgba(255, 255, 255, 0.40) !important;
-  transition: transform 0.3s ease, background 0.3s ease !important;
+  background: rgba(15, 23, 42, 0.34) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+  border: 1px solid rgba(186, 230, 253, 0.26) !important;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+body.theme-liquid-glass .main-top-bar {
+  background: rgba(10, 16, 28, 0.88) !important;
+  border-bottom: 1px solid rgba(186, 230, 253, 0.26) !important;
 }
 
 body.theme-liquid-glass .hw-tile,
@@ -4665,82 +4672,48 @@ body.theme-liquid-glass .metric-box,
 body.theme-liquid-glass .clock-schedule-bar,
 body.theme-liquid-glass .w4-cell {
   background: rgba(255, 255, 255, 0.05) !important;
-  border-color: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(186, 230, 253, 0.18) !important;
 }
 
-body.theme-liquid-glass .main-top-bar {
-  background: rgba(12, 18, 32, 0.35) !important;
-}
-
-/* THEME B: Ola EV Hyper-Mint (Electric Mint + Cyan Orbs) */
+/* THEME B: Ola EV Pearl & Emerald (Deep Graphite + Emerald #00e676 + Ice Silver) */
 body.theme-ola-neon {
-  background: #030b09 !important;
-  --accent-cyan: #00f5a0;
-  --accent-amber: #00d9f5;
-  --border-glow: rgba(0, 245, 160, 0.35);
+  background: #080c0f !important;
+  --accent-cyan: #00e676;
+  --accent-amber: #38bdf8;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --border-subtle: rgba(0, 230, 118, 0.24);
 }
 
-body.theme-ola-neon .liquid-orbs-layer {
-  display: block;
+body.theme-ola-neon .glass-card,
+body.theme-ola-neon .app-sidebar,
+body.theme-ola-neon .modal-card {
+  background: rgba(14, 21, 26, 0.90) !important;
+  border-color: rgba(0, 230, 118, 0.26) !important;
 }
 
-body.theme-ola-neon .liquid-orb-1 {
-  background: radial-gradient(circle, #00f5a0, #059669);
-  opacity: 0.45;
+body.theme-ola-neon .main-top-bar {
+  background: rgba(10, 16, 20, 0.96) !important;
+  border-bottom: 1px solid rgba(0, 230, 118, 0.35) !important;
 }
 
-body.theme-ola-neon .liquid-orb-2 {
-  background: radial-gradient(circle, #00d9f5, #0284c7);
-  opacity: 0.42;
-}
-
-body.theme-ola-neon .liquid-orb-3 {
-  background: radial-gradient(circle, #34d399, #06b6d4);
-  opacity: 0.38;
-}
-
-body.theme-ola-neon .glass-card {
-  background: rgba(6, 20, 16, 0.65) !important;
-  backdrop-filter: blur(18px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
-  border-color: rgba(0, 245, 160, 0.28) !important;
-}
-
-/* THEME C: Midnight Prism (Fixed Header Button Contrast & Compositing — Req 8) */
+/* THEME C: Midnight Prism (Deep Obsidian Indigo + Lavender Purple + Cyan) */
 body.theme-midnight-violet {
-  background: #090514 !important;
+  background: #090612 !important;
   --accent-cyan: #c084fc;
-  --accent-amber: #f472b6;
+  --accent-amber: #38bdf8;
+  --border-subtle: rgba(192, 132, 252, 0.26);
 }
 
-body.theme-midnight-violet .liquid-orbs-layer {
-  display: block;
-}
-
-body.theme-midnight-violet .liquid-orb-1 {
-  background: radial-gradient(circle, #a855f7, #6d28d9);
-  opacity: 0.46;
-}
-
-body.theme-midnight-violet .liquid-orb-2 {
-  background: radial-gradient(circle, #ec4899, #be185d);
-  opacity: 0.40;
-}
-
-body.theme-midnight-violet .liquid-orb-3 {
-  background: radial-gradient(circle, #6366f1, #38bdf8);
-  opacity: 0.36;
-}
-
-body.theme-midnight-violet .glass-card {
-  background: rgba(20, 12, 38, 0.68) !important;
-  backdrop-filter: blur(18px) saturate(165%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
-  border-color: rgba(192, 132, 252, 0.32) !important;
+body.theme-midnight-violet .glass-card,
+body.theme-midnight-violet .app-sidebar,
+body.theme-midnight-violet .modal-card {
+  background: rgba(18, 12, 34, 0.88) !important;
+  border-color: rgba(192, 132, 252, 0.30) !important;
 }
 
 body.theme-midnight-violet .main-top-bar {
-  background: rgba(18, 10, 36, 0.96) !important;
+  background: rgba(14, 9, 28, 0.96) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border-bottom: 1px solid rgba(192, 132, 252, 0.45) !important;
@@ -4764,32 +4737,28 @@ body.theme-midnight-violet .mode-btn:not(.state-connecting):not(.state-connected
   color: #e9d5ff !important;
 }
 
-/* THEME D: Hacker Terminal / Matrix Cyber Grid (Req 8) */
+/* THEME D: Hacker Terminal / Matrix Cyber Grid */
 body.theme-hacker {
   background-color: #020602 !important;
   background-image:
-    linear-gradient(rgba(0, 255, 65, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 255, 65, 0.06) 1px, transparent 1px) !important;
+    linear-gradient(rgba(0, 255, 65, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 65, 0.05) 1px, transparent 1px) !important;
   background-size: 24px 24px !important;
   --accent-cyan: #00ff41;
   --accent-amber: #22c55e;
   --text-primary: #dcfce7;
   --text-secondary: #86efac;
   --text-muted: #4ade80;
-  --border-subtle: rgba(0, 255, 65, 0.32);
+  --border-subtle: rgba(0, 255, 65, 0.30);
   font-family: var(--font-mono) !important;
-}
-
-body.theme-hacker .liquid-orbs-layer {
-  display: none !important;
 }
 
 body.theme-hacker .glass-card,
 body.theme-hacker .app-sidebar,
 body.theme-hacker .modal-card {
-  background: rgba(2, 14, 5, 0.90) !important;
-  border: 1px solid rgba(0, 255, 65, 0.42) !important;
-  box-shadow: 0 0 22px rgba(0, 255, 65, 0.14), inset 0 0 12px rgba(0, 255, 65, 0.06) !important;
+  background: rgba(2, 14, 5, 0.92) !important;
+  border: 1px solid rgba(0, 255, 65, 0.38) !important;
+  box-shadow: 0 0 22px rgba(0, 255, 65, 0.12), inset 0 0 12px rgba(0, 255, 65, 0.05) !important;
   backdrop-filter: none !important;
 }
 
@@ -4807,7 +4776,7 @@ body.theme-hacker .w4-cell,
 body.theme-hacker .hw-tile,
 body.theme-hacker .metric-box {
   background: rgba(0, 24, 8, 0.92) !important;
-  border-color: rgba(0, 255, 65, 0.45) !important;
+  border-color: rgba(0, 255, 65, 0.42) !important;
   color: #4ade80 !important;
 }
 
@@ -4815,13 +4784,14 @@ body.theme-hacker .digital-clock,
 body.theme-hacker .extra-bank-timer,
 body.theme-hacker .w4-val {
   color: #00ff41 !important;
-  text-shadow: 0 0 12px rgba(0, 255, 65, 0.65) !important;
+  text-shadow: 0 0 12px rgba(0, 255, 65, 0.6) !important;
 }
 
-body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-connecting) {
-  border-color: rgba(0, 255, 65, 0.5) !important;
+body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-connecting):not(.state-connected) {
+  border-color: rgba(0, 255, 65, 0.48) !important;
   color: #dcfce7 !important;
 }
+
 
 
 
