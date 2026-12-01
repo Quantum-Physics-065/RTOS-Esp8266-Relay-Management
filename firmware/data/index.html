@@ -3670,6 +3670,77 @@ textarea,
   background: #dc2626 !important;
 }
 
+/* Time Sync Wait Banner & Live Clock/Schedule Bar */
+.time-sync-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(37, 99, 235, 0.32));
+  border: 1px solid rgba(96, 165, 250, 0.5);
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.time-sync-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.time-sync-icon {
+  font-size: 24px;
+}
+
+.time-sync-left strong {
+  color: #bfdbfe;
+  font-size: 0.92rem;
+}
+
+.time-sync-left p {
+  color: #93c5fd;
+  font-size: 0.78rem;
+  margin: 2px 0 0 0;
+}
+
+.clock-schedule-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.cs-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cs-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.cs-item strong {
+  font-size: 0.82rem;
+  color: #e2e8f0;
+}
+
+.extra-time-panel {
+  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  background: rgba(245, 158, 11, 0.08) !important;
+  margin-top: 14px;
+}
+
 
 
 
@@ -4060,6 +4131,77 @@ textarea,
 
 .btn-silence:hover {
   background: #dc2626 !important;
+}
+
+/* Time Sync Wait Banner & Live Clock/Schedule Bar */
+.time-sync-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(37, 99, 235, 0.32));
+  border: 1px solid rgba(96, 165, 250, 0.5);
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.time-sync-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.time-sync-icon {
+  font-size: 24px;
+}
+
+.time-sync-left strong {
+  color: #bfdbfe;
+  font-size: 0.92rem;
+}
+
+.time-sync-left p {
+  color: #93c5fd;
+  font-size: 0.78rem;
+  margin: 2px 0 0 0;
+}
+
+.clock-schedule-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.cs-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cs-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.cs-item strong {
+  font-size: 0.82rem;
+  color: #e2e8f0;
+}
+
+.extra-time-panel {
+  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  background: rgba(245, 158, 11, 0.08) !important;
+  margin-top: 14px;
 }
 
 
@@ -4545,12 +4687,24 @@ textarea,
             </div>
           </div>
 
-          <!-- Cooldown Tamper Siren Warning Banner -->
+          <!-- Date & Time Sync Wait Banner (Req 1, 2, 3) -->
+          <div id="timeSyncBanner" class="time-sync-banner" style="display: none;">
+            <div class="time-sync-left">
+              <span class="time-sync-icon">🕒</span>
+              <div>
+                <strong>ESP8266 Waiting for Phone Date &amp; Time Sync</strong>
+                <p id="timeSyncSubText">Tap to push your phone's real date &amp; time so the Sunday-to-Sunday schedule &amp; power-loss timer calculate accurately.</p>
+              </div>
+            </div>
+            <button type="button" class="glass-button btn-primary" onclick="App.syncPhoneTimeToEsp(true)">Sync Date &amp; Time Now</button>
+          </div>
+
+          <!-- Cooldown Suspicious Touch 30s Siren Warning Banner (Req 4) -->
           <div id="sirenAlertBanner" class="siren-alert-banner" style="display: none;">
             <div class="siren-alert-icon">🚨</div>
             <div class="siren-alert-info">
-              <strong id="sirenAlertTitle">COOLDOWN TAMPER ALARM ACTIVE!</strong>
-              <p id="sirenAlertText">Touch switch was pressed during Days Cooldown! 1-Minute high/low siren active on ESP8266 D8 buzzer.</p>
+              <strong id="sirenAlertTitle">SUSPICIOUS ACTIVITY: 30s SIREN ACTIVE!</strong>
+              <p id="sirenAlertText">Unauthorized touch detected on D2 during cooldown! 30-second alarm active &amp; broadcast to all connected phones.</p>
             </div>
             <button type="button" class="glass-button btn-silence" onclick="App.silenceSiren()">Silence Siren</button>
           </div>
@@ -4564,6 +4718,22 @@ textarea,
               <div id="sysStateBadge" class="state-badge badge-idle">
                 <span class="state-icon">●</span>
                 <span id="sysStateText">IDLE / READY</span>
+              </div>
+            </div>
+
+            <!-- Live Clock & Sunday-to-Sunday Schedule Summary Bar (Req 1, 2, 3) -->
+            <div class="clock-schedule-bar">
+              <div class="cs-item">
+                <span class="cs-label">ESP REAL CLOCK</span>
+                <strong id="espClockDisplay">Waiting Phone Sync...</strong>
+              </div>
+              <div class="cs-item">
+                <span class="cs-label">WEEKLY SCHEDULE</span>
+                <strong id="espScheduleRule">Sunday → Sunday (7d)</strong>
+              </div>
+              <div class="cs-item cs-note-item">
+                <span class="cs-label">SCHEDULE STATUS / TARGET</span>
+                <strong id="espScheduleNote">Syncing with controller...</strong>
               </div>
             </div>
 
@@ -4677,6 +4847,35 @@ textarea,
               </button>
             </div>
 
+            <!-- ADMIN FEATURE: TEMPORARY EXTRA TIME GRANT (3-5H OUT-OF-BATTERY OVERRIDE, REQ 7) -->
+            <div id="adminExtraTimePanel" class="extend-timer-panel extra-time-panel">
+              <div class="extend-header">
+                <span class="extend-title">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="7" width="18" height="10" rx="2" />
+                    <line x1="22" y1="11" x2="22" y2="13" />
+                    <path d="M10 10l-2 2h4l-2 2" />
+                  </svg>
+                  <span>Admin Emergency Extra Time (Out of Battery)</span>
+                </span>
+                <span class="badge-single-use">Logged to ESP</span>
+              </div>
+              <p class="card-subtext" style="margin-bottom: 10px;">
+                If battery runs out during cooldown, Admin can grant temporary extra time (<strong>3 to 5 hours</strong>).
+                Logged in ESP LittleFS for the Month-End Brief Compliance Report.
+              </p>
+              <div class="extend-chips-grid">
+                <button type="button" class="btn-extend-chip" onclick="App.grantExtraTime(180)">+3 Hours</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantExtraTime(240)">+4 Hours</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantExtraTime(300)">+5 Hours</button>
+              </div>
+              <div class="extend-custom-row" style="margin-top: 8px;">
+                <input type="number" id="inputExtraHours" placeholder="Custom Hours (3 - 5h)" min="1" max="12" step="0.5" value="3.5">
+                <input type="text" id="inputExtraReason" placeholder="Reason (e.g. Battery Low)" value="Out of Battery Emergency">
+                <button type="button" class="glass-button btn-warning" onclick="App.grantExtraTimeCustom()">Grant Extra Time</button>
+              </div>
+            </div>
+
             <!-- ADMIN FEATURE: EXTEND ACTIVE RUNNING RELAY TIMER -->
             <div id="adminExtendPanel" class="extend-timer-panel">
               <div class="extend-header">
@@ -4758,16 +4957,28 @@ textarea,
                   </div>
                 </div>
                 <div class="slider-wrapper">
-                  <input type="range" id="lockoutDaysSlider" min="1" max="30" step="0.5" value="6"
+                  <input type="range" id="lockoutDaysSlider" min="1" max="30" step="0.5" value="7"
                     oninput="App.onTimerInput('lockout')">
                   <div class="slider-ticks">
                     <span>1d</span>
                     <span>5d</span>
-                    <span class="highlight">6d - 7d (Target)</span>
+                    <span class="highlight">7d (Sun→Sun)</span>
                     <span>14d</span>
                     <span>30d</span>
                   </div>
                 </div>
+              </div>
+
+              <!-- Fixed Sunday-to-Sunday Schedule Toggle -->
+              <div class="control-box" style="padding: 12px 14px;">
+                <label class="custom-checkbox-label">
+                  <input type="checkbox" id="checkSundaySchedule" checked>
+                  <span class="checkbox-custom"></span>
+                  <span class="checkbox-text">
+                    <strong>Fixed Weekly Schedule (Sunday → Sunday)</strong>
+                    <span class="checkbox-subtext">On power recovery (e.g. Friday), automatically subtracts elapsed days until Sunday.</span>
+                  </span>
+                </label>
               </div>
 
               <button id="btnSaveConfig" class="glass-button btn-primary w-full" type="button"
@@ -4844,6 +5055,73 @@ textarea,
               </div>
             </div>
           </div>
+
+          <!-- Month-End Brief Compliance Report & Extra Time Audit Log (Req 7) -->
+          <div class="grid-card glass-card" style="margin-top: 20px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">MONTH-END COMPLIANCE BRIEF REPORT</span>
+                <h2>Schedule Adherence &amp; Extra Time Audit</h2>
+              </div>
+              <span class="state-badge badge-active" id="complianceBadge">SCHEDULE FOLLOWED</span>
+            </div>
+
+            <div class="analytics-metrics-grid">
+              <div class="metric-box">
+                <span class="eyebrow">EXTRA TIME GRANTS</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="anExtraGrantsCount">0</span>
+                  <span class="metric-unit">times</span>
+                </div>
+                <span class="metric-label">This Month Overrides</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="eyebrow">EXTRA TIME TOTAL</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="anExtraTotalHours">0.0</span>
+                  <span class="metric-unit">hours</span>
+                </div>
+                <span class="metric-label">3–5h Battery Grants</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="eyebrow">SUSPICIOUS TOUCHES</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="anSuspiciousTouchCount">0</span>
+                  <span class="metric-unit">alerts</span>
+                </div>
+                <span class="metric-label">30s Cooldown Sirens</span>
+              </div>
+            </div>
+
+            <div class="console-key-banner" style="margin-top: 14px;" id="lastMonthReportBox">
+              <div class="key-banner-icon">📄</div>
+              <div class="key-banner-content">
+                <div class="key-banner-title">Brief Report (<span id="briefReportMonthLabel">Current &amp; Previous Month</span>)</div>
+                <div class="key-banner-sub" id="briefReportSummaryText">
+                  Calculating schedule compliance from ESP8266 storage...
+                </div>
+              </div>
+              <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 6px 12px;" onclick="App.copyBriefReport()">📋 Copy Brief Report</button>
+            </div>
+
+            <div class="user-table-wrap" style="margin-top: 14px;">
+              <table class="user-table">
+                <thead>
+                  <tr>
+                    <th>Date &amp; Time</th>
+                    <th>Extra Duration</th>
+                    <th>Reason</th>
+                    <th>Approved By</th>
+                  </tr>
+                </thead>
+                <tbody id="extraTimeLogsBody">
+                  <tr><td colspan="4" style="color:var(--text-muted); text-align:center;">No extra time grants logged in ESP8266 storage. Strict schedule followed.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </section>
 
         <!-- =================================================================== -->
@@ -4889,7 +5167,7 @@ textarea,
           <div class="grid-card glass-card">
             <div class="card-header">
               <div class="card-title-group">
-                <span class="eyebrow">FIREBASE WORLDWIDE CLOUD</span>
+                <span class="eyebrow">WORLDWIDE CLOUD (MQTT + FIREBASE + NTFY)</span>
                 <h2>Cloud Stream &amp; Controller Logs</h2>
               </div>
               <span class="info-badge" id="cloudSyncStatusBadge">Connected</span>
@@ -4899,9 +5177,12 @@ textarea,
               <!-- Target and Node details -->
               <div class="cloud-target-box">
                 <div>
-                  <span class="eyebrow">ACTIVE FIREBASE ENDPOINT</span>
+                  <span class="eyebrow">ACTIVE CLOUD TRANSPORT</span>
                   <div class="cloud-target-url" id="lblFirebaseTarget">
-                    https://cyber-relay-rtos-default-rtdb.firebaseio.com/esp8266_relay</div>
+                    MQTT Worldwide: wss://broker.hivemq.com:8884/mqtt (Topic: cyberrelay/yash_gajjar_8266)</div>
+                  <div style="font-size:0.72rem; color:var(--text-muted); margin-top:4px;">
+                    Multi-Phone Push Alert Topic: <code id="lblNtfyTopic">https://ntfy.sh/cyberrelay_yash_8266_alerts</code>
+                  </div>
                 </div>
                 <div style="display:flex; gap:8px;">
                   <button type="button" class="glass-button btn-secondary" onclick="App.testCloudConnection()">Test
@@ -5318,6 +5599,22 @@ textarea,
         </div>
         <form onsubmit="event.preventDefault(); App.saveCloudSettings();">
           <div class="form-group">
+            <label for="cfgCloudProvider">Worldwide Cloud Engine</label>
+            <select id="cfgCloudProvider" class="custom-select">
+              <option value="mqtt" selected>Alternate MQTT Worldwide (HiveMQ / EMQX Zero-Config - Recommended)</option>
+              <option value="auto">Auto Dual Cloud (MQTT Primary + Firebase Backup)</option>
+              <option value="firebase">Firebase Realtime Database Only</option>
+            </select>
+            <span class="field-hint">MQTT works out-of-the-box without Firebase Console database setup!</span>
+          </div>
+
+          <div class="form-group">
+            <label for="cfgMqttTopic">MQTT Topic Prefix &amp; Multi-Phone Push</label>
+            <input type="text" id="cfgMqttTopic" value="cyberrelay/yash_gajjar_8266" required>
+            <span class="field-hint">Shared channel between ESP8266 and all phones (alerts on ntfy.sh/cyberrelay_yash_8266_alerts)</span>
+          </div>
+
+          <div class="form-group">
             <label for="cfgFirebaseHost">Firebase Realtime Database Host URL</label>
             <input type="text" id="cfgFirebaseHost" placeholder="e.g. cyber-relay-rtos-default-rtdb-default-rtdb.firebaseio.com"
               required>
@@ -5670,8 +5967,11 @@ const App = (() => {
       historyIndex: -1
     },
 
-    // Network Endpoints
+    // Network Endpoints & Cloud Engine
     espHost: 'http://192.168.4.1',
+    cloudProvider: 'mqtt', // 'mqtt' (zero-config default), 'auto', or 'firebase'
+    mqttTopicPrefix: 'cyberrelay/yash_gajjar_8266',
+    ntfyTopic: 'cyberrelay_yash_8266_alerts',
     firebaseHost: 'cyber-relay-rtos-default-rtdb.firebaseio.com',
     firebaseAuth: '',
 
@@ -5684,23 +5984,47 @@ const App = (() => {
       onRemainingSec: 0,
       totalOnSec: 8 * 3600,
       lockoutRemainingSec: 0,
-      totalLockoutSec: 6 * 86400,
-      uptimeSeconds: 0
+      totalLockoutSec: 7 * 86400,
+      uptimeSeconds: 0,
+      timeSynced: false,
+      waitingForTimeSync: true,
+      currentEpoch: 0,
+      currentDateStr: 'Waiting Phone Sync...',
+      dayOfWeek: 'Waiting Sync',
+      sundayScheduleEnabled: true,
+      targetEndDateStr: 'Pending Sync',
+      isExtraTimeSession: false,
+      scheduleNote: 'Waiting for phone date & time sync',
+      sirenActive: false,
+      sirenRemainingSec: 0,
+      tamperAlert: false,
+      mqttConnected: false,
+      mqttBroker: 'broker.hivemq.com'
     },
 
-    // Monthly Analytics (User 3 Requirement)
+    // Monthly Analytics & Month-End Brief Report
     analytics: {
-      month: 'November 2026',
-      totalOnHours: 48.5,
-      totalOffHours: 240.2,
-      totalCycles: 6,
-      dutyPercent: 16.8
+      month: 'December 2026',
+      totalOnHours: 0,
+      totalOffHours: 0,
+      totalCycles: 0,
+      dutyPercent: 0,
+      extraTimeGrantsCount: 0,
+      extraTimeTotalMinutes: 0,
+      suspiciousTouchCount: 0,
+      scheduleFollowed: true,
+      lastMonthYear: 'November 2026',
+      lastMonthExtraCount: 0,
+      lastMonthExtraMinutes: 0,
+      lastMonthCycles: 0,
+      lastMonthFollowed: true
     },
+    extraTimeLogs: [],
 
     // Timer Calibration Config
     config: {
       onHours: 8.0,
-      lockoutDays: 8.0
+      lockoutDays: 7.0
     },
 
     // Dynamic Multi-Relay Channels & Pin Bindings
@@ -5900,11 +6224,15 @@ const App = (() => {
       }
     } catch (ignored) { }
 
-    // Load preferred connection mode
+    // Load preferred connection mode & alternate MQTT settings
     const savedMode = localStorage.getItem('cyberrelay_conn_mode');
     if (savedMode === 'cloud' || savedMode === 'local') {
       state.connectionMode = savedMode;
     }
+    const savedProvider = localStorage.getItem('cyberrelay_cloud_provider');
+    if (savedProvider) state.cloudProvider = savedProvider;
+    const savedTopic = localStorage.getItem('cyberrelay_mqtt_topic');
+    if (savedTopic) state.mqttTopicPrefix = savedTopic;
   }
 
   function loadCustomUsers() {
@@ -6201,10 +6529,12 @@ const App = (() => {
     updateConnectionModeButtons();
 
     if (mode === 'cloud') {
-      toast('Switched to Worldwide Firebase Cloud Mode', 'info');
+      toast('Switched to Worldwide Cloud (MQTT + Firebase)', 'info');
       const ft = document.getElementById('ftCloudStatus');
-      if (ft) ft.textContent = 'Firebase Cloud Active';
+      if (ft) ft.textContent = 'Worldwide Cloud Active';
+      connectMqttCloud();
     } else {
+      disconnectMqttCloud();
       toast(`Switched to Local AP Mode (${state.espHost})`, 'info');
       const ft = document.getElementById('ftCloudStatus');
       if (ft) ft.textContent = 'Local AP Active';
@@ -6228,6 +6558,9 @@ const App = (() => {
   }
 
   function startPolling() {
+    if (state.connectionMode === 'cloud') {
+      connectMqttCloud();
+    }
     fetchStatus();
     if (state.pollInterval) clearInterval(state.pollInterval);
     state.pollInterval = setInterval(fetchStatus, 1500);
@@ -6240,7 +6573,14 @@ const App = (() => {
     }
 
     if (state.connectionMode === 'cloud') {
-      await fetchFirebaseTelemetry();
+      if (state.cloudProvider === 'mqtt' || state.cloudProvider === 'auto') {
+        if (!mqttState.ws || mqttState.ws.readyState === WebSocket.CLOSED) {
+          connectMqttCloud();
+        }
+      }
+      if (state.cloudProvider === 'firebase' || (state.cloudProvider === 'auto' && !mqttState.connected)) {
+        await fetchFirebaseTelemetry();
+      }
     } else {
       await fetchLocalEspStatus();
     }
@@ -6582,7 +6922,295 @@ const App = (() => {
     }
   }
 
-  // 2. Fetch from Firebase Realtime Cloud Database (Worldwide)
+  // ---------------------------------------------------------------------------
+  // 2A. ALTERNATE ZERO-CONFIG WORLDWIDE MQTT CLOUD (OVER WEBSOCKETS)
+  // ---------------------------------------------------------------------------
+  const MQTT_WS_ENDPOINTS = [
+    'wss://broker.hivemq.com:8884/mqtt',
+    'wss://broker.emqx.io:8084/mqtt'
+  ];
+
+  const mqttState = {
+    ws: null,
+    connected: false,
+    connecting: false,
+    brokerIdx: 0,
+    rxBuffer: new Uint8Array(0),
+    pingTimer: null,
+    lastConnectAttempt: 0,
+    pendingCmdQueue: [],
+    lastAlertEpoch: 0
+  };
+
+  function mqttStrBytes(str) {
+    const enc = new TextEncoder().encode(str);
+    const out = new Uint8Array(2 + enc.length);
+    out[0] = (enc.length >> 8) & 0xFF;
+    out[1] = enc.length & 0xFF;
+    out.set(enc, 2);
+    return out;
+  }
+
+  function mqttRemLenBytes(len) {
+    const arr = [];
+    let x = len;
+    do {
+      let d = x % 128;
+      x = Math.floor(x / 128);
+      if (x > 0) d |= 0x80;
+      arr.push(d);
+    } while (x > 0);
+    return new Uint8Array(arr);
+  }
+
+  function mqttBuildConnectPkt(clientId) {
+    const proto = mqttStrBytes('MQTT');
+    const flagsAndKeepalive = new Uint8Array([0x04, 0x02, 0x00, 45]); // 3.1.1, Clean, 45s
+    const cid = mqttStrBytes(clientId);
+    const remLen = proto.length + flagsAndKeepalive.length + cid.length;
+    const rl = mqttRemLenBytes(remLen);
+    const pkt = new Uint8Array(1 + rl.length + remLen);
+    let o = 0;
+    pkt[o++] = 0x10;
+    pkt.set(rl, o); o += rl.length;
+    pkt.set(proto, o); o += proto.length;
+    pkt.set(flagsAndKeepalive, o); o += flagsAndKeepalive.length;
+    pkt.set(cid, o);
+    return pkt;
+  }
+
+  function mqttBuildSubscribePkt(pktId, topics) {
+    const parts = [new Uint8Array([(pktId >> 8) & 0xFF, pktId & 0xFF])];
+    let remLen = 2;
+    topics.forEach(t => {
+      const tb = mqttStrBytes(t);
+      parts.push(tb);
+      parts.push(new Uint8Array([0x00]));
+      remLen += tb.length + 1;
+    });
+    const rl = mqttRemLenBytes(remLen);
+    const pkt = new Uint8Array(1 + rl.length + remLen);
+    let o = 0;
+    pkt[o++] = 0x82;
+    pkt.set(rl, o); o += rl.length;
+    parts.forEach(p => { pkt.set(p, o); o += p.length; });
+    return pkt;
+  }
+
+  function mqttBuildPublishPkt(topic, payloadStr, retain = false) {
+    const tb = mqttStrBytes(topic);
+    const pb = new TextEncoder().encode(payloadStr);
+    const remLen = tb.length + pb.length;
+    const rl = mqttRemLenBytes(remLen);
+    const pkt = new Uint8Array(1 + rl.length + remLen);
+    let o = 0;
+    pkt[o++] = 0x30 | (retain ? 0x01 : 0x00);
+    pkt.set(rl, o); o += rl.length;
+    pkt.set(tb, o); o += tb.length;
+    pkt.set(pb, o);
+    return pkt;
+  }
+
+  function disconnectMqttCloud() {
+    if (mqttState.pingTimer) {
+      clearInterval(mqttState.pingTimer);
+      mqttState.pingTimer = null;
+    }
+    if (mqttState.ws) {
+      try { mqttState.ws.close(); } catch (ignored) { }
+      mqttState.ws = null;
+    }
+    mqttState.connected = false;
+    mqttState.connecting = false;
+  }
+
+  function connectMqttCloud() {
+    if (state.connectionMode !== 'cloud') return;
+    if (state.cloudProvider === 'firebase') return;
+    const now = Date.now();
+    if (mqttState.connecting || (now - mqttState.lastConnectAttempt < 3500)) return;
+    if (mqttState.ws && (mqttState.ws.readyState === WebSocket.OPEN || mqttState.ws.readyState === WebSocket.CONNECTING)) return;
+
+    mqttState.lastConnectAttempt = now;
+    mqttState.connecting = true;
+    mqttState.rxBuffer = new Uint8Array(0);
+
+    const url = MQTT_WS_ENDPOINTS[mqttState.brokerIdx % MQTT_WS_ENDPOINTS.length];
+    const clientId = 'cyberrelay_app_' + Math.random().toString(36).substring(2, 10);
+    logConsole('FIREBASE', `Connecting Worldwide MQTT Cloud: ${url}...`);
+
+    try {
+      const ws = new WebSocket(url, 'mqtt');
+      ws.binaryType = 'arraybuffer';
+      mqttState.ws = ws;
+
+      ws.onopen = () => {
+        mqttState.connecting = false;
+        ws.send(mqttBuildConnectPkt(clientId));
+      };
+
+      ws.onmessage = (evt) => {
+        if (!(evt.data instanceof ArrayBuffer)) return;
+        const incoming = new Uint8Array(evt.data);
+        const merged = new Uint8Array(mqttState.rxBuffer.length + incoming.length);
+        merged.set(mqttState.rxBuffer);
+        merged.set(incoming, mqttState.rxBuffer.length);
+        mqttState.rxBuffer = merged;
+        parseMqttBuffer();
+      };
+
+      ws.onerror = () => {
+        mqttState.connecting = false;
+        mqttState.connected = false;
+        mqttState.brokerIdx++;
+        handleConnectionFailure(new Error('MQTT socket error'), 'Worldwide Cloud');
+      };
+
+      ws.onclose = () => {
+        mqttState.connecting = false;
+        mqttState.connected = false;
+        if (mqttState.pingTimer) {
+          clearInterval(mqttState.pingTimer);
+          mqttState.pingTimer = null;
+        }
+      };
+    } catch (e) {
+      mqttState.connecting = false;
+      mqttState.brokerIdx++;
+      logConsole('ERR', `MQTT WS init error: ${e.message}`);
+    }
+  }
+
+  function parseMqttBuffer() {
+    let buf = mqttState.rxBuffer;
+    while (buf.length >= 2) {
+      let mult = 1, remLen = 0, idx = 1, hasMore = true;
+      while (hasMore) {
+        if (idx >= buf.length) { mqttState.rxBuffer = buf; return; }
+        const b = buf[idx++];
+        remLen += (b & 0x7F) * mult;
+        mult *= 128;
+        hasMore = (b & 0x80) !== 0;
+        if (idx > 5) { mqttState.rxBuffer = new Uint8Array(0); return; }
+      }
+      const totalLen = idx + remLen;
+      if (buf.length < totalLen) { mqttState.rxBuffer = buf; return; }
+
+      const pktType = buf[0] & 0xF0;
+      const body = buf.slice(idx, totalLen);
+      buf = buf.slice(totalLen);
+
+      if (pktType === 0x20 && body.length >= 2 && body[1] === 0) {
+        // CONNACK OK!
+        mqttState.connected = true;
+        state.connected = true;
+        state.consecutiveErrors = 0;
+        hideConnNotice();
+        const prefix = state.mqttTopicPrefix || 'cyberrelay/yash_gajjar_8266';
+        mqttState.ws.send(mqttBuildSubscribePkt(1, [`${prefix}/telemetry`, `${prefix}/alerts`]));
+        if (mqttState.pingTimer) clearInterval(mqttState.pingTimer);
+        mqttState.pingTimer = setInterval(() => {
+          if (mqttState.ws && mqttState.ws.readyState === WebSocket.OPEN) {
+            mqttState.ws.send(new Uint8Array([0xC0, 0x00]));
+          }
+        }, 20000);
+        logConsole('FIREBASE', `MQTT Worldwide Cloud ONLINE (${MQTT_WS_ENDPOINTS[mqttState.brokerIdx % MQTT_WS_ENDPOINTS.length]})`);
+        while (mqttState.pendingCmdQueue.length > 0) {
+          const item = mqttState.pendingCmdQueue.shift();
+          mqttPublishCommand(item.actionName, item.extraParams);
+        }
+        updateUI();
+      } else if (pktType === 0x30 && body.length >= 2) {
+        const tLen = (body[0] << 8) | body[1];
+        let pOffset = 2 + tLen;
+        const topic = new TextDecoder().decode(body.slice(2, pOffset));
+        const qos = (pktType >> 1) & 0x03;
+        if (qos > 0) pOffset += 2;
+        const msgStr = new TextDecoder().decode(body.slice(pOffset));
+        handleMqttMessage(topic, msgStr);
+      }
+    }
+    mqttState.rxBuffer = buf;
+  }
+
+  function handleMqttMessage(topic, msgStr) {
+    try {
+      const data = JSON.parse(msgStr);
+      const t0 = Date.now();
+      if (topic.endsWith('/alerts')) {
+        handleSuspiciousTouchAlert(data);
+        return;
+      }
+      if (topic.endsWith('/telemetry')) {
+        state.pingMs = 35;
+        if (data.wifiRssi !== undefined && data.wifiRssi !== 0) state.wifiRssi = data.wifiRssi;
+        applyTelemetryData(data);
+        state.connected = true;
+        state.consecutiveErrors = 0;
+        hideConnNotice();
+        updateUI();
+      }
+    } catch (e) {
+      logConsole('ERR', `MQTT parse error on ${topic}: ${e.message}`);
+    }
+  }
+
+  function mqttPublishCommand(actionName, extraParams) {
+    if (!mqttState.ws || mqttState.ws.readyState !== WebSocket.OPEN || !mqttState.connected) {
+      mqttState.pendingCmdQueue.push({ actionName, extraParams });
+      connectMqttCloud();
+      return false;
+    }
+    const prefix = state.mqttTopicPrefix || 'cyberrelay/yash_gajjar_8266';
+    const commandPayload = {
+      action: actionName,
+      requestedBy: state.currentUser ? state.currentUser.username : 'APP_USER',
+      userRole: state.currentUser ? state.currentUser.role : '',
+      oneTimeToken: state.oneTimeToken || '',
+      timestamp: Math.floor(Date.now() / 1000),
+      ...(extraParams || {})
+    };
+    mqttState.ws.send(mqttBuildPublishPkt(`${prefix}/cmd`, JSON.stringify(commandPayload), false));
+    logCloudEvent('CMD', `MQTT PUB ${prefix}/cmd -> ${actionName}`);
+    return true;
+  }
+
+  function handleSuspiciousTouchAlert(alertData) {
+    const epoch = alertData.epoch || Date.now();
+    if (epoch === mqttState.lastAlertEpoch) return;
+    mqttState.lastAlertEpoch = epoch;
+    const msg = alertData.message || 'SUSPICIOUS ACTIVITY: Unauthorized D2 Touch during Cooldown! 30s Siren activated!';
+    state.system.sirenActive = true;
+    state.system.tamperAlert = true;
+    state.system.sirenRemainingSec = alertData.sirenRemainingSec || 30;
+    pushNotification('🚨', 'SUSPICIOUS TOUCH ALERT (30s Siren)', msg);
+    toast('🚨 ' + msg, 'error');
+    vibrate([250, 100, 250, 100, 250]);
+    playBrowserAlertTone();
+    updateUI();
+  }
+
+  function playBrowserAlertTone() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      for (let i = 0; i < 4; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(i % 2 === 0 ? 1800 : 1100, ctx.currentTime + i * 0.18);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime + i * 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.18 + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.18);
+        osc.stop(ctx.currentTime + i * 0.18 + 0.17);
+      }
+    } catch (ignored) { }
+  }
+
+  // 2B. Fetch from Firebase Realtime Cloud Database (Backup/Optional)
   async function fetchFirebaseTelemetry() {
     let host = state.firebaseHost.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
     let url = `https://${host}/esp8266_relay/telemetry.json`;
@@ -6647,9 +7275,9 @@ const App = (() => {
     const text = document.getElementById('connNoticeText');
     if (banner && text) {
       if (state.connectionMode === 'local') {
-        text.textContent = `Connecting to ESP8266 (${state.espHost})... Not connected to Wi-Fi 'CYBER-RELAY-HUB'?`;
+        text.textContent = `Connecting to ESP8266 (${state.espHost})... Not connected to Wi-Fi 'Xenithra_Tech_Wifi'?`;
       } else {
-        text.textContent = `Connecting to Firebase Cloud (${state.firebaseHost})... Check internet connection.`;
+        text.textContent = `Connecting to Worldwide Cloud (MQTT ${state.system.mqttBroker || 'broker.hivemq.com'})... Check internet connection.`;
       }
       banner.classList.remove('hidden');
     }
@@ -6664,7 +7292,40 @@ const App = (() => {
     hideConnNotice();
   }
 
-  // Apply parsed telemetry from ESP or Firebase
+  // Push Phone's real Date & Time to ESP8266 (Req 1, 2, 3)
+  let lastAutoTimeSyncMs = 0;
+  async function syncPhoneTimeToEsp(manual = false) {
+    const nowMs = Date.now();
+    if (!manual && (nowMs - lastAutoTimeSyncMs < 15000)) return;
+    lastAutoTimeSyncMs = nowMs;
+
+    const epoch = Math.floor(nowMs / 1000);
+    const tzOffsetSec = -new Date().getTimezoneOffset() * 60;
+    const source = state.currentUser ? state.currentUser.username : 'PHONE_APP';
+
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand('SYNC_TIME', { epoch, tzOffsetSec, requestedBy: source });
+      if (manual) toast('Phone Date & Time synced to ESP via Cloud!', 'success');
+    } else {
+      try {
+        const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/sync_time`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ epoch, tzOffsetSec, source })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (manual) toast(`ESP Clock synced: ${data.dayOfWeek} ${data.currentDateStr}`, 'success');
+          logConsole('TIMER', `Synced Phone Clock -> ${data.dayOfWeek} (${data.mode})`);
+          fetchStatus();
+        }
+      } catch (e) {
+        if (manual) toast('Failed to sync ESP clock: ' + e.message, 'error');
+      }
+    }
+  }
+
+  // Apply parsed telemetry from ESP, MQTT Cloud, or Firebase
   function applyTelemetryData(data) {
     state.system.mode = data.mode || 'IDLE';
     state.system.relayActive = data.relayActive === true;
@@ -6673,21 +7334,67 @@ const App = (() => {
     state.system.onRemainingSec = parseInt(data.onRemainingSec || 0, 10);
     state.system.totalOnSec = parseInt(data.totalOnSec || (data.config?.onHours || 8) * 3600, 10);
     state.system.lockoutRemainingSec = parseInt(data.lockoutRemainingSec || 0, 10);
-    state.system.totalLockoutSec = parseInt(data.totalLockoutSec || (data.config?.lockoutDays || 6) * 86400, 10);
+    state.system.totalLockoutSec = parseInt(data.totalLockoutSec || (data.config?.lockoutDays || 7) * 86400, 10);
     state.system.uptimeSeconds = parseInt(data.uptimeSeconds || 0, 10);
+    state.system.freeHeap = data.freeHeap || state.system.freeHeap;
+
+    // Date & Time Sync & Sunday-to-Sunday Schedule fields
+    state.system.timeSynced = data.timeSynced === true;
+    state.system.waitingForTimeSync = data.waitingForTimeSync !== false && !state.system.timeSynced;
+    state.system.currentEpoch = parseInt(data.currentEpoch || 0, 10);
+    state.system.currentDateStr = data.currentDateStr || 'Waiting Phone Sync...';
+    state.system.dayOfWeek = data.dayOfWeek || 'Waiting Sync';
+    state.system.sundayScheduleEnabled = data.sundayScheduleEnabled !== false;
+    state.system.targetEndDateStr = data.targetEndDateStr || 'Pending Sync';
+    state.system.isExtraTimeSession = data.isExtraTimeSession === true;
+    state.system.scheduleNote = data.scheduleNote || 'Synced';
+    state.system.mqttConnected = data.mqttConnected === true;
+    if (data.mqttBroker) state.system.mqttBroker = data.mqttBroker;
+    if (data.ntfyTopic) state.ntfyTopic = data.ntfyTopic;
+
+    // 30s Suspicious Activity Siren state
+    const prevSiren = state.system.sirenActive;
+    state.system.sirenActive = data.sirenActive === true;
+    state.system.sirenRemainingSec = parseInt(data.sirenRemainingSec || 0, 10);
+    state.system.tamperAlert = data.tamperAlert === true || (data.alert && data.alert.active === true);
+    if (state.system.sirenActive && !prevSiren) {
+      handleSuspiciousTouchAlert({
+        message: data.alertMessage || (data.alert && data.alert.message) || 'Suspicious Touch Detected! 30s Siren Active.',
+        sirenRemainingSec: state.system.sirenRemainingSec,
+        epoch: state.system.currentEpoch || Date.now()
+      });
+    }
+
+    // Automatically push Phone Date/Time if ESP is waiting for sync!
+    if (!state.system.timeSynced) {
+      syncPhoneTimeToEsp(false);
+    }
 
     if (data.config) {
       state.config.onHours = parseFloat(data.config.onHours || 8.0);
-      state.config.lockoutDays = parseFloat(data.config.lockoutDays || 6.0);
+      state.config.lockoutDays = parseFloat(data.config.lockoutDays || 7.0);
     }
 
     if (data.analytics) {
-      state.analytics.month = data.analytics.month || data.analytics.currentMonth || 'November 2026';
-      state.analytics.totalOnHours = parseFloat(data.analytics.totalOnHours || 48.5);
-      state.analytics.totalOffHours = parseFloat(data.analytics.totalOffHours || 240.2);
-      state.analytics.totalCycles = parseInt(data.analytics.totalCycles || data.analytics.totalCyclesCount || 6, 10);
+      state.analytics.month = data.analytics.month || data.analytics.currentMonth || 'December 2026';
+      state.analytics.totalOnHours = parseFloat(data.analytics.totalOnHours || 0);
+      state.analytics.totalOffHours = parseFloat(data.analytics.totalOffHours || 0);
+      state.analytics.totalCycles = parseInt(data.analytics.totalCycles || data.analytics.totalCyclesCount || 0, 10);
+      state.analytics.extraTimeGrantsCount = parseInt(data.analytics.extraTimeGrantsCount || 0, 10);
+      state.analytics.extraTimeTotalMinutes = parseInt(data.analytics.extraTimeTotalMinutes || 0, 10);
+      state.analytics.suspiciousTouchCount = parseInt(data.analytics.suspiciousTouchCount || 0, 10);
+      state.analytics.scheduleFollowed = data.analytics.scheduleFollowed !== false;
+      state.analytics.lastMonthYear = data.analytics.lastMonthYear || 'November 2026';
+      state.analytics.lastMonthExtraCount = parseInt(data.analytics.lastMonthExtraCount || 0, 10);
+      state.analytics.lastMonthExtraMinutes = parseInt(data.analytics.lastMonthExtraMinutes || 0, 10);
+      state.analytics.lastMonthCycles = parseInt(data.analytics.lastMonthCycles || 0, 10);
+      state.analytics.lastMonthFollowed = data.analytics.lastMonthFollowed !== false;
       const total = state.analytics.totalOnHours + state.analytics.totalOffHours;
-      state.analytics.dutyPercent = total > 0 ? ((state.analytics.totalOnHours / total) * 100).toFixed(1) : 0;
+      state.analytics.dutyPercent = total > 0 ? ((state.analytics.totalOnHours / total) * 100).toFixed(1) : '0.0';
+    }
+
+    if (data.extraTimeLogs && Array.isArray(data.extraTimeLogs)) {
+      state.extraTimeLogs = data.extraTimeLogs;
     }
 
     if (data.relays && Array.isArray(data.relays)) {
@@ -7110,6 +7817,18 @@ const App = (() => {
   }
 
   async function sendFirebaseCommand(actionName, extraParams) {
+    let sentViaMqtt = false;
+    if (state.cloudProvider === 'mqtt' || state.cloudProvider === 'auto') {
+      sentViaMqtt = mqttPublishCommand(actionName, extraParams);
+      if (sentViaMqtt && actionName !== 'SYNC_TIME') {
+        toast(`Cloud Command '${actionName}' sent via Worldwide MQTT`, 'success');
+      }
+      if (state.cloudProvider === 'mqtt') {
+        state.oneTimeToken = '';
+        return;
+      }
+    }
+
     let host = state.firebaseHost.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
     let url = `https://${host}/esp8266_relay/commands.json`;
     if (state.firebaseAuth && state.firebaseAuth.trim().length > 0) {
@@ -7132,13 +7851,17 @@ const App = (() => {
         body: JSON.stringify(commandPayload)
       });
       if (!res.ok) throw new Error(`Firebase Error HTTP ${res.status}`);
-      toast(`Cloud Command '${actionName}' dispatched worldwide`, 'success');
+      if (!sentViaMqtt && actionName !== 'SYNC_TIME') {
+        toast(`Cloud Command '${actionName}' dispatched worldwide`, 'success');
+      }
       logCloudEvent('CMD', `PUT /commands.json -> ${actionName} by ${state.currentUser ? state.currentUser.username : 'USER'}`);
       state.oneTimeToken = '';
       fetchStatus();
     } catch (e) {
-      toast(`Cloud dispatch failed: ${e.message}`, 'error');
-      logCloudEvent('ERR', `Cloud dispatch failed: ${e.message}`);
+      if (!sentViaMqtt) {
+        toast(`Cloud dispatch failed: ${e.message}`, 'error');
+      }
+      logCloudEvent('ERR', `Firebase dispatch skipped/err: ${e.message}`);
     }
   }
 
@@ -7229,6 +7952,63 @@ const App = (() => {
   }
 
   // ---------------------------------------------------------------------------
+  // ADMIN TEMPORARY EXTRA TIME GRANT (3-5H OUT-OF-BATTERY OVERRIDE, REQ 7)
+  // ---------------------------------------------------------------------------
+  async function grantExtraTime(minutes, customReason) {
+    if (!checkLocalWifiBeforeAction('Grant Extra Time')) return;
+    if (!state.currentUser || state.currentUser.role !== 'admin') {
+      toast('Strict Admin Only: Yash_Gajjar must grant temporary extra time', 'error');
+      return;
+    }
+    const reason = (customReason || document.getElementById('inputExtraReason')?.value || 'Out of Battery Emergency').trim();
+    const hoursStr = (minutes / 60).toFixed(1);
+    if (!confirm(`Grant temporary extra time of +${hoursStr} hours (${minutes} min) for "${reason}"?\nThis will be logged to ESP storage for the month-end brief report.`)) {
+      return;
+    }
+
+    vibrate(60);
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand('EXTRA_TIME', {
+        minutes,
+        reason,
+        requestedBy: state.currentUser.username
+      });
+      toast(`Extra Time (+${hoursStr}h) granted via Cloud & logged!`, 'success');
+    } else {
+      try {
+        const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/control`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'extra_time',
+            minutes,
+            reason,
+            requestedBy: state.currentUser.username,
+            userRole: state.currentUser.role
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Extra time grant failed');
+        toast(data.message || `Granted +${hoursStr}h extra time!`, 'success');
+        fetchStatus();
+      } catch (e) {
+        toast('Grant failed: ' + e.message, 'error');
+      }
+    }
+  }
+
+  function grantExtraTimeCustom() {
+    const hrs = parseFloat(document.getElementById('inputExtraHours')?.value || 0);
+    if (isNaN(hrs) || hrs < 0.5 || hrs > 12) {
+      toast('Enter valid custom hours (recommended 3 to 5 hours)', 'error');
+      return;
+    }
+    const mins = Math.round(hrs * 60);
+    const reason = document.getElementById('inputExtraReason')?.value || 'Out of Battery Emergency';
+    grantExtraTime(mins, reason);
+  }
+
+  // ---------------------------------------------------------------------------
   // ADMIN TEMPORARY DISABLE / ENABLE USER ACCOUNTS
   // ---------------------------------------------------------------------------
   async function toggleUserStatus(targetUsername, newStatus) {
@@ -7276,14 +8056,14 @@ const App = (() => {
   }
 
   function showWaitingModal(requestId) {
-    const m = document.getElementById('waitingApprovalModal');
+    const m = document.getElementById('userWaitingApprovalModal') || document.getElementById('waitingApprovalModal');
     const reqEl = document.getElementById('waitingRequestId');
     if (m) m.classList.remove('hidden');
     if (reqEl) reqEl.textContent = requestId;
   }
 
   function closeWaitingModal() {
-    const m = document.getElementById('waitingApprovalModal');
+    const m = document.getElementById('userWaitingApprovalModal') || document.getElementById('waitingApprovalModal');
     if (m) m.classList.add('hidden');
   }
 
@@ -7296,25 +8076,27 @@ const App = (() => {
   }
 
   function showAdminApprovalModal(username, action) {
-    const m = document.getElementById('adminApprovalModal');
-    const unEl = document.getElementById('approvalRequestUser');
-    const actEl = document.getElementById('approvalRequestAction');
+    const m = document.getElementById('adminOneTimeApprovalModal') || document.getElementById('adminApprovalModal');
+    const unEl = document.getElementById('popupReqUser') || document.getElementById('approvalRequestUser');
+    const actEl = document.getElementById('popupReqAction') || document.getElementById('approvalRequestAction');
     if (m) m.classList.remove('hidden');
     if (unEl) unEl.textContent = username;
     if (actEl) actEl.textContent = action;
   }
 
   function dismissAdminApprovalModal() {
-    const m = document.getElementById('adminApprovalModal');
+    const m = document.getElementById('adminOneTimeApprovalModal') || document.getElementById('adminApprovalModal');
     if (m) m.classList.add('hidden');
   }
 
   async function submitAdminApproval() {
     if (!state.pendingRequest.active) return;
+    const adminPassword = document.getElementById('popupAdminPassword')?.value || '';
     const token = 'TOK_' + Math.random().toString(36).substr(2, 12).toUpperCase();
     await sendFirebaseCommand('GRANT_ACCESS', {
       requestId: state.pendingRequest.requestId,
       token,
+      adminPassword,
       grantedTo: state.pendingRequest.username,
       grantedBy: state.currentUser.username
     });
@@ -7336,9 +8118,13 @@ const App = (() => {
   // ---------------------------------------------------------------------------
   // TIMER CONFIG / SETTINGS
   // ---------------------------------------------------------------------------
-  function onTimerInput() {
-    const hrs = parseFloat(document.getElementById('inputOnHours')?.value || 0);
-    const days = parseFloat(document.getElementById('inputLockoutDays')?.value || 0);
+  function onTimerInput(which) {
+    const hrs = parseFloat(document.getElementById('onHoursSlider')?.value || document.getElementById('inputOnHours')?.value || 8.0);
+    const days = parseFloat(document.getElementById('lockoutDaysSlider')?.value || document.getElementById('inputLockoutDays')?.value || 7.0);
+    const hDisp = document.getElementById('onHoursDisplay');
+    const dDisp = document.getElementById('lockoutDaysDisplay');
+    if (hDisp) hDisp.textContent = hrs.toFixed(1);
+    if (dDisp) dDisp.textContent = days.toFixed(1);
     const preview = document.getElementById('timerPreviewText');
     if (preview) {
       preview.textContent = `ON for ${hrs}h → Lockout ${days}d (${(days * 24).toFixed(0)}h)`;
@@ -7351,14 +8137,16 @@ const App = (() => {
       toast('Admin access required to change timer settings', 'error');
       return;
     }
-    const hrs = parseFloat(document.getElementById('inputOnHours')?.value || 8);
-    const days = parseFloat(document.getElementById('inputLockoutDays')?.value || 8);
+    const hrs = parseFloat(document.getElementById('onHoursSlider')?.value || document.getElementById('inputOnHours')?.value || 8);
+    const days = parseFloat(document.getElementById('lockoutDaysSlider')?.value || document.getElementById('inputLockoutDays')?.value || 7);
+    const sundayRule = document.getElementById('checkSundaySchedule') ? document.getElementById('checkSundaySchedule').checked : true;
     if (isNaN(hrs) || hrs <= 0 || isNaN(days) || days <= 0) {
       toast('Invalid timer values', 'error');
       return;
     }
     state.config.onHours = hrs;
     state.config.lockoutDays = days;
+    state.system.sundayScheduleEnabled = sundayRule;
 
     if (state.simulated) {
       state.system.totalOnSec = hrs * 3600;
@@ -7369,10 +8157,10 @@ const App = (() => {
     }
 
     if (state.connectionMode === 'cloud') {
-      await sendFirebaseCommand('UPDATE_CONFIG', { onHours: hrs, lockoutDays: days });
-      toast('Config dispatched via Firebase', 'success');
+      await sendFirebaseCommand('UPDATE_CONFIG', { onHours: hrs, lockoutDays: days, sundayScheduleEnabled: sundayRule });
+      toast('Config dispatched via Worldwide Cloud', 'success');
     } else {
-      const url = `${state.espHost.replace(/\/+$/, '')}/api/settings`;
+      const url = `${state.espHost.replace(/\/+$/, '')}/api/config`;
       try {
         const res = await fetch(url, {
           method: 'POST',
@@ -7381,7 +8169,8 @@ const App = (() => {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Save failed');
-        toast('Timer config saved on ESP8266', 'success');
+        await sendLocalEspCommand('set_sunday_schedule', { enabled: sundayRule });
+        toast('Timer config & Sunday schedule saved on ESP8266', 'success');
         fetchStatus();
       } catch (e) {
         toast('Failed to save config: ' + e.message, 'error');
@@ -7394,10 +8183,16 @@ const App = (() => {
   // ---------------------------------------------------------------------------
   function openCloudConfigModal() {
     const m = document.getElementById('cloudConfigModal');
+    const pSel = document.getElementById('cfgCloudProvider');
+    const mInput = document.getElementById('cfgMqttTopic');
     const hInput = document.getElementById('cfgFirebaseHost');
     const aInput = document.getElementById('cfgFirebaseAuth');
+    const eInput = document.getElementById('cfgEspHost');
+    if (pSel) pSel.value = state.cloudProvider || 'mqtt';
+    if (mInput) mInput.value = state.mqttTopicPrefix || 'cyberrelay/yash_gajjar_8266';
     if (hInput) hInput.value = state.firebaseHost;
     if (aInput) aInput.value = state.firebaseAuth;
+    if (eInput) eInput.value = state.espHost;
     if (m) m.classList.remove('hidden');
   }
 
@@ -7407,15 +8202,29 @@ const App = (() => {
   }
 
   async function saveCloudSettings() {
+    const provider = document.getElementById('cfgCloudProvider')?.value || 'mqtt';
+    const mqttTopic = (document.getElementById('cfgMqttTopic')?.value || 'cyberrelay/yash_gajjar_8266').trim();
     const host = (document.getElementById('cfgFirebaseHost')?.value || '').trim();
     const auth = (document.getElementById('cfgFirebaseAuth')?.value || '').trim();
-    if (!host) { toast('Firebase host is required', 'error'); return; }
-    state.firebaseHost = host;
+    const espHost = (document.getElementById('cfgEspHost')?.value || '').trim();
+    if (espHost) {
+      state.espHost = espHost;
+      localStorage.setItem('cyberrelay_esp_host', espHost);
+    }
+    state.cloudProvider = provider;
+    state.mqttTopicPrefix = mqttTopic || 'cyberrelay/yash_gajjar_8266';
+    if (host) state.firebaseHost = host;
     state.firebaseAuth = auth;
-    localStorage.setItem('cyberrelay_firebase_host', host);
-    localStorage.setItem('cyberrelay_firebase_auth', auth);
+    localStorage.setItem('cyberrelay_cloud_provider', state.cloudProvider);
+    localStorage.setItem('cyberrelay_mqtt_topic', state.mqttTopicPrefix);
+    localStorage.setItem('cyberrelay_firebase_host', state.firebaseHost);
+    localStorage.setItem('cyberrelay_firebase_auth', state.firebaseAuth);
     closeCloudConfigModal();
-    toast('Cloud config saved', 'success');
+    if (state.connectionMode === 'cloud') {
+      disconnectMqttCloud();
+      connectMqttCloud();
+    }
+    toast('Cloud & Network settings saved!', 'success');
   }
 
   async function testCloudConnection() {
@@ -7481,17 +8290,19 @@ const App = (() => {
   async function submitForgotPassword() {
     if (!checkLocalWifiBeforeAction('Reset Password')) return;
     const target = document.getElementById('resetTargetUser')?.value;
-    const key = document.getElementById('resetRecoveryKey')?.value?.trim();
+    const key = (document.getElementById('resetAuthKey')?.value || document.getElementById('resetRecoveryKey')?.value || '').trim();
     const newPw = document.getElementById('resetNewPassword')?.value?.trim();
+    const confirmPw = document.getElementById('resetConfirmPassword')?.value?.trim();
     if (!target || !key || !newPw) { toast('All fields required', 'error'); return; }
+    if (confirmPw && newPw !== confirmPw) { toast('Passwords do not match', 'error'); return; }
     if (newPw.length < 4) { toast('Password must be at least 4 characters', 'error'); return; }
 
-    const url = `${state.espHost.replace(/\/+$/, '')}/api/reset-password`;
+    const url = `${state.espHost.replace(/\/+$/, '')}/api/auth/reset_password`;
     try {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ target, authKey: key, newPassword: newPw })
+        body: JSON.stringify({ username: target, recoveryKey: key, newPassword: newPw })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Reset failed');
@@ -7700,6 +8511,12 @@ const App = (() => {
       const showExtend = (state.system.mode === 'RELAY_ON') && state.currentUser && (state.currentUser.role === 'admin');
       extendPanel.style.display = showExtend ? 'block' : 'none';
     }
+
+    const extraPanel = document.getElementById('adminExtraTimePanel');
+    if (extraPanel) {
+      const isAdmin = state.currentUser && (state.currentUser.role === 'admin');
+      extraPanel.style.display = isAdmin ? 'block' : 'none';
+    }
   }
 
   function updateDiagnosticsDisplay() {
@@ -7740,7 +8557,9 @@ const App = (() => {
     if (pill && text) {
       if (state.connected) {
         pill.className = 'conn-status-pill pill-connected';
-        text.textContent = state.connectionMode === 'cloud' ? 'Firebase Connected' : 'ESP8266 Connected';
+        text.textContent = state.connectionMode === 'cloud'
+          ? (mqttState.connected ? 'MQTT Cloud Online' : 'Firebase Connected')
+          : 'ESP8266 Connected';
       } else {
         pill.className = 'conn-status-pill pill-offline';
         text.textContent = 'Offline';
@@ -7749,26 +8568,53 @@ const App = (() => {
   }
 
   function updateOperationalState() {
-    const badge = document.getElementById('modeBadge');
-    const modeText = document.getElementById('modeText');
+    const badge = document.getElementById('sysStateBadge') || document.getElementById('modeBadge');
+    const modeText = document.getElementById('sysStateText') || document.getElementById('modeText');
     if (badge) {
-      badge.className = 'mode-badge ' + (state.system.mode === 'RELAY_ON' ? 'badge-active' : (state.system.mode === 'LOCKOUT' ? 'badge-blue-cooldown' : 'badge-idle'));
-      badge.textContent = state.system.mode === 'LOCKOUT' ? 'COOLDOWN (BLUE)' : state.system.mode;
+      badge.className = 'state-badge ' + (state.system.mode === 'RELAY_ON' ? 'badge-active' : (state.system.mode === 'LOCKOUT' ? 'badge-blue-cooldown' : 'badge-idle'));
     }
     if (modeText) {
-      if (state.system.mode === 'RELAY_ON') modeText.textContent = 'Relay Energized (7h Countdown)';
-      else if (state.system.mode === 'LOCKOUT') modeText.textContent = 'Days Cooldown (Timer 1 Blue)';
-      else modeText.textContent = 'Cooldown Ended: Green Start Button Ready';
+      if (state.system.mode === 'RELAY_ON') {
+        modeText.textContent = state.system.isExtraTimeSession ? 'EXTRA TIME ACTIVE' : 'RELAY ON (8h TIMER)';
+      } else if (state.system.mode === 'LOCKOUT') {
+        modeText.textContent = 'COOLDOWN (BLUE)';
+      } else {
+        modeText.textContent = 'READY (GREEN START)';
+      }
     }
 
-    // Cooldown Tamper Siren Warning Banner
+    // Time Sync Wait Banner (Req 1)
+    const timeBanner = document.getElementById('timeSyncBanner');
+    if (timeBanner) {
+      timeBanner.style.display = (state.connected && !state.system.timeSynced) ? 'flex' : 'none';
+    }
+
+    // Live Clock & Sunday-to-Sunday Schedule Bar (Req 1, 2, 3)
+    const clockDisp = document.getElementById('espClockDisplay');
+    const schedRule = document.getElementById('espScheduleRule');
+    const schedNote = document.getElementById('espScheduleNote');
+    if (clockDisp) {
+      clockDisp.textContent = state.system.timeSynced
+        ? `${state.system.dayOfWeek}, ${state.system.currentDateStr}`
+        : 'Waiting Phone Date & Time Sync...';
+    }
+    if (schedRule) {
+      schedRule.textContent = state.system.sundayScheduleEnabled
+        ? 'Sunday → Sunday (7d Auto-Subtract)'
+        : `Custom (${state.config.lockoutDays.toFixed(1)}d)`;
+    }
+    if (schedNote) {
+      schedNote.textContent = state.system.scheduleNote || (state.system.targetEndDateStr ? `Target: ${state.system.targetEndDateStr}` : '--');
+    }
+
+    // Suspicious Activity 30s Siren Warning Banner (Req 4)
     const sirenBanner = document.getElementById('sirenAlertBanner');
     const sirenText = document.getElementById('sirenAlertText');
     if (sirenBanner) {
       if (state.system.sirenActive || state.system.tamperAlert) {
         sirenBanner.style.display = 'flex';
         if (sirenText && state.system.sirenRemainingSec !== undefined) {
-          sirenText.textContent = `Touch switch was pressed during Days Cooldown! 1-Minute siren wailing on ESP8266 D8 buzzer (${state.system.sirenRemainingSec}s remaining).`;
+          sirenText.textContent = `Suspicious touch detected on D2 during cooldown! 30-second siren active & alert sent to all phones (${state.system.sirenRemainingSec}s left).`;
         }
       } else {
         sirenBanner.style.display = 'none';
@@ -7805,8 +8651,8 @@ const App = (() => {
       total = r.totalOnSec || state.system.totalOnSec || (state.config.onHours * 3600) || 1;
       rem = r.onRemainingSec !== undefined ? r.onRemainingSec : state.system.onRemainingSec;
       strokeColor = 'url(#amberGlow)';
-      if (countLabel) countLabel.textContent = `RELAY OFF TIMER (${(r.onHours || 7.0).toFixed(1)}h)`;
-      if (countSub) countSub.textContent = 'Relay energized. Touch D2 switch or click below to turn Relay OFF.';
+      if (countLabel) countLabel.textContent = state.system.isExtraTimeSession ? 'EXTRA TIME ACTIVE (BATTERY GRANT)' : `RELAY ON TIMER (${(r.onHours || 8.0).toFixed(1)}h)`;
+      if (countSub) countSub.textContent = 'Relay energized. Turns OFF automatically at 0 & starts cooldown countdown.';
       if (bulbEl) bulbEl.classList.add('bulb-charging-active', 'bulb-on');
       if (clockEl) clockEl.classList.remove('clock-blue');
     } else if (mode === 'LOCKOUT') {
@@ -7815,16 +8661,16 @@ const App = (() => {
       rem = r.lockoutRemainingSec !== undefined ? r.lockoutRemainingSec : state.system.lockoutRemainingSec;
       strokeColor = 'url(#blueGlow)';
       if (countLabel) countLabel.textContent = `DAYS COOLDOWN TIMER (BLUE)`;
-      if (countSub) countSub.textContent = 'Days cooldown active. Start button locked. (Touch D2 during cooldown triggers 1-min siren).';
+      if (countSub) countSub.textContent = 'Schedule locked until Sunday. (Unauthorized D2 touch triggers 30s alarm & alerts all phones).';
       if (bulbEl) bulbEl.classList.add('bulb-cooldown');
       if (clockEl) clockEl.classList.add('clock-blue');
     } else {
       // Cooldown ended: Start button of relay turns GREEN!
-      total = (r.onHours || state.config.onHours || 7.0) * 3600;
+      total = (r.onHours || state.config.onHours || 8.0) * 3600;
       rem = 0;
       strokeColor = 'url(#emeraldGlow)';
       if (countLabel) countLabel.textContent = 'COOLDOWN ENDED - READY';
-      if (countSub) countSub.textContent = 'Cooldown finished! Press GREEN button or touch D2 switch to turn Relay ON for 7.0 hours.';
+      if (countSub) countSub.textContent = `Ready! 1 click on D2 touch switch or GREEN button turns Relay ON for ${(r.onHours || 8.0).toFixed(1)} hours.`;
       if (bulbEl) bulbEl.classList.add('bulb-ready');
       if (clockEl) clockEl.classList.remove('clock-blue');
     }
@@ -7838,7 +8684,7 @@ const App = (() => {
     }
 
     if (mode === 'IDLE') {
-      const chargeSec = (r.onHours || state.config.onHours || 7.0) * 3600;
+      const chargeSec = (r.onHours || state.config.onHours || 8.0) * 3600;
       updateClock(chargeSec);
     } else {
       updateClock(rem);
@@ -7938,7 +8784,7 @@ const App = (() => {
         // Cooldown finished: Start button turns VIBRANT GREEN!
         btnTrigger.disabled = false;
         btnTrigger.className = 'glass-button btn-green-start';
-        if (trgText) trgText.textContent = `⚡ START RELAY (${(r.onHours || 7.0).toFixed(0)} HOURS)`;
+        if (trgText) trgText.textContent = `⚡ START RELAY (${(r.onHours || 8.0).toFixed(0)} HOURS)`;
       }
     }
 
@@ -7962,22 +8808,22 @@ const App = (() => {
         btnToggle.disabled = (role !== 'admin');
       } else {
         btnToggle.className = 'glass-button btn-power-toggle btn-green-start';
-        toggleText.textContent = `⚡ Start Relay (${(r.onHours || 7.0).toFixed(0)}h)`;
+        toggleText.textContent = `⚡ Start Relay (${(r.onHours || 8.0).toFixed(0)}h)`;
         btnToggle.disabled = (role === 'guest_analytics');
       }
     }
   }
 
   async function silenceSiren() {
-    showToast('Silencing 1-minute siren...', 'info');
+    toast('Silencing 30-second suspicious activity siren...', 'info');
     if (state.connectionMode === 'cloud') {
-      await sendCloudCommand({ action: 'SILENCE_SIREN', requestedBy: state.currentUser ? state.currentUser.username : 'USER_APP' });
+      await sendFirebaseCommand('SILENCE_SIREN', { requestedBy: state.currentUser ? state.currentUser.username : 'USER_APP' });
     } else {
       try {
-        await fetch('/api/relay/action', {
+        await fetch(`${state.espHost.replace(/\/+$/, '')}/api/control`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'silence_siren' })
+          body: JSON.stringify({ action: 'silence_siren', userRole: state.currentUser ? state.currentUser.role : 'admin' })
         });
       } catch (e) {
         console.warn('Local silence error:', e);
@@ -8004,6 +8850,77 @@ const App = (() => {
     if (ratioText) ratioText.textContent = `${state.analytics.dutyPercent}% ON`;
     if (barOn) barOn.style.width = `${state.analytics.dutyPercent}%`;
     if (barOff) barOff.style.width = `${Math.max(0, 100 - state.analytics.dutyPercent)}%`;
+
+    // Month-End Brief Compliance Report (Req 7)
+    const compBadge = document.getElementById('complianceBadge');
+    const exCountEl = document.getElementById('anExtraGrantsCount');
+    const exHrsEl = document.getElementById('anExtraTotalHours');
+    const suspEl = document.getElementById('anSuspiciousTouchCount');
+    const repMonthLbl = document.getElementById('briefReportMonthLabel');
+    const repSummary = document.getElementById('briefReportSummaryText');
+    const logsBody = document.getElementById('extraTimeLogsBody');
+
+    const extraHrs = ((state.analytics.extraTimeTotalMinutes || 0) / 60.0).toFixed(1);
+    if (exCountEl) exCountEl.textContent = state.analytics.extraTimeGrantsCount || 0;
+    if (exHrsEl) exHrsEl.textContent = extraHrs;
+    if (suspEl) suspEl.textContent = state.analytics.suspiciousTouchCount || 0;
+
+    if (compBadge) {
+      if (state.analytics.extraTimeGrantsCount === 0) {
+        compBadge.textContent = '✅ SCHEDULE FOLLOWED (100%)';
+        compBadge.className = 'state-badge badge-active';
+      } else {
+        compBadge.textContent = `⚠️ EXTRA TIME (${state.analytics.extraTimeGrantsCount} GRANTS / +${extraHrs}h)`;
+        compBadge.className = 'state-badge badge-lockout';
+      }
+    }
+
+    if (repMonthLbl) {
+      repMonthLbl.textContent = `${state.analytics.month} & Last Month: ${state.analytics.lastMonthYear}`;
+    }
+    if (repSummary) {
+      const currStatus = state.analytics.extraTimeGrantsCount === 0
+        ? `Strict Sunday-to-Sunday schedule FOLLOWED (0 extra time grants).`
+        : `Extra Time Granted ${state.analytics.extraTimeGrantsCount} time(s) totaling +${extraHrs} hours.`;
+      const lastHrs = ((state.analytics.lastMonthExtraMinutes || 0) / 60.0).toFixed(1);
+      const lastStatus = state.analytics.lastMonthFollowed
+        ? `${state.analytics.lastMonthYear}: Strictly Followed (0 overrides, ${state.analytics.lastMonthCycles} cycles).`
+        : `${state.analytics.lastMonthYear}: Extra Time Used (${state.analytics.lastMonthExtraCount} grants, +${lastHrs}h, ${state.analytics.lastMonthCycles} cycles).`;
+      repSummary.innerHTML = `<strong>This Month (${escapeHtml(state.analytics.month)}):</strong> ${escapeHtml(currStatus)}<br><strong>Previous Month-End Brief:</strong> ${escapeHtml(lastStatus)}`;
+    }
+
+    if (logsBody) {
+      if (!state.extraTimeLogs || state.extraTimeLogs.length === 0) {
+        logsBody.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted); text-align:center;">No extra time grants logged in ESP8266 storage. Strict schedule followed.</td></tr>';
+      } else {
+        logsBody.innerHTML = [...state.extraTimeLogs].reverse().map(ex => `
+          <tr>
+            <td>${escapeHtml(ex.date || '--')}</td>
+            <td><strong>+${((ex.mins || 0) / 60.0).toFixed(1)} hrs</strong> (${ex.mins}m)</td>
+            <td>${escapeHtml(ex.reason || 'Out of Battery')}</td>
+            <td><span class="role-pill role-admin">${escapeHtml(ex.by || 'Yash_Gajjar')}</span></td>
+          </tr>
+        `).join('');
+      }
+    }
+  }
+
+  function copyBriefReport() {
+    const extraHrs = ((state.analytics.extraTimeTotalMinutes || 0) / 60.0).toFixed(1);
+    const lastHrs = ((state.analytics.lastMonthExtraMinutes || 0) / 60.0).toFixed(1);
+    const report = [
+      `=== CYBER-RELAY RTOS MONTH-END BRIEF REPORT ===`,
+      `Current Month: ${state.analytics.month}`,
+      `Total ON Hours: ${state.analytics.totalOnHours.toFixed(1)}h | Total OFF Hours: ${state.analytics.totalOffHours.toFixed(1)}h | Cycles: ${state.analytics.totalCycles}`,
+      `Schedule Adherence: ${state.analytics.extraTimeGrantsCount === 0 ? 'STRICTLY FOLLOWED (No Extra Time)' : `EXTRA TIME GRANTED (${state.analytics.extraTimeGrantsCount} times, +${extraHrs}h)`}`,
+      `Suspicious Touch Alerts: ${state.analytics.suspiciousTouchCount || 0}`,
+      `Previous Month (${state.analytics.lastMonthYear}): ${state.analytics.lastMonthFollowed ? 'Followed' : `Extra Time Used (+${lastHrs}h / ${state.analytics.lastMonthExtraCount}x)`}`,
+      `--- Extra Time Grant Logs ---`,
+      ...(state.extraTimeLogs.length ? state.extraTimeLogs.map(x => `${x.date} | +${(x.mins/60).toFixed(1)}h | ${x.reason} | By: ${x.by}`) : ['None (100% Schedule Followed)'])
+    ].join('\n');
+    navigator.clipboard.writeText(report).then(() => {
+      toast('Month-End Brief Report copied!', 'success');
+    }).catch(() => toast('Copy failed', 'error'));
   }
 
   function escapeHtml(str) {
@@ -8062,6 +8979,10 @@ const App = (() => {
     resetLockout,
     extendActiveTimer,
     extendActiveTimerCustom,
+    grantExtraTime,
+    grantExtraTimeCustom,
+    syncPhoneTimeToEsp,
+    copyBriefReport,
     toggleUserStatus,
     clearCloudLogs,
     showLocalWifiModal,

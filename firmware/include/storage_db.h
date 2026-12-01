@@ -28,12 +28,39 @@ struct OneTimeAccessRequest {
 };
 
 struct MonthlyAnalytics {
-  char currentMonthYear[16];  // e.g. "November 2026"
+  char currentMonthYear[20];  // e.g. "December 2026"
   uint32_t totalOnSeconds;    // Total seconds relay was active this month
   uint32_t totalOffSeconds;   // Total seconds relay was inactive/locked this month
   uint32_t totalCyclesCount;  // Total times relay was turned on this month
+  uint16_t extraTimeGrantsCount;   // Number of emergency extra time overrides this month
+  uint32_t extraTimeTotalMinutes;  // Total extra minutes granted this month
+  uint16_t suspiciousTouchCount;   // Number of unauthorized cooldown touch alarms
   uint32_t lastMonthOnSeconds;
   uint32_t lastMonthOffSeconds;
+  char lastMonthYear[20];
+  uint16_t lastMonthExtraCount;
+  uint32_t lastMonthExtraMinutes;
+  uint32_t lastMonthCycles;
+};
+
+#define MAX_EXTRA_TIME_LOGS 12
+
+struct ExtraTimeLogEntry {
+  uint32_t epoch;
+  char dateStr[22];
+  uint16_t durationMinutes;
+  char grantedBy[20];
+  char reason[32];
+  char monthYear[20];
+};
+
+struct ScheduleTimeStore {
+  uint32_t lastKnownEpoch;
+  int32_t tzOffsetSec;
+  uint32_t targetEndEpoch;      // Target unlock / ON-end timestamp saved across power loss
+  uint32_t savedLockoutEndEpoch;// Preserved Sunday-to-Sunday lockout deadline during temp extra time
+  bool sundayScheduleEnabled;   // Fixed Sunday-to-Sunday weekly rule
+  bool valid;
 };
 
 struct SystemSettings {
@@ -62,12 +89,28 @@ public:
   bool loadState(PersistentState& state);
   bool saveState(const PersistentState& state);
 
-  // Monthly Analytics
+  // Monthly Analytics & Extra Time Audit Logs
   bool loadAnalytics(MonthlyAnalytics& analytics);
   bool saveAnalytics(const MonthlyAnalytics& analytics);
   void recordStateSecond(bool relayOn);
   void recordCycleTriggered();
+  void recordSuspiciousTouch();
+  bool checkMonthRollover(const char* currentMonthYear);
   const MonthlyAnalytics& getAnalytics() const { return _analytics; }
+
+  // Extra Time Grant Logs (3-5h Out-of-Battery Admin Overrides)
+  bool loadExtraTimeLogs();
+  bool saveExtraTimeLogs();
+  bool recordExtraTimeGrant(uint32_t epoch, const char* dateStr, uint16_t durationMinutes, const char* grantedBy, const char* reason, const char* monthYear);
+  int getExtraTimeLogCount() const { return _extraLogCount; }
+  const ExtraTimeLogEntry* getExtraTimeLog(int idx) const {
+    if (idx >= 0 && idx < _extraLogCount) return &_extraLogs[idx];
+    return nullptr;
+  }
+
+  // Real Date/Time & Sunday-to-Sunday Schedule Storage
+  bool loadScheduleTime(ScheduleTimeStore& store);
+  bool saveScheduleTime(const ScheduleTimeStore& store);
 
   // User Database Operations (3 Predefined Users + Slots)
   int getUserCount();
@@ -105,6 +148,8 @@ private:
   bool _fsMounted;
   MonthlyAnalytics _analytics;
   OneTimeAccessRequest _oneTimeReq;
+  ExtraTimeLogEntry _extraLogs[MAX_EXTRA_TIME_LOGS];
+  int _extraLogCount;
 
   void seedPredefinedUsers();
   bool loadUsersFromFile();

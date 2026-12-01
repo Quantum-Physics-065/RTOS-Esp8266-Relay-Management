@@ -37,12 +37,15 @@ void WebServerAPI::setupRoutes() {
   _server.on("/api/status", HTTP_OPTIONS, sendCORS);
   _server.on("/api/ping", HTTP_OPTIONS, sendCORS);
   _server.on("/api/config", HTTP_OPTIONS, sendCORS);
+  _server.on("/api/settings", HTTP_OPTIONS, sendCORS);
+  _server.on("/api/sync_time", HTTP_OPTIONS, sendCORS);
   _server.on("/api/control", HTTP_OPTIONS, sendCORS);
   _server.on("/api/relay/add", HTTP_OPTIONS, sendCORS);
   _server.on("/api/relay/update", HTTP_OPTIONS, sendCORS);
   _server.on("/api/relay/delete", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/login", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/reset_password", HTTP_OPTIONS, sendCORS);
+  _server.on("/api/reset-password", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/request_grant", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/approve_grant", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/reject_grant", HTTP_OPTIONS, sendCORS);
@@ -94,12 +97,38 @@ void WebServerAPI::setupRoutes() {
   // REST API routes
   _server.on("/api/status", HTTP_GET, std::bind(&WebServerAPI::handleGetStatus, this));
   _server.on("/api/config", HTTP_POST, std::bind(&WebServerAPI::handlePostConfig, this));
+  _server.on("/api/settings", HTTP_POST, std::bind(&WebServerAPI::handlePostConfig, this));
+  _server.on("/api/sync_time", HTTP_POST, [this]() {
+    if (!_server.hasArg("plain")) {
+      sendError(400, "Missing time payload");
+      return;
+    }
+    StaticJsonDocument<256> doc;
+    deserializeJson(doc, _server.arg("plain"));
+    uint32_t epoch = doc["epoch"] | 0;
+    int32_t tzOffsetSec = doc["tzOffsetSec"] | 19800;
+    const char* source = doc["source"] | "PHONE_APP";
+    if (epoch < 1700000000UL) {
+      sendError(400, "Invalid epoch timestamp");
+      return;
+    }
+    stateManager.syncDateTime(epoch, tzOffsetSec, source);
+    StaticJsonDocument<256> resp;
+    resp["success"] = true;
+    resp["currentDateStr"] = stateManager.getCurrentDateStr();
+    resp["dayOfWeek"] = stateManager.getDayOfWeekName();
+    resp["mode"] = stateManager.getModeString();
+    String out;
+    serializeJson(resp, out);
+    sendJsonResponse(200, out);
+  });
   _server.on("/api/control", HTTP_POST, std::bind(&WebServerAPI::handlePostControl, this));
   _server.on("/api/relay/add", HTTP_POST, std::bind(&WebServerAPI::handleAddRelay, this));
   _server.on("/api/relay/update", HTTP_POST, std::bind(&WebServerAPI::handleUpdateRelay, this));
   _server.on("/api/relay/delete", HTTP_POST, std::bind(&WebServerAPI::handleDeleteRelay, this));
   _server.on("/api/auth/login", HTTP_POST, std::bind(&WebServerAPI::handleAuthLogin, this));
   _server.on("/api/auth/reset_password", HTTP_POST, std::bind(&WebServerAPI::handleAuthResetPassword, this));
+  _server.on("/api/reset-password", HTTP_POST, std::bind(&WebServerAPI::handleAuthResetPassword, this));
   
   // Level 2 One-Time Grant Endpoints
   _server.on("/api/auth/request_grant", HTTP_POST, [this]() {
@@ -360,6 +389,52 @@ void WebServerAPI::handlePostControl() {
     stateManager.clearPendingAlert();
     sendJsonResponse(200, "{\"success\":true,\"message\":\"Siren silenced\"}");
   }
+  else if (strcmp(action, "extra_time") == 0 || strcmp(action, "grant_extra_time") == 0) {
+    if (strcmp(userRole, "admin") != 0) {
+      sendError(403, "Only Super Administrator (Yash_Gajjar) can grant temporary extra time.");
+      return;
+    }
+    uint16_t mins = doc["minutes"] | 0;
+    if (mins == 0 && doc.containsKey("hours")) {
+      float hrs = doc["hours"] | 0.0f;
+      mins = (uint16_t)(hrs * 60.0f);
+    }
+    if (mins < 1 || mins > 720) {
+      sendError(400, "Extra time must be between 1 and 720 minutes (e.g. 3 to 5 hours).");
+      return;
+    }
+    const char* reason = doc["reason"] | "Out of Battery Emergency";
+    const char* byUser = doc["requestedBy"] | "Yash_Gajjar";
+    if (stateManager.grantExtraTime(mins, byUser, reason)) {
+      StaticJsonDocument<160> resp;
+      resp["success"] = true;
+      resp["message"] = String("Extra time granted: +") + String(mins / 60.0f, 1) + " hours";
+      String out;
+      serializeJson(resp, out);
+      sendJsonResponse(200, out);
+    } else {
+      sendError(500, "Failed to apply extra time");
+    }
+  }
+  else if (strcmp(action, "sync_time") == 0) {
+    uint32_t epoch = doc["epoch"] | 0;
+    int32_t tzOffsetSec = doc["tzOffsetSec"] | 19800;
+    if (epoch > 1700000000UL) {
+      stateManager.syncDateTime(epoch, tzOffsetSec, "PHONE_APP");
+      sendJsonResponse(200, "{\"success\":true,\"message\":\"Date & Time synced and schedule updated\"}");
+    } else {
+      sendError(400, "Invalid epoch timestamp");
+    }
+  }
+  else if (strcmp(action, "set_sunday_schedule") == 0) {
+    if (strcmp(userRole, "admin") != 0) {
+      sendError(403, "Only Administrator can toggle schedule mode.");
+      return;
+    }
+    bool en = doc["enabled"] | true;
+    stateManager.setSundayScheduleEnabled(en);
+    sendJsonResponse(200, "{\"success\":true,\"message\":\"Sunday-to-Sunday schedule updated\"}");
+  }
   else {
     sendError(400, "Unknown action");
   }
@@ -399,8 +474,8 @@ void WebServerAPI::handleAuthResetPassword() {
 
   StaticJsonDocument<256> doc;
   deserializeJson(doc, _server.arg("plain"));
-  const char* username = doc["username"] | "";
-  const char* recoveryKey = doc["recoveryKey"] | "";
+  const char* username = doc["username"] | (doc["target"] | "");
+  const char* recoveryKey = doc["recoveryKey"] | (doc["authKey"] | "");
   const char* newPassword = doc["newPassword"] | "";
 
   String err;

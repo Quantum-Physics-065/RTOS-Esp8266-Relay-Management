@@ -40,6 +40,9 @@ void FirebaseClient::checkWiFiConnection() {
   }
 }
 
+static bool useFallbackHost = false;
+static unsigned long firebaseFailCount = 0;
+
 void FirebaseClient::update() {
   #if !ENABLE_INTERNET_WIFI
     return;
@@ -54,14 +57,16 @@ void FirebaseClient::update() {
 
   if (!_wifiConnected) return;
 
-  if (currentMillis - _lastSyncMillis >= FIREBASE_SYNC_INTERVAL_MS) {
+  // Back off Firebase retries to 30s if DB returns 404/error so alternate MQTT Cloud stays fast!
+  unsigned long interval = (firebaseFailCount >= 2) ? 30000 : FIREBASE_SYNC_INTERVAL_MS;
+  if (currentMillis - _lastSyncMillis >= interval) {
     _lastSyncMillis = currentMillis;
     syncToFirebase();
-    pollFirebaseCommands();
+    if (_cloudSynced) {
+      pollFirebaseCommands();
+    }
   }
 }
-
-static bool useFallbackHost = false;
 
 void FirebaseClient::syncToFirebase() {
   WiFiClientSecure client;
@@ -69,7 +74,7 @@ void FirebaseClient::syncToFirebase() {
   client.setBufferSizes(4096, 512); // CRITICAL ESP8266 RAM optimization: 4096 RX for Google TLS certs
   
   HTTPClient http;
-  http.setTimeout(4500);
+  http.setTimeout(3000);
 
   const char* hostToUse = useFallbackHost ? FIREBASE_HOST_FALLBACK : FIREBASE_HOST;
   String url = String("https://") + hostToUse + "/esp8266_relay/telemetry.json";
@@ -80,93 +85,22 @@ void FirebaseClient::syncToFirebase() {
   if (http.begin(client, url)) {
     http.addHeader("Content-Type", "application/json");
 
-    StaticJsonDocument<1280> doc;
-    doc["mode"] = stateManager.getModeString();
-    doc["sequencePhase"] = (stateManager.getMode() == MODE_RELAY_ON) ? "CHARGING" : ((stateManager.getMode() == MODE_LOCKOUT) ? "COOLDOWN" : "READY");
-    doc["chargingAllowed"] = stateManager.isChargingAllowed();
-    doc["relayActive"] = stateManager.isRelayActive();
-    doc["touchActive"] = stateManager.isTouchAllowed();
-    doc["lockoutActive"] = stateManager.isLockoutActive();
-    doc["onRemainingSec"] = stateManager.getOnRemainingSec();
-    doc["totalOnSec"] = stateManager.getTotalOnSec();
-    doc["lockoutRemainingSec"] = stateManager.getLockoutRemainingSec();
-    doc["totalLockoutSec"] = stateManager.getTotalLockoutSec();
-    doc["uptimeSeconds"] = stateManager.getUptime();
-    doc["lastSync"] = millis() / 1000;
-    doc["sirenActive"] = stateManager.isSirenActive();
-    doc["sirenRemainingSec"] = stateManager.getSirenRemainingSec();
-
-    // Security Tamper Alert
-    if (stateManager.hasPendingAlert()) {
-      JsonObject alertObj = doc.createNestedObject("alert");
-      alertObj["active"] = true;
-      alertObj["message"] = stateManager.getPendingAlertMsg();
-      alertObj["timestamp"] = millis() / 1000;
-    }
-
-    JsonObject cfg = doc.createNestedObject("config");
-    cfg["onHours"] = stateManager.getOnHours();
-    cfg["lockoutDays"] = stateManager.getLockoutDays();
-
-    // Monthly Analytics
-    const MonthlyAnalytics& an = storageDB.getAnalytics();
-    JsonObject anObj = doc.createNestedObject("analytics");
-    anObj["month"] = an.currentMonthYear;
-    anObj["totalOnHours"] = serialized(String((float)an.totalOnSeconds / 3600.0f, 1));
-    anObj["totalOffHours"] = serialized(String((float)an.totalOffSeconds / 3600.0f, 1));
-    anObj["totalCycles"] = an.totalCyclesCount;
-
-    // Level 2 Pending Request for Worldwide Admin Popup
-    if (storageDB.hasActiveOneTimeRequest()) {
-      const OneTimeAccessRequest& req = storageDB.getOneTimeRequest();
-      JsonObject pObj = doc.createNestedObject("pendingRequest");
-      pObj["active"] = true;
-      pObj["requestId"] = req.requestId;
-      pObj["username"] = req.username;
-      pObj["action"] = req.requestedAction;
-    } else {
-      doc["pendingRequest"]["active"] = false;
-    }
-
-    // Handshake ACK & System Logs for Cloud View
-    JsonObject ackObj = doc.createNestedObject("ack");
-    ackObj["verified"] = stateManager.isAckVerified();
-    ackObj["bootReason"] = ESP.getResetReason();
-    ackObj["wifiConnected"] = (WiFi.status() == WL_CONNECTED);
-    ackObj["softApSsid"] = WIFI_AP_SSID;
-    ackObj["softApIp"] = WiFi.softAPIP().toString();
-    ackObj["staIp"] = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "0.0.0.0";
-    ackObj["buzzerChimes"] = 3;
-
-    JsonArray logsArr = doc.createNestedArray("systemLogs");
-    int logCount = stateManager.getSystemLogCount();
-    for (int i = 0; i < logCount; i++) {
-      const SystemLogEntry* entry = stateManager.getSystemLog(i);
-      if (entry) {
-        JsonObject lObj = logsArr.createNestedObject();
-        lObj["uptime"] = entry->uptime;
-        lObj["tag"] = entry->tag;
-        lObj["msg"] = entry->msg;
-      }
-    }
-
-    String payload;
-    serializeJson(doc, payload);
-
+    String payload = stateManager.getStatusJson();
     int httpCode = http.PUT(payload);
     if (httpCode == 200) {
+      firebaseFailCount = 0;
       if (!_cloudSynced && !stateManager.isAckVerified()) {
         stateManager.setAckVerified(true);
         stateManager.addSystemLog("ACK", "Cloud pipeline verified: AP + WiFi + Firebase OK -> 3-Beep Buzzer Sounded.");
         stateManager.soundAckBuzzer();
       }
       if (!_cloudSynced) {
-        stateManager.addSystemLog("FIREBASE_OK", "Cloud Synced OK (HTTP 200)");
+        stateManager.addSystemLog("FIREBASE_OK", "Firebase Cloud Synced OK (HTTP 200)");
       }
       _cloudSynced = true;
     } else {
       _cloudSynced = false;
-      // Toggle host on failure to try alternative endpoint
+      firebaseFailCount++;
       if (httpCode < 0 || httpCode == 404) {
         useFallbackHost = !useFallbackHost;
       }
@@ -174,7 +108,7 @@ void FirebaseClient::syncToFirebase() {
       if (httpCode != lastLoggedCode) {
         lastLoggedCode = httpCode;
         if (httpCode == 404) {
-          stateManager.addSystemLog("FIREBASE_ERR", "404: Realtime Database instance not found! Please create database in Firebase Console.");
+          stateManager.addSystemLog("FIREBASE_404", "Firebase RTDB 404 (Not Created) -> Using Alternate MQTT Cloud!");
         } else if (httpCode == 401 || httpCode == 403) {
           stateManager.addSystemLog("FIREBASE_ERR", "401/403 Denied: Check RTDB Security Rules / Secret");
         } else if (httpCode < 0) {
@@ -218,7 +152,13 @@ void FirebaseClient::pollFirebaseCommands() {
 
           uint8_t relayId = doc["relayId"] | 1;
 
-          if (strcmp(action, "TRIGGER") == 0) {
+          if (strcmp(action, "SYNC_TIME") == 0) {
+            uint32_t epoch = doc["epoch"] | 0;
+            int32_t tzOffsetSec = doc["tzOffsetSec"] | 19800;
+            if (epoch > 1700000000UL) {
+              stateManager.syncDateTime(epoch, tzOffsetSec, requestedBy);
+            }
+          } else if (strcmp(action, "TRIGGER") == 0) {
             stateManager.triggerRelay(relayId, requestedBy, oneTimeToken);
           } else if (strcmp(action, "CANCEL") == 0) {
             stateManager.cancelRelay(relayId, requestedBy);
@@ -230,6 +170,13 @@ void FirebaseClient::pollFirebaseCommands() {
             stateManager.stopSiren();
             stateManager.clearPendingAlert();
             stateManager.addSystemLog("SIREN_REMOTE", "Siren silenced via Firebase Cloud.");
+          } else if (strcmp(action, "EXTRA_TIME") == 0 || strcmp(action, "GRANT_EXTRA_TIME") == 0) {
+            uint16_t mins = doc["minutes"] | 0;
+            if (mins == 0 && doc.containsKey("hours")) {
+              mins = (uint16_t)((doc["hours"] | 0.0f) * 60.0f);
+            }
+            const char* reason = doc["reason"] | "Out of Battery Emergency";
+            stateManager.grantExtraTime(mins > 0 ? mins : 180, requestedBy, reason);
           } else if (strcmp(action, "EXTEND") == 0) {
             int extraMinutes = doc["minutes"] | (doc["seconds"] | 0) / 60;
             if (extraMinutes <= 0) extraMinutes = 15;

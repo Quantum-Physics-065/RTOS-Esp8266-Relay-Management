@@ -5,6 +5,7 @@
 #include "state_manager.h"
 #include "web_server_api.h"
 #include "firebase_client.h"
+#include "cloud_client.h"
 #include "rtos_tasks.h"
 
 // Task 1: High frequency capacitive touch sensor polling & debouncing (15 ms)
@@ -25,6 +26,11 @@ void taskNetworkServer() {
 // Task 4: Firebase Realtime Cloud Synchronization (100 ms loop check)
 void taskFirebaseCloud() {
   firebaseClient.update();
+}
+
+// Task 4B: Alternate Zero-Config Worldwide MQTT Cloud Synchronization (50 ms)
+void taskMqttCloud() {
+  cloudClient.update();
 }
 
 // Task 5: Background diagnostic logger (60000 ms)
@@ -80,14 +86,16 @@ void setup() {
   // 4. Start Web Server & Captive Portal
   webServerAPI.begin();
 
-  // 5. Initialize Firebase Cloud Client
+  // 5. Initialize Cloud Clients (Firebase + Alternate Worldwide MQTT)
   firebaseClient.begin();
+  cloudClient.begin();
 
   // 6. Register RTOS Priority Tasks
   rtosScheduler.registerTask("TouchSensor", 15, taskTouchSensor);
   rtosScheduler.registerTask("NetworkServer", 10, taskNetworkServer);
   rtosScheduler.registerTask("CountdownTick", 1000, taskCountdownTick);
   rtosScheduler.registerTask("FirebaseCloud", 100, taskFirebaseCloud);
+  rtosScheduler.registerTask("MqttCloud", 50, taskMqttCloud);
   rtosScheduler.registerTask("Diagnostics", 60000, taskDiagnosticLog);
   rtosScheduler.begin();
 

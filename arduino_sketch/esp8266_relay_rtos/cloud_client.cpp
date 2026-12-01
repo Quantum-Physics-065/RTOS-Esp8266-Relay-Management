@@ -1,0 +1,391 @@
+#include "cloud_client.h"
+#include "state_manager.h"
+#include "storage_db.h"
+#include <ESP8266WiFi.h>
+#include <ESP8266HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include <ArduinoJson.h>
+
+CloudClient cloudClient;
+
+CloudClient::CloudClient() :
+  _mqttConnected(false),
+  _useFallback(false),
+  _lastConnectAttemptMs(0),
+  _lastPublishMs(0),
+  _lastPingMs(0),
+  _lastRxMs(0),
+  _lastAlertSent(false)
+{}
+
+void CloudClient::begin() {
+  #if MQTT_ENABLED
+    Serial.printf("[CLOUD-MQTT] Alternate Worldwide Cloud ready (%s:%d)\n", MQTT_BROKER_PRIMARY, MQTT_BROKER_PORT);
+    stateManager.addSystemLog("CLOUD_INIT", (String("MQTT Cloud ready: ") + MQTT_BROKER_PRIMARY).c_str());
+  #endif
+}
+
+static size_t encodeRemainingLength(uint8_t* buf, size_t len) {
+  size_t idx = 0;
+  do {
+    uint8_t d = len % 128;
+    len /= 128;
+    if (len > 0) d |= 0x80;
+    buf[idx++] = d;
+  } while (len > 0 && idx < 4);
+  return idx;
+}
+
+bool CloudClient::connectMqtt() {
+  if (WiFi.status() != WL_CONNECTED) return false;
+  _tcp.stop();
+
+  const char* broker = _useFallback ? MQTT_BROKER_FALLBACK : MQTT_BROKER_PRIMARY;
+  _tcp.setTimeout(2500);
+  if (!_tcp.connect(broker, MQTT_BROKER_PORT)) {
+    Serial.printf("[CLOUD-MQTT] TCP connect failed to %s:%d\n", broker, MQTT_BROKER_PORT);
+    _useFallback = !_useFallback;
+    return false;
+  }
+
+  String mac = WiFi.macAddress();
+  mac.replace(":", "");
+  String clientId = "cyberrelay_esp_" + mac;
+
+  // Build MQTT 3.1.1 CONNECT packet
+  uint8_t varHeader[10] = {
+    0x00, 0x04, 'M', 'Q', 'T', 'T',
+    0x04,       // Protocol level 4 (3.1.1)
+    0x02,       // Clean session
+    0x00, 0x2D  // Keepalive 45s
+  };
+  uint16_t cidLen = clientId.length();
+  uint32_t remLen = sizeof(varHeader) + 2 + cidLen;
+
+  uint8_t headerBuf[6];
+  headerBuf[0] = 0x10; // CONNECT
+  size_t rlBytes = encodeRemainingLength(&headerBuf[1], remLen);
+
+  _tcp.write(headerBuf, 1 + rlBytes);
+  _tcp.write(varHeader, sizeof(varHeader));
+  uint8_t lenBuf[2] = { (uint8_t)(cidLen >> 8), (uint8_t)(cidLen & 0xFF) };
+  _tcp.write(lenBuf, 2);
+  _tcp.write((const uint8_t*)clientId.c_str(), cidLen);
+  _tcp.flush();
+
+  // Wait briefly for CONNACK (0x20 0x02 0x00 0x00)
+  unsigned long waitStart = millis();
+  while (_tcp.available() < 4 && (millis() - waitStart) < 2500) {
+    delay(10);
+  }
+  if (_tcp.available() < 4) {
+    _tcp.stop();
+    _useFallback = !_useFallback;
+    return false;
+  }
+
+  uint8_t ack[4];
+  _tcp.read(ack, 4);
+  if (ack[0] != 0x20 || ack[3] != 0x00) {
+    _tcp.stop();
+    _useFallback = !_useFallback;
+    return false;
+  }
+
+  _mqttConnected = true;
+  _lastRxMs = millis();
+  _lastPingMs = millis();
+
+  String cmdTopic = String(MQTT_TOPIC_PREFIX) + "/cmd";
+  mqttSubscribe(cmdTopic.c_str());
+
+  Serial.printf("[CLOUD-MQTT] Connected & subscribed on %s!\n", broker);
+  stateManager.addSystemLog("MQTT_OK", (String("Worldwide Cloud ONLINE (") + broker + ")").c_str());
+  if (!stateManager.isAckVerified()) {
+    stateManager.setAckVerified(true);
+    stateManager.soundAckBuzzer();
+  }
+
+  publishTelemetryNow();
+  return true;
+}
+
+bool CloudClient::mqttSubscribe(const char* topic) {
+  if (!_mqttConnected || !_tcp.connected()) return false;
+  uint16_t tLen = strlen(topic);
+  uint32_t remLen = 2 + 2 + tLen + 1;
+  uint8_t hdr[6];
+  hdr[0] = 0x82; // SUBSCRIBE (QoS 1 required flag)
+  size_t rlBytes = encodeRemainingLength(&hdr[1], remLen);
+
+  _tcp.write(hdr, 1 + rlBytes);
+  uint8_t pid[2] = { 0x00, 0x01 };
+  _tcp.write(pid, 2);
+  uint8_t tLenBuf[2] = { (uint8_t)(tLen >> 8), (uint8_t)(tLen & 0xFF) };
+  _tcp.write(tLenBuf, 2);
+  _tcp.write((const uint8_t*)topic, tLen);
+  uint8_t qos = 0x00;
+  _tcp.write(&qos, 1);
+  return true;
+}
+
+bool CloudClient::mqttPublish(const char* topic, const String& payload, bool retain) {
+  if (!_mqttConnected || !_tcp.connected()) return false;
+  uint16_t tLen = strlen(topic);
+  uint32_t pLen = payload.length();
+  uint32_t remLen = 2 + tLen + pLen;
+
+  uint8_t hdr[6];
+  hdr[0] = 0x30 | (retain ? 0x01 : 0x00);
+  size_t rlBytes = encodeRemainingLength(&hdr[1], remLen);
+
+  _tcp.write(hdr, 1 + rlBytes);
+  uint8_t tLenBuf[2] = { (uint8_t)(tLen >> 8), (uint8_t)(tLen & 0xFF) };
+  _tcp.write(tLenBuf, 2);
+  _tcp.write((const uint8_t*)topic, tLen);
+
+  // Stream payload in chunks for ESP8266 TCP stability
+  const uint8_t* ptr = (const uint8_t*)payload.c_str();
+  size_t sent = 0;
+  while (sent < pLen) {
+    size_t chunk = (pLen - sent > 512) ? 512 : (pLen - sent);
+    size_t written = _tcp.write(ptr + sent, chunk);
+    if (written == 0) break;
+    sent += written;
+    yield();
+  }
+  return (sent == pLen);
+}
+
+void CloudClient::sendPingReq() {
+  if (!_mqttConnected || !_tcp.connected()) return;
+  uint8_t ping[2] = { 0xC0, 0x00 };
+  _tcp.write(ping, 2);
+}
+
+void CloudClient::publishTelemetryNow() {
+  if (!_mqttConnected || !_tcp.connected()) return;
+  String json = stateManager.getStatusJson();
+  String topic = String(MQTT_TOPIC_PREFIX) + "/telemetry";
+  mqttPublish(topic.c_str(), json, true);
+  stateManager.clearTelemetryDirty();
+}
+
+void CloudClient::sendNtfyPushAlert(const char* msg) {
+  if (WiFi.status() != WL_CONNECTED || !msg) return;
+  WiFiClientSecure client;
+  client.setInsecure();
+  client.setBufferSizes(2048, 512);
+  HTTPClient http;
+  http.setTimeout(2500);
+  String url = String("https://") + NTFY_ALERT_HOST + "/" + NTFY_ALERT_TOPIC;
+  if (http.begin(client, url)) {
+    http.addHeader("Title", "ALERT: ESP8266 Suspicious Activity");
+    http.addHeader("Priority", "urgent");
+    http.addHeader("Tags", "rotating_light,warning");
+    int code = http.POST(String(msg));
+    Serial.printf("[NTFY] Multi-phone push alert HTTP=%d\n", code);
+    http.end();
+  }
+}
+
+void CloudClient::handleIncoming() {
+  while (_tcp.available() > 0) {
+    int firstByte = _tcp.read();
+    if (firstByte < 0) break;
+    _lastRxMs = millis();
+
+    // Decode variable-byte remaining length
+    uint32_t remLen = 0;
+    uint32_t mult = 1;
+    uint8_t encoded = 0;
+    int guard = 0;
+    do {
+      unsigned long waitT = millis();
+      while (!_tcp.available() && (millis() - waitT) < 500) delay(1);
+      if (!_tcp.available()) return;
+      encoded = (uint8_t)_tcp.read();
+      remLen += (encoded & 0x7F) * mult;
+      mult *= 128;
+      guard++;
+    } while ((encoded & 0x80) != 0 && guard < 4);
+
+    uint8_t pktType = (uint8_t)(firstByte & 0xF0);
+    if (pktType == 0x30) { // PUBLISH
+      if (remLen < 2 || remLen > 2048) {
+        while (remLen-- > 0 && _tcp.available()) _tcp.read();
+        continue;
+      }
+      uint8_t tLenB[2];
+      if (_tcp.readBytes(tLenB, 2) < 2) return;
+      uint16_t tLen = ((uint16_t)tLenB[0] << 8) | tLenB[1];
+      uint32_t consumed = 2;
+      String topic;
+      for (uint16_t i = 0; i < tLen && consumed < remLen; i++) {
+        while (!_tcp.available()) delay(1);
+        topic += (char)_tcp.read();
+        consumed++;
+      }
+      uint8_t qos = (firstByte >> 1) & 0x03;
+      if (qos > 0 && consumed + 2 <= remLen) {
+        _tcp.read(); _tcp.read();
+        consumed += 2;
+      }
+      String payload;
+      payload.reserve(remLen - consumed + 4);
+      while (consumed < remLen) {
+        unsigned long waitT = millis();
+        while (!_tcp.available() && (millis() - waitT) < 500) delay(1);
+        if (!_tcp.available()) break;
+        payload += (char)_tcp.read();
+        consumed++;
+      }
+      processCommandPayload(payload);
+    } else {
+      // Discard remaining bytes of PINGRESP / SUBACK / etc.
+      for (uint32_t i = 0; i < remLen; i++) {
+        if (!_tcp.available()) delay(1);
+        if (_tcp.available()) _tcp.read();
+      }
+    }
+  }
+}
+
+void CloudClient::processCommandPayload(const String& payload) {
+  StaticJsonDocument<512> doc;
+  DeserializationError err = deserializeJson(doc, payload);
+  if (err || !doc.containsKey("action")) return;
+
+  const char* action = doc["action"] | "";
+  const char* oneTimeToken = doc["oneTimeToken"] | "";
+  const char* requestedBy = doc["requestedBy"] | "MQTT_CLOUD";
+  uint8_t relayId = doc["relayId"] | 1;
+
+  Serial.printf("[CLOUD-MQTT] Command RX: %s from %s\n", action, requestedBy);
+
+  if (strcmp(action, "SYNC_TIME") == 0) {
+    uint32_t epoch = doc["epoch"] | 0;
+    int32_t tzOffsetSec = doc["tzOffsetSec"] | 19800;
+    if (epoch > 1700000000UL) {
+      stateManager.syncDateTime(epoch, tzOffsetSec, requestedBy);
+    }
+  } else if (strcmp(action, "TRIGGER") == 0) {
+    stateManager.triggerRelay(relayId, requestedBy, oneTimeToken);
+  } else if (strcmp(action, "CANCEL") == 0) {
+    stateManager.cancelRelay(relayId, requestedBy);
+  } else if (strcmp(action, "TOGGLE") == 0) {
+    stateManager.toggleRelay(relayId, requestedBy);
+  } else if (strcmp(action, "RESET_LOCKOUT") == 0) {
+    stateManager.resetRelayLockout(relayId, requestedBy);
+  } else if (strcmp(action, "SILENCE_SIREN") == 0 || strcmp(action, "STOP_SIREN") == 0) {
+    stateManager.stopSiren();
+    stateManager.clearPendingAlert();
+  } else if (strcmp(action, "EXTRA_TIME") == 0 || strcmp(action, "GRANT_EXTRA_TIME") == 0) {
+    uint16_t mins = doc["minutes"] | 0;
+    if (mins == 0 && doc.containsKey("hours")) {
+      float hrs = doc["hours"] | 0.0f;
+      mins = (uint16_t)(hrs * 60.0f);
+    }
+    const char* reason = doc["reason"] | "Out of Battery Emergency";
+    stateManager.grantExtraTime(mins > 0 ? mins : 180, requestedBy, reason);
+  } else if (strcmp(action, "EXTEND") == 0) {
+    int extraMinutes = doc["minutes"] | (doc["seconds"] | 0) / 60;
+    if (extraMinutes <= 0) extraMinutes = 15;
+    stateManager.extendRelayTimer(relayId, (uint32_t)extraMinutes * 60);
+  } else if (strcmp(action, "SET_USER_STATUS") == 0) {
+    const char* target = doc["targetUsername"] | "";
+    const char* status = doc["status"] | "disabled";
+    const char* adminPass = doc["adminPassword"] | "";
+    String e;
+    storageDB.setUserStatus(target, status, adminPass, e);
+  } else if (strcmp(action, "RESET_PASSWORD") == 0) {
+    const char* target = doc["targetUsername"] | (doc["targetUser"] | "");
+    const char* authKey = doc["authKey"] | "";
+    const char* newPassword = doc["newPassword"] | "";
+    String e;
+    storageDB.resetUserPassword(target, authKey, newPassword, e);
+  } else if (strcmp(action, "CHECK_ACK") == 0 || strcmp(action, "SOUND_ACK") == 0) {
+    stateManager.soundAckBuzzer();
+    stateManager.setAckVerified(true);
+    stateManager.addSystemLog("ACK_CLOUD", "MQTT Cloud verified ACK handshake. 3-beep buzzer fired.");
+  } else if (strcmp(action, "UPDATE_CONFIG") == 0) {
+    float onHours = doc["onHours"] | -1.0f;
+    float lockoutDays = doc["lockoutDays"] | -1.0f;
+    if (onHours > 0 && lockoutDays > 0) {
+      stateManager.updateTimers(onHours, lockoutDays);
+    }
+    if (doc.containsKey("sundayScheduleEnabled")) {
+      stateManager.setSundayScheduleEnabled(doc["sundayScheduleEnabled"] | true);
+    }
+  } else if (strcmp(action, "REQUEST_ACCESS") == 0) {
+    const char* reqAction = doc["requestedAction"] | "TRIGGER_RELAY";
+    String reqId, e;
+    storageDB.createOneTimeRequest(requestedBy, reqAction, reqId, e);
+  } else if (strcmp(action, "GRANT_ACCESS") == 0) {
+    const char* adminPass = doc["adminPassword"] | "";
+    String tok, e;
+    if (storageDB.approveOneTimeRequest(adminPass, tok, e)) {
+      stateManager.triggerRelay(1, "MAHI_1TIME_GRANT", tok.c_str());
+    }
+  } else if (strcmp(action, "REJECT_ACCESS") == 0) {
+    storageDB.rejectOneTimeRequest();
+  }
+
+  publishTelemetryNow();
+}
+
+void CloudClient::update() {
+  #if !MQTT_ENABLED || !ENABLE_INTERNET_WIFI
+    return;
+  #endif
+
+  if (WiFi.status() != WL_CONNECTED) {
+    _mqttConnected = false;
+    return;
+  }
+
+  unsigned long now = millis();
+
+  if (!_mqttConnected || !_tcp.connected()) {
+    _mqttConnected = false;
+    if (now - _lastConnectAttemptMs >= 5000) {
+      _lastConnectAttemptMs = now;
+      connectMqtt();
+    }
+    return;
+  }
+
+  // Receive real-time cloud commands
+  handleIncoming();
+
+  // Keepalive ping every 18 seconds
+  if (now - _lastPingMs >= 18000) {
+    _lastPingMs = now;
+    sendPingReq();
+  }
+
+  // Broadcast suspicious activity alert to ALL phones immediately!
+  if (stateManager.hasPendingAlert() && !_lastAlertSent) {
+    _lastAlertSent = true;
+    StaticJsonDocument<256> alertDoc;
+    alertDoc["type"] = "SUSPICIOUS_TOUCH";
+    alertDoc["message"] = stateManager.getPendingAlertMsg();
+    alertDoc["dateStr"] = stateManager.getCurrentDateStr();
+    alertDoc["sirenRemainingSec"] = stateManager.getSirenRemainingSec();
+    alertDoc["epoch"] = stateManager.getCurrentEpoch();
+    String alertPayload;
+    serializeJson(alertDoc, alertPayload);
+    String alertTopic = String(MQTT_TOPIC_PREFIX) + "/alerts";
+    mqttPublish(alertTopic.c_str(), alertPayload, false);
+    publishTelemetryNow();
+    sendNtfyPushAlert(stateManager.getPendingAlertMsg());
+  } else if (!stateManager.hasPendingAlert() && !stateManager.isSirenActive()) {
+    _lastAlertSent = false;
+  }
+
+  // Publish telemetry on dirty state or every MQTT_SYNC_INTERVAL_MS
+  if (stateManager.hasTelemetryDirty() || (now - _lastPublishMs >= MQTT_SYNC_INTERVAL_MS)) {
+    _lastPublishMs = now;
+    publishTelemetryNow();
+  }
+}

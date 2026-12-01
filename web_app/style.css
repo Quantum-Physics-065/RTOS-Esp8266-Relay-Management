@@ -3661,6 +3661,77 @@ textarea,
   background: #dc2626 !important;
 }
 
+/* Time Sync Wait Banner & Live Clock/Schedule Bar */
+.time-sync-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(37, 99, 235, 0.32));
+  border: 1px solid rgba(96, 165, 250, 0.5);
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.time-sync-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.time-sync-icon {
+  font-size: 24px;
+}
+
+.time-sync-left strong {
+  color: #bfdbfe;
+  font-size: 0.92rem;
+}
+
+.time-sync-left p {
+  color: #93c5fd;
+  font-size: 0.78rem;
+  margin: 2px 0 0 0;
+}
+
+.clock-schedule-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.cs-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cs-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.cs-item strong {
+  font-size: 0.82rem;
+  color: #e2e8f0;
+}
+
+.extra-time-panel {
+  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  background: rgba(245, 158, 11, 0.08) !important;
+  margin-top: 14px;
+}
+
 
 
 
@@ -4051,6 +4122,77 @@ textarea,
 
 .btn-silence:hover {
   background: #dc2626 !important;
+}
+
+/* Time Sync Wait Banner & Live Clock/Schedule Bar */
+.time-sync-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(37, 99, 235, 0.32));
+  border: 1px solid rgba(96, 165, 250, 0.5);
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.time-sync-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.time-sync-icon {
+  font-size: 24px;
+}
+
+.time-sync-left strong {
+  color: #bfdbfe;
+  font-size: 0.92rem;
+}
+
+.time-sync-left p {
+  color: #93c5fd;
+  font-size: 0.78rem;
+  margin: 2px 0 0 0;
+}
+
+.clock-schedule-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.cs-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cs-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.cs-item strong {
+  font-size: 0.82rem;
+  color: #e2e8f0;
+}
+
+.extra-time-panel {
+  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  background: rgba(245, 158, 11, 0.08) !important;
+  margin-top: 14px;
 }
 
 

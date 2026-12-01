@@ -487,6 +487,28 @@
             </div>
           </div>
 
+          <!-- Date & Time Sync Wait Banner (Req 1, 2, 3) -->
+          <div id="timeSyncBanner" class="time-sync-banner" style="display: none;">
+            <div class="time-sync-left">
+              <span class="time-sync-icon">🕒</span>
+              <div>
+                <strong>ESP8266 Waiting for Phone Date &amp; Time Sync</strong>
+                <p id="timeSyncSubText">Tap to push your phone's real date &amp; time so the Sunday-to-Sunday schedule &amp; power-loss timer calculate accurately.</p>
+              </div>
+            </div>
+            <button type="button" class="glass-button btn-primary" onclick="App.syncPhoneTimeToEsp(true)">Sync Date &amp; Time Now</button>
+          </div>
+
+          <!-- Cooldown Suspicious Touch 30s Siren Warning Banner (Req 4) -->
+          <div id="sirenAlertBanner" class="siren-alert-banner" style="display: none;">
+            <div class="siren-alert-icon">🚨</div>
+            <div class="siren-alert-info">
+              <strong id="sirenAlertTitle">SUSPICIOUS ACTIVITY: 30s SIREN ACTIVE!</strong>
+              <p id="sirenAlertText">Unauthorized touch detected on D2 during cooldown! 30-second alarm active &amp; broadcast to all connected phones.</p>
+            </div>
+            <button type="button" class="glass-button btn-silence" onclick="App.silenceSiren()">Silence Siren</button>
+          </div>
+
           <div class="grid-card glass-card state-hero-card">
             <div class="card-header">
               <div class="card-title-group">
@@ -496,6 +518,22 @@
               <div id="sysStateBadge" class="state-badge badge-idle">
                 <span class="state-icon">●</span>
                 <span id="sysStateText">IDLE / READY</span>
+              </div>
+            </div>
+
+            <!-- Live Clock & Sunday-to-Sunday Schedule Summary Bar (Req 1, 2, 3) -->
+            <div class="clock-schedule-bar">
+              <div class="cs-item">
+                <span class="cs-label">ESP REAL CLOCK</span>
+                <strong id="espClockDisplay">Waiting Phone Sync...</strong>
+              </div>
+              <div class="cs-item">
+                <span class="cs-label">WEEKLY SCHEDULE</span>
+                <strong id="espScheduleRule">Sunday → Sunday (7d)</strong>
+              </div>
+              <div class="cs-item cs-note-item">
+                <span class="cs-label">SCHEDULE STATUS / TARGET</span>
+                <strong id="espScheduleNote">Syncing with controller...</strong>
               </div>
             </div>
 
@@ -512,8 +550,12 @@
                     <stop offset="100%" stop-color="#d97706" />
                   </linearGradient>
                   <linearGradient id="emeraldGlow" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#fbbf24" />
-                    <stop offset="100%" stop-color="#d97706" />
+                    <stop offset="0%" stop-color="#10b981" />
+                    <stop offset="100%" stop-color="#059669" />
+                  </linearGradient>
+                  <linearGradient id="blueGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#3b82f6" />
+                    <stop offset="100%" stop-color="#1d4ed8" />
                   </linearGradient>
                 </defs>
                 <circle class="radial-bg" cx="130" cy="130" r="110"></circle>
@@ -605,6 +647,35 @@
               </button>
             </div>
 
+            <!-- ADMIN FEATURE: TEMPORARY EXTRA TIME GRANT (3-5H OUT-OF-BATTERY OVERRIDE, REQ 7) -->
+            <div id="adminExtraTimePanel" class="extend-timer-panel extra-time-panel">
+              <div class="extend-header">
+                <span class="extend-title">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="7" width="18" height="10" rx="2" />
+                    <line x1="22" y1="11" x2="22" y2="13" />
+                    <path d="M10 10l-2 2h4l-2 2" />
+                  </svg>
+                  <span>Admin Emergency Extra Time (Out of Battery)</span>
+                </span>
+                <span class="badge-single-use">Logged to ESP</span>
+              </div>
+              <p class="card-subtext" style="margin-bottom: 10px;">
+                If battery runs out during cooldown, Admin can grant temporary extra time (<strong>3 to 5 hours</strong>).
+                Logged in ESP LittleFS for the Month-End Brief Compliance Report.
+              </p>
+              <div class="extend-chips-grid">
+                <button type="button" class="btn-extend-chip" onclick="App.grantExtraTime(180)">+3 Hours</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantExtraTime(240)">+4 Hours</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantExtraTime(300)">+5 Hours</button>
+              </div>
+              <div class="extend-custom-row" style="margin-top: 8px;">
+                <input type="number" id="inputExtraHours" placeholder="Custom Hours (3 - 5h)" min="1" max="12" step="0.5" value="3.5">
+                <input type="text" id="inputExtraReason" placeholder="Reason (e.g. Battery Low)" value="Out of Battery Emergency">
+                <button type="button" class="glass-button btn-warning" onclick="App.grantExtraTimeCustom()">Grant Extra Time</button>
+              </div>
+            </div>
+
             <!-- ADMIN FEATURE: EXTEND ACTIVE RUNNING RELAY TIMER -->
             <div id="adminExtendPanel" class="extend-timer-panel">
               <div class="extend-header">
@@ -686,16 +757,28 @@
                   </div>
                 </div>
                 <div class="slider-wrapper">
-                  <input type="range" id="lockoutDaysSlider" min="1" max="30" step="0.5" value="6"
+                  <input type="range" id="lockoutDaysSlider" min="1" max="30" step="0.5" value="7"
                     oninput="App.onTimerInput('lockout')">
                   <div class="slider-ticks">
                     <span>1d</span>
                     <span>5d</span>
-                    <span class="highlight">6d - 7d (Target)</span>
+                    <span class="highlight">7d (Sun→Sun)</span>
                     <span>14d</span>
                     <span>30d</span>
                   </div>
                 </div>
+              </div>
+
+              <!-- Fixed Sunday-to-Sunday Schedule Toggle -->
+              <div class="control-box" style="padding: 12px 14px;">
+                <label class="custom-checkbox-label">
+                  <input type="checkbox" id="checkSundaySchedule" checked>
+                  <span class="checkbox-custom"></span>
+                  <span class="checkbox-text">
+                    <strong>Fixed Weekly Schedule (Sunday → Sunday)</strong>
+                    <span class="checkbox-subtext">On power recovery (e.g. Friday), automatically subtracts elapsed days until Sunday.</span>
+                  </span>
+                </label>
               </div>
 
               <button id="btnSaveConfig" class="glass-button btn-primary w-full" type="button"
@@ -772,6 +855,73 @@
               </div>
             </div>
           </div>
+
+          <!-- Month-End Brief Compliance Report & Extra Time Audit Log (Req 7) -->
+          <div class="grid-card glass-card" style="margin-top: 20px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">MONTH-END COMPLIANCE BRIEF REPORT</span>
+                <h2>Schedule Adherence &amp; Extra Time Audit</h2>
+              </div>
+              <span class="state-badge badge-active" id="complianceBadge">SCHEDULE FOLLOWED</span>
+            </div>
+
+            <div class="analytics-metrics-grid">
+              <div class="metric-box">
+                <span class="eyebrow">EXTRA TIME GRANTS</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="anExtraGrantsCount">0</span>
+                  <span class="metric-unit">times</span>
+                </div>
+                <span class="metric-label">This Month Overrides</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="eyebrow">EXTRA TIME TOTAL</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="anExtraTotalHours">0.0</span>
+                  <span class="metric-unit">hours</span>
+                </div>
+                <span class="metric-label">3–5h Battery Grants</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="eyebrow">SUSPICIOUS TOUCHES</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="anSuspiciousTouchCount">0</span>
+                  <span class="metric-unit">alerts</span>
+                </div>
+                <span class="metric-label">30s Cooldown Sirens</span>
+              </div>
+            </div>
+
+            <div class="console-key-banner" style="margin-top: 14px;" id="lastMonthReportBox">
+              <div class="key-banner-icon">📄</div>
+              <div class="key-banner-content">
+                <div class="key-banner-title">Brief Report (<span id="briefReportMonthLabel">Current &amp; Previous Month</span>)</div>
+                <div class="key-banner-sub" id="briefReportSummaryText">
+                  Calculating schedule compliance from ESP8266 storage...
+                </div>
+              </div>
+              <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 6px 12px;" onclick="App.copyBriefReport()">📋 Copy Brief Report</button>
+            </div>
+
+            <div class="user-table-wrap" style="margin-top: 14px;">
+              <table class="user-table">
+                <thead>
+                  <tr>
+                    <th>Date &amp; Time</th>
+                    <th>Extra Duration</th>
+                    <th>Reason</th>
+                    <th>Approved By</th>
+                  </tr>
+                </thead>
+                <tbody id="extraTimeLogsBody">
+                  <tr><td colspan="4" style="color:var(--text-muted); text-align:center;">No extra time grants logged in ESP8266 storage. Strict schedule followed.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </section>
 
         <!-- =================================================================== -->
@@ -817,7 +967,7 @@
           <div class="grid-card glass-card">
             <div class="card-header">
               <div class="card-title-group">
-                <span class="eyebrow">FIREBASE WORLDWIDE CLOUD</span>
+                <span class="eyebrow">WORLDWIDE CLOUD (MQTT + FIREBASE + NTFY)</span>
                 <h2>Cloud Stream &amp; Controller Logs</h2>
               </div>
               <span class="info-badge" id="cloudSyncStatusBadge">Connected</span>
@@ -827,9 +977,12 @@
               <!-- Target and Node details -->
               <div class="cloud-target-box">
                 <div>
-                  <span class="eyebrow">ACTIVE FIREBASE ENDPOINT</span>
+                  <span class="eyebrow">ACTIVE CLOUD TRANSPORT</span>
                   <div class="cloud-target-url" id="lblFirebaseTarget">
-                    https://cyber-relay-rtos-default-rtdb.firebaseio.com/esp8266_relay</div>
+                    MQTT Worldwide: wss://broker.hivemq.com:8884/mqtt (Topic: cyberrelay/yash_gajjar_8266)</div>
+                  <div style="font-size:0.72rem; color:var(--text-muted); margin-top:4px;">
+                    Multi-Phone Push Alert Topic: <code id="lblNtfyTopic">https://ntfy.sh/cyberrelay_yash_8266_alerts</code>
+                  </div>
                 </div>
                 <div style="display:flex; gap:8px;">
                   <button type="button" class="glass-button btn-secondary" onclick="App.testCloudConnection()">Test
@@ -1245,6 +1398,22 @@
           <span class="state-badge badge-active" style="font-size:0.65rem;">KEY VALIDATED</span>
         </div>
         <form onsubmit="event.preventDefault(); App.saveCloudSettings();">
+          <div class="form-group">
+            <label for="cfgCloudProvider">Worldwide Cloud Engine</label>
+            <select id="cfgCloudProvider" class="custom-select">
+              <option value="mqtt" selected>Alternate MQTT Worldwide (HiveMQ / EMQX Zero-Config - Recommended)</option>
+              <option value="auto">Auto Dual Cloud (MQTT Primary + Firebase Backup)</option>
+              <option value="firebase">Firebase Realtime Database Only</option>
+            </select>
+            <span class="field-hint">MQTT works out-of-the-box without Firebase Console database setup!</span>
+          </div>
+
+          <div class="form-group">
+            <label for="cfgMqttTopic">MQTT Topic Prefix &amp; Multi-Phone Push</label>
+            <input type="text" id="cfgMqttTopic" value="cyberrelay/yash_gajjar_8266" required>
+            <span class="field-hint">Shared channel between ESP8266 and all phones (alerts on ntfy.sh/cyberrelay_yash_8266_alerts)</span>
+          </div>
+
           <div class="form-group">
             <label for="cfgFirebaseHost">Firebase Realtime Database Host URL</label>
             <input type="text" id="cfgFirebaseHost" placeholder="e.g. cyber-relay-rtos-default-rtdb-default-rtdb.firebaseio.com"

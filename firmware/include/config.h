@@ -36,38 +36,51 @@
 // -------------------------------------------------------------------------
 // 2. TIMING CALIBRATION DEFAULTS
 // -------------------------------------------------------------------------
-#define DEFAULT_ON_HOURS          7.0f     // 7.0 hours Relay OFF countdown timer
+#define DEFAULT_ON_HOURS          8.0f     // 8.0 hours Relay ON duration (Req 6)
 #define MIN_ON_HOURS              0.1f     // Minimum 6 mins (for testing/customizing)
 #define MAX_ON_HOURS              48.0f    // Maximum 48 hours
 
-#define DEFAULT_LOCKOUT_DAYS      7.0f     // 7.0 days Days Cooldown countdown timer (BLUE color)
+#define DEFAULT_LOCKOUT_DAYS      7.0f     // 7.0 days Sunday-to-Sunday schedule (Req 3)
 #define MIN_LOCKOUT_DAYS          0.01f    // Minimum (~15 mins for fast testing)
 #define MAX_LOCKOUT_DAYS          30.0f    // Maximum 30 days
 
+#define SIREN_DURATION_MS         30000    // 30 seconds suspicious touch alarm (Req 4)
 #define PERSIST_INTERVAL_MS       30000    // Commit state to Flash every 30s
 
 // -------------------------------------------------------------------------
 // 3. WI-FI ACCESS POINT & INTERNET STATION CONFIGURATION
 // -------------------------------------------------------------------------
-#define WIFI_AP_SSID              "CYBER-RELAY-HUB"
-#define WIFI_AP_PASSWORD          "cyber8266"      // SoftAP password
+#define WIFI_AP_SSID              "Xenithra_Tech_Wifi"
+#define WIFI_AP_PASSWORD          "XenOS@123"      // SoftAP password
 #define WIFI_AP_CHANNEL           1
 #define WIFI_AP_MAX_CONN          8
 #define HTTP_SERVER_PORT          80
 
 // Station mode to connect ESP8266 to Home/Internet Wi-Fi for Firebase Cloud Control
 #define ENABLE_INTERNET_WIFI      true
-#define WIFI_STA_SSID             "Home_WiFi_Name"  // Set your local router SSID
-#define WIFI_STA_PASSWORD         "Home_WiFi_Pass"  // Set your local router Password
+#define WIFI_STA_SSID             "Asha"  // Set your local router SSID
+#define WIFI_STA_PASSWORD         "1111122418"  // Set your local router Password
 
 // -------------------------------------------------------------------------
-// 4. FIREBASE CLOUD REALTIME DATABASE CONFIGURATION
+// 4. WORLDWIDE CLOUD CONFIGURATION (ALTERNATE MQTT + FIREBASE + NTFY)
 // -------------------------------------------------------------------------
-// Primary and fallback endpoints for cyber-relay-rtos-default-rtdb
+// Zero-Config Worldwide MQTT Broker (Works instantly without console DB setup)
+#define MQTT_ENABLED              true
+#define MQTT_BROKER_PRIMARY       "broker.hivemq.com"
+#define MQTT_BROKER_FALLBACK      "broker.emqx.io"
+#define MQTT_BROKER_PORT          1883
+#define MQTT_TOPIC_PREFIX         "cyberrelay/yash_gajjar_8266"
+#define MQTT_SYNC_INTERVAL_MS     2000
+
+// Multi-Phone Push Alert Channel (ntfy.sh) for suspicious activity alerts
+#define NTFY_ALERT_HOST           "ntfy.sh"
+#define NTFY_ALERT_TOPIC          "cyberrelay_yash_8266_alerts"
+
+// Primary and fallback Firebase endpoints for cyber-relay-rtos-default-rtdb
 #define FIREBASE_HOST             "cyber-relay-rtos-default-rtdb-default-rtdb.firebaseio.com"
 #define FIREBASE_HOST_FALLBACK    "cyber-relay-rtos-default-rtdb.firebaseio.com"
 #define FIREBASE_AUTH             "YOUR_FIREBASE_DATABASE_SECRET" // Or Firebase Auth Token
-#define FIREBASE_SYNC_INTERVAL_MS 2000 // Cloud sync frequency (every 2s)
+#define FIREBASE_SYNC_INTERVAL_MS 5000 // Cloud sync frequency
 
 // -------------------------------------------------------------------------
 // 5. PREDEFINED USER CREDENTIALS & 3-TIER ARCHITECTURE

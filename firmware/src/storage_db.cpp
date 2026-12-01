@@ -4,14 +4,24 @@
 
 StorageDB storageDB;
 
-StorageDB::StorageDB() : _userCount(0), _fsMounted(false) {
+StorageDB::StorageDB() : _userCount(0), _fsMounted(false), _extraLogCount(0) {
   memset(_users, 0, sizeof(_users));
   memset(&_analytics, 0, sizeof(_analytics));
   memset(&_oneTimeReq, 0, sizeof(_oneTimeReq));
-  strncpy(_analytics.currentMonthYear, "November 2026", sizeof(_analytics.currentMonthYear) - 1);
-  _analytics.totalOnSeconds = 48 * 3600;  // 48 hours baseline demo
-  _analytics.totalOffSeconds = 240 * 3600; // 240 hours baseline demo
-  _analytics.totalCyclesCount = 6;
+  memset(_extraLogs, 0, sizeof(_extraLogs));
+  strncpy(_analytics.currentMonthYear, "December 2026", sizeof(_analytics.currentMonthYear) - 1);
+  _analytics.totalOnSeconds = 0;
+  _analytics.totalOffSeconds = 0;
+  _analytics.totalCyclesCount = 0;
+  _analytics.extraTimeGrantsCount = 0;
+  _analytics.extraTimeTotalMinutes = 0;
+  _analytics.suspiciousTouchCount = 0;
+  strncpy(_analytics.lastMonthYear, "November 2026", sizeof(_analytics.lastMonthYear) - 1);
+  _analytics.lastMonthOnSeconds = 0;
+  _analytics.lastMonthOffSeconds = 0;
+  _analytics.lastMonthExtraCount = 0;
+  _analytics.lastMonthExtraMinutes = 0;
+  _analytics.lastMonthCycles = 0;
   _oneTimeReq.active = false;
 }
 
@@ -36,8 +46,9 @@ bool StorageDB::begin() {
     saveUsersToFile();
   }
 
-  // Load monthly analytics
+  // Load monthly analytics & extra time audit logs
   loadAnalytics(_analytics);
+  loadExtraTimeLogs();
 
   return true;
 }
@@ -336,6 +347,38 @@ void StorageDB::recordCycleTriggered() {
   saveAnalytics(_analytics);
 }
 
+void StorageDB::recordSuspiciousTouch() {
+  _analytics.suspiciousTouchCount++;
+  saveAnalytics(_analytics);
+}
+
+bool StorageDB::checkMonthRollover(const char* currentMonthYear) {
+  if (!currentMonthYear || strlen(currentMonthYear) < 4) return false;
+  if (strcmp(_analytics.currentMonthYear, currentMonthYear) == 0) return false;
+
+  // Month changed! Archive completed month into lastMonth* for Brief Month-End Report
+  strncpy(_analytics.lastMonthYear, _analytics.currentMonthYear, sizeof(_analytics.lastMonthYear) - 1);
+  _analytics.lastMonthYear[sizeof(_analytics.lastMonthYear) - 1] = '\0';
+  _analytics.lastMonthOnSeconds = _analytics.totalOnSeconds;
+  _analytics.lastMonthOffSeconds = _analytics.totalOffSeconds;
+  _analytics.lastMonthCycles = _analytics.totalCyclesCount;
+  _analytics.lastMonthExtraCount = _analytics.extraTimeGrantsCount;
+  _analytics.lastMonthExtraMinutes = _analytics.extraTimeTotalMinutes;
+
+  // Reset active month counters
+  strncpy(_analytics.currentMonthYear, currentMonthYear, sizeof(_analytics.currentMonthYear) - 1);
+  _analytics.currentMonthYear[sizeof(_analytics.currentMonthYear) - 1] = '\0';
+  _analytics.totalOnSeconds = 0;
+  _analytics.totalOffSeconds = 0;
+  _analytics.totalCyclesCount = 0;
+  _analytics.extraTimeGrantsCount = 0;
+  _analytics.extraTimeTotalMinutes = 0;
+  _analytics.suspiciousTouchCount = 0;
+  saveAnalytics(_analytics);
+  Serial.printf("[DB] Month rollover archived -> %s (extraGrants=%u)\n", _analytics.lastMonthYear, _analytics.lastMonthExtraCount);
+  return true;
+}
+
 bool StorageDB::loadAnalytics(MonthlyAnalytics& analytics) {
   if (!_fsMounted || !LittleFS.exists("/analytics.json")) {
     return false;
@@ -344,30 +387,44 @@ bool StorageDB::loadAnalytics(MonthlyAnalytics& analytics) {
   File f = LittleFS.open("/analytics.json", "r");
   if (!f) return false;
 
-  StaticJsonDocument<384> doc;
+  StaticJsonDocument<512> doc;
   DeserializationError err = deserializeJson(doc, f);
   f.close();
   if (err) return false;
 
-  strncpy(analytics.currentMonthYear, doc["month"] | "November 2026", sizeof(analytics.currentMonthYear) - 1);
+  strncpy(analytics.currentMonthYear, doc["month"] | "December 2026", sizeof(analytics.currentMonthYear) - 1);
   analytics.totalOnSeconds = doc["onSeconds"] | 0;
   analytics.totalOffSeconds = doc["offSeconds"] | 0;
   analytics.totalCyclesCount = doc["cycles"] | 0;
+  analytics.extraTimeGrantsCount = doc["extraGrants"] | 0;
+  analytics.extraTimeTotalMinutes = doc["extraMins"] | 0;
+  analytics.suspiciousTouchCount = doc["suspTouch"] | 0;
   analytics.lastMonthOnSeconds = doc["lastMonthOn"] | 0;
   analytics.lastMonthOffSeconds = doc["lastMonthOff"] | 0;
+  strncpy(analytics.lastMonthYear, doc["lastMonthYear"] | "November 2026", sizeof(analytics.lastMonthYear) - 1);
+  analytics.lastMonthExtraCount = doc["lastExtraGrants"] | 0;
+  analytics.lastMonthExtraMinutes = doc["lastExtraMins"] | 0;
+  analytics.lastMonthCycles = doc["lastCycles"] | 0;
   return true;
 }
 
 bool StorageDB::saveAnalytics(const MonthlyAnalytics& analytics) {
   if (!_fsMounted) return false;
 
-  StaticJsonDocument<384> doc;
+  StaticJsonDocument<512> doc;
   doc["month"] = analytics.currentMonthYear;
   doc["onSeconds"] = analytics.totalOnSeconds;
   doc["offSeconds"] = analytics.totalOffSeconds;
   doc["cycles"] = analytics.totalCyclesCount;
+  doc["extraGrants"] = analytics.extraTimeGrantsCount;
+  doc["extraMins"] = analytics.extraTimeTotalMinutes;
+  doc["suspTouch"] = analytics.suspiciousTouchCount;
   doc["lastMonthOn"] = analytics.lastMonthOnSeconds;
   doc["lastMonthOff"] = analytics.lastMonthOffSeconds;
+  doc["lastMonthYear"] = analytics.lastMonthYear;
+  doc["lastExtraGrants"] = analytics.lastMonthExtraCount;
+  doc["lastExtraMins"] = analytics.lastMonthExtraMinutes;
+  doc["lastCycles"] = analytics.lastMonthCycles;
 
   File f = LittleFS.open("/analytics.json", "w");
   if (!f) return false;
@@ -377,11 +434,20 @@ bool StorageDB::saveAnalytics(const MonthlyAnalytics& analytics) {
 }
 
 String StorageDB::getAnalyticsJson() {
-  StaticJsonDocument<512> doc;
+  StaticJsonDocument<768> doc;
   doc["currentMonth"] = _analytics.currentMonthYear;
   doc["totalOnSeconds"] = _analytics.totalOnSeconds;
   doc["totalOffSeconds"] = _analytics.totalOffSeconds;
   doc["totalCyclesCount"] = _analytics.totalCyclesCount;
+  doc["extraTimeGrantsCount"] = _analytics.extraTimeGrantsCount;
+  doc["extraTimeTotalMinutes"] = _analytics.extraTimeTotalMinutes;
+  doc["suspiciousTouchCount"] = _analytics.suspiciousTouchCount;
+  doc["scheduleFollowed"] = (_analytics.extraTimeGrantsCount == 0);
+  doc["lastMonthYear"] = _analytics.lastMonthYear;
+  doc["lastMonthExtraCount"] = _analytics.lastMonthExtraCount;
+  doc["lastMonthExtraMinutes"] = _analytics.lastMonthExtraMinutes;
+  doc["lastMonthCycles"] = _analytics.lastMonthCycles;
+  doc["lastMonthFollowed"] = (_analytics.lastMonthExtraCount == 0);
   
   float onHours = (float)_analytics.totalOnSeconds / 3600.0f;
   float offHours = (float)_analytics.totalOffSeconds / 3600.0f;
@@ -395,6 +461,130 @@ String StorageDB::getAnalyticsJson() {
   String out;
   serializeJson(doc, out);
   return out;
+}
+
+bool StorageDB::loadExtraTimeLogs() {
+  _extraLogCount = 0;
+  if (!_fsMounted || !LittleFS.exists("/extra_logs.json")) {
+    return false;
+  }
+  File f = LittleFS.open("/extra_logs.json", "r");
+  if (!f) return false;
+
+  StaticJsonDocument<2048> doc;
+  DeserializationError err = deserializeJson(doc, f);
+  f.close();
+  if (err) return false;
+
+  JsonArray arr = doc["logs"].as<JsonArray>();
+  for (JsonObject obj : arr) {
+    if (_extraLogCount >= MAX_EXTRA_TIME_LOGS) break;
+    ExtraTimeLogEntry& e = _extraLogs[_extraLogCount];
+    e.epoch = obj["epoch"] | 0;
+    strncpy(e.dateStr, obj["date"] | "Unknown", sizeof(e.dateStr) - 1);
+    e.dateStr[sizeof(e.dateStr) - 1] = '\0';
+    e.durationMinutes = obj["mins"] | 0;
+    strncpy(e.grantedBy, obj["by"] | "Admin", sizeof(e.grantedBy) - 1);
+    e.grantedBy[sizeof(e.grantedBy) - 1] = '\0';
+    strncpy(e.reason, obj["reason"] | "Extra Time", sizeof(e.reason) - 1);
+    e.reason[sizeof(e.reason) - 1] = '\0';
+    strncpy(e.monthYear, obj["month"] | _analytics.currentMonthYear, sizeof(e.monthYear) - 1);
+    e.monthYear[sizeof(e.monthYear) - 1] = '\0';
+    _extraLogCount++;
+  }
+  return true;
+}
+
+bool StorageDB::saveExtraTimeLogs() {
+  if (!_fsMounted) return false;
+  StaticJsonDocument<2048> doc;
+  JsonArray arr = doc.createNestedArray("logs");
+  for (int i = 0; i < _extraLogCount; i++) {
+    JsonObject obj = arr.createNestedObject();
+    obj["epoch"] = _extraLogs[i].epoch;
+    obj["date"] = _extraLogs[i].dateStr;
+    obj["mins"] = _extraLogs[i].durationMinutes;
+    obj["by"] = _extraLogs[i].grantedBy;
+    obj["reason"] = _extraLogs[i].reason;
+    obj["month"] = _extraLogs[i].monthYear;
+  }
+  File f = LittleFS.open("/extra_logs.json", "w");
+  if (!f) return false;
+  serializeJson(doc, f);
+  f.close();
+  return true;
+}
+
+bool StorageDB::recordExtraTimeGrant(uint32_t epoch, const char* dateStr, uint16_t durationMinutes, const char* grantedBy, const char* reason, const char* monthYear) {
+  if (monthYear && strlen(monthYear) > 0) {
+    checkMonthRollover(monthYear);
+  }
+  _analytics.extraTimeGrantsCount++;
+  _analytics.extraTimeTotalMinutes += durationMinutes;
+  saveAnalytics(_analytics);
+
+  if (_extraLogCount >= MAX_EXTRA_TIME_LOGS) {
+    for (int i = 0; i < MAX_EXTRA_TIME_LOGS - 1; i++) {
+      _extraLogs[i] = _extraLogs[i + 1];
+    }
+    _extraLogCount = MAX_EXTRA_TIME_LOGS - 1;
+  }
+  ExtraTimeLogEntry& e = _extraLogs[_extraLogCount++];
+  e.epoch = epoch;
+  strncpy(e.dateStr, dateStr ? dateStr : "Synced Clock", sizeof(e.dateStr) - 1);
+  e.dateStr[sizeof(e.dateStr) - 1] = '\0';
+  e.durationMinutes = durationMinutes;
+  strncpy(e.grantedBy, grantedBy ? grantedBy : "Yash_Gajjar", sizeof(e.grantedBy) - 1);
+  e.grantedBy[sizeof(e.grantedBy) - 1] = '\0';
+  strncpy(e.reason, reason ? reason : "Out of Battery Emergency", sizeof(e.reason) - 1);
+  e.reason[sizeof(e.reason) - 1] = '\0';
+  strncpy(e.monthYear, _analytics.currentMonthYear, sizeof(e.monthYear) - 1);
+  e.monthYear[sizeof(e.monthYear) - 1] = '\0';
+  return saveExtraTimeLogs();
+}
+
+bool StorageDB::loadScheduleTime(ScheduleTimeStore& store) {
+  store.lastKnownEpoch = 0;
+  store.tzOffsetSec = 19800; // Default IST +5:30
+  store.targetEndEpoch = 0;
+  store.savedLockoutEndEpoch = 0;
+  store.sundayScheduleEnabled = true;
+  store.valid = false;
+
+  if (!_fsMounted || !LittleFS.exists("/schedule_time.json")) {
+    return false;
+  }
+  File f = LittleFS.open("/schedule_time.json", "r");
+  if (!f) return false;
+  StaticJsonDocument<256> doc;
+  DeserializationError err = deserializeJson(doc, f);
+  f.close();
+  if (err) return false;
+
+  store.lastKnownEpoch = doc["lastEpoch"] | 0;
+  store.tzOffsetSec = doc["tzOffset"] | 19800;
+  store.targetEndEpoch = doc["targetEnd"] | 0;
+  store.savedLockoutEndEpoch = doc["savedLockoutEnd"] | 0;
+  store.sundayScheduleEnabled = doc["sundayRule"] | true;
+  store.valid = doc["valid"] | (store.lastKnownEpoch > 1700000000UL);
+  return true;
+}
+
+bool StorageDB::saveScheduleTime(const ScheduleTimeStore& store) {
+  if (!_fsMounted) return false;
+  StaticJsonDocument<256> doc;
+  doc["lastEpoch"] = store.lastKnownEpoch;
+  doc["tzOffset"] = store.tzOffsetSec;
+  doc["targetEnd"] = store.targetEndEpoch;
+  doc["savedLockoutEnd"] = store.savedLockoutEndEpoch;
+  doc["sundayRule"] = store.sundayScheduleEnabled;
+  doc["valid"] = store.valid;
+
+  File f = LittleFS.open("/schedule_time.json", "w");
+  if (!f) return false;
+  serializeJson(doc, f);
+  f.close();
+  return true;
 }
 
 String StorageDB::getPendingRequestJson() {

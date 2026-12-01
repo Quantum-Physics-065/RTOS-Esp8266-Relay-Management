@@ -72,16 +72,33 @@ public:
   void soundBuzzer(bool turningOn);
   void soundHazardAlarm(bool starting); // Big 3-dual-tone high/low fire/hazard alarm on relay start or stop
   void soundAckBuzzer();                // 3-tone audio acknowledge confirmation
-  void triggerOneMinuteSiren();         // 1-minute high/low pitch siren for cooldown tamper
+  void triggerSuspiciousAlarm();        // 30-second high/low pitch siren for unauthorized touch (Req 4)
+  void triggerOneMinuteSiren() { triggerSuspiciousAlarm(); }
   void stopSiren();                     // Silence siren immediately
-  void updateSiren();                   // Non-blocking pitch alternator and 60s timeout
+  void updateSiren();                   // Non-blocking pitch alternator and 30s timeout
   bool isSirenActive() const { return _sirenActive; }
   uint32_t getSirenRemainingSec() const;
 
-  // Security Alert for Firebase & UI
+  // Date/Time Sync, Power-Recovery & Fixed Sunday-to-Sunday Schedule (Req 1, 2, 3)
+  void syncDateTime(uint32_t epochSec, int32_t tzOffsetSec, const char* source = "PHONE_APP");
+  void tryNtpTimeSync();
+  bool isTimeSynced() const { return _timeSynced; }
+  uint32_t getCurrentEpoch() const { return _currentEpoch; }
+  int32_t getTzOffsetSec() const { return _tzOffsetSec; }
+  String getCurrentDateStr() const;
+  String getDayOfWeekName() const;
+  bool isSundayScheduleEnabled() const { return _sundayScheduleEnabled; }
+  void setSundayScheduleEnabled(bool enabled);
+
+  // Admin Emergency Extra Time Grant (3-5 hours Out-of-Battery Override, Req 7)
+  bool grantExtraTime(uint16_t minutes, const char* grantedBy = "Yash_Gajjar", const char* reason = "Out of Battery Emergency");
+
+  // Security Alert for Cloud, Firebase & All Phones
   bool hasPendingAlert() const { return _hasPendingAlert; }
   void clearPendingAlert() { _hasPendingAlert = false; }
   const char* getPendingAlertMsg() const { return _alertMsg; }
+  bool hasTelemetryDirty() const { return _telemetryDirty; }
+  void clearTelemetryDirty() { _telemetryDirty = false; }
 
   // System & Wireless Log
   void addSystemLog(const char* tag, const char* msg);
@@ -131,9 +148,18 @@ private:
   bool _hasPendingAlert;
   char _alertMsg[80];
 
-  // Persistence timing
+  // Persistence timing & Real-time Clock / Sunday Schedule
   unsigned long _lastPersistMillis;
   uint32_t _uptimeSeconds;
+  bool _timeSynced;
+  uint32_t _currentEpoch;
+  int32_t _tzOffsetSec;
+  uint32_t _targetEndEpoch;
+  uint32_t _savedLockoutEndEpoch;
+  bool _sundayScheduleEnabled;
+  bool _isExtraTimeSession;
+  bool _telemetryDirty;
+  char _scheduleNote[72];
 
   // System & Wireless Event Logs
   SystemLogEntry _systemLogs[MAX_SYSTEM_LOGS];
@@ -144,6 +170,8 @@ private:
   void transitionRelayTo(int index, SystemMode newMode);
   void persistAllRelays();
   bool loadAllRelays();
+  void recalculateScheduleOnTimeSync(bool hadStoredSchedule, uint32_t storedTargetEnd, uint32_t storedSavedLockout);
+  uint32_t computeNextSundayEpoch(uint32_t nowEpoch, int32_t tzOffsetSec, bool forceNextWeek) const;
 };
 
 extern StateManager stateManager;

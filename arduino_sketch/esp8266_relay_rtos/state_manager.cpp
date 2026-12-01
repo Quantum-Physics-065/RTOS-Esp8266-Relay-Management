@@ -1,7 +1,12 @@
 #include "state_manager.h"
+#include "cloud_client.h"
 #include <ArduinoJson.h>
 #include <ESP8266WiFi.h>
 #include <LittleFS.h>
+#include <time.h>
+
+static const char* WEEKDAY_NAMES[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+static const char* MONTH_NAMES[] = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
 
 StateManager stateManager;
 
@@ -17,11 +22,21 @@ StateManager::StateManager() :
   _hasPendingAlert(false),
   _lastPersistMillis(0),
   _uptimeSeconds(0),
+  _timeSynced(false),
+  _currentEpoch(0),
+  _tzOffsetSec(19800),
+  _targetEndEpoch(0),
+  _savedLockoutEndEpoch(0),
+  _sundayScheduleEnabled(true),
+  _isExtraTimeSession(false),
+  _telemetryDirty(false),
   _logCount(0),
   _ackVerified(false)
 {
   memset(_relays, 0, sizeof(_relays));
   _alertMsg[0] = '\0';
+  strncpy(_scheduleNote, "Waiting for Phone Date & Time Sync", sizeof(_scheduleNote) - 1);
+  _scheduleNote[sizeof(_scheduleNote) - 1] = '\0';
 
   // Initialize Primary Relay 1 in Cooldown / Lockout sequence mode
   _relays[0].id = 1;
@@ -85,7 +100,7 @@ void StateManager::soundAckBuzzer() {
   digitalWrite(PIN_BUZZER, LOW);
 }
 
-void StateManager::triggerOneMinuteSiren() {
+void StateManager::triggerSuspiciousAlarm() {
   pinMode(PIN_BUZZER, OUTPUT);
   _sirenActive = true;
   _sirenStartMillis = millis();
@@ -94,34 +109,36 @@ void StateManager::triggerOneMinuteSiren() {
   tone(PIN_BUZZER, 2500);
 
   _hasPendingAlert = true;
-  strncpy(_alertMsg, "Touch sensor triggered during Days Cooldown! 1-Minute Siren Sounded!", sizeof(_alertMsg) - 1);
-  _alertMsg[sizeof(_alertMsg) - 1] = '\0';
-  addSystemLog("TAMPER_ALERT", _alertMsg);
-  Serial.println(F("[SIREN] 1-Minute High/Low Pitch Hazard Siren ACTIVATED!"));
+  _telemetryDirty = true;
+  storageDB.recordSuspiciousTouch();
+  snprintf(_alertMsg, sizeof(_alertMsg), "SUSPICIOUS TOUCH on D2 during Cooldown! 30s Siren Alert (%s)", getCurrentDateStr().c_str());
+  addSystemLog("SUSPICIOUS_TOUCH", _alertMsg);
+  Serial.println(F("[SIREN] 30-Second Suspicious Activity High/Low Siren ACTIVATED!"));
 }
 
 void StateManager::stopSiren() {
   if (_sirenActive) {
     _sirenActive = false;
+    _telemetryDirty = true;
     noTone(PIN_BUZZER);
     digitalWrite(PIN_BUZZER, LOW);
     Serial.println(F("[SIREN] Siren stopped."));
-    addSystemLog("SIREN", "1-Minute Siren silenced.");
+    addSystemLog("SIREN", "30s Suspicious Activity Siren silenced.");
   }
 }
 
 uint32_t StateManager::getSirenRemainingSec() const {
   if (!_sirenActive) return 0;
   unsigned long elapsed = millis() - _sirenStartMillis;
-  if (elapsed >= 60000) return 0;
-  return (uint32_t)((60000 - elapsed) / 1000);
+  if (elapsed >= SIREN_DURATION_MS) return 0;
+  return (uint32_t)((SIREN_DURATION_MS - elapsed) / 1000);
 }
 
 void StateManager::updateSiren() {
   if (!_sirenActive) return;
 
   unsigned long currentMillis = millis();
-  if (currentMillis - _sirenStartMillis >= 60000) {
+  if (currentMillis - _sirenStartMillis >= SIREN_DURATION_MS) {
     stopSiren();
     return;
   }
@@ -167,6 +184,24 @@ void StateManager::begin() {
   // Initialize Touch Sensor
   pinMode(PIN_TOUCH, INPUT);
 
+  // Restore saved Date/Time & Sunday-to-Sunday Schedule targets from LittleFS
+  ScheduleTimeStore sched;
+  bool hasSavedSchedule = storageDB.loadScheduleTime(sched);
+  if (hasSavedSchedule) {
+    _tzOffsetSec = sched.tzOffsetSec;
+    _targetEndEpoch = sched.targetEndEpoch;
+    _savedLockoutEndEpoch = sched.savedLockoutEndEpoch;
+    _sundayScheduleEnabled = sched.sundayScheduleEnabled;
+    if (sched.lastKnownEpoch > 1700000000UL) {
+      addSystemLog("CLOCK_WAIT", "Restored flash schedule. Waiting for Phone/NTP Date & Time sync...");
+    }
+  } else {
+    addSystemLog("CLOCK_WAIT", "First boot: Waiting for Phone App connection to sync Date & Time.");
+  }
+
+  // Request background SNTP as backup when WiFi internet is connected
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+
   // Load relays from LittleFS or restore legacy settings
   if (!loadAllRelays()) {
     SystemSettings legacySettings;
@@ -197,7 +232,11 @@ void StateManager::begin() {
         applyRelayHardware(0, false);
       }
     } else {
-      transitionRelayTo(0, MODE_IDLE);
+      // First-ever boot: start with relay OFF in Sunday-to-Sunday schedule wait until phone syncs Date/Time
+      _relays[0].mode = MODE_LOCKOUT;
+      _relays[0].totalLockoutSec = (uint32_t)(_relays[0].lockoutDays * 86400.0f);
+      _relays[0].lockoutRemainingSec = _relays[0].totalLockoutSec;
+      applyRelayHardware(0, false);
     }
   } else {
     // Configure hardware pins for all restored channels
@@ -251,16 +290,253 @@ const char* StateManager::getRelayModeString(uint8_t relayId) const {
   return "UNKNOWN";
 }
 
+static void formatLocalDateTime(uint32_t epoch, int32_t tzSec, char* outBuf, size_t len) {
+  if (epoch < 1700000000UL) {
+    strncpy(outBuf, "Unsynced (Wait Phone)", len - 1);
+    outBuf[len - 1] = '\0';
+    return;
+  }
+  time_t localT = (time_t)(epoch + tzSec);
+  struct tm tmVal;
+  gmtime_r(&localT, &tmVal);
+  snprintf(outBuf, len, "%04d-%02d-%02d %02d:%02d",
+    tmVal.tm_year + 1900, tmVal.tm_mon + 1, tmVal.tm_mday, tmVal.tm_hour, tmVal.tm_min);
+}
+
+static void formatLocalMonthYear(uint32_t epoch, int32_t tzSec, char* outBuf, size_t len) {
+  if (epoch < 1700000000UL) {
+    strncpy(outBuf, "December 2026", len - 1);
+    outBuf[len - 1] = '\0';
+    return;
+  }
+  time_t localT = (time_t)(epoch + tzSec);
+  struct tm tmVal;
+  gmtime_r(&localT, &tmVal);
+  snprintf(outBuf, len, "%s %04d", MONTH_NAMES[tmVal.tm_mon % 12], tmVal.tm_year + 1900);
+}
+
+String StateManager::getCurrentDateStr() const {
+  char buf[28];
+  formatLocalDateTime(_currentEpoch, _tzOffsetSec, buf, sizeof(buf));
+  return String(buf);
+}
+
+String StateManager::getDayOfWeekName() const {
+  if (!_timeSynced || _currentEpoch < 1700000000UL) return String("Waiting Sync");
+  time_t localT = (time_t)(_currentEpoch + _tzOffsetSec);
+  struct tm tmVal;
+  gmtime_r(&localT, &tmVal);
+  return String(WEEKDAY_NAMES[tmVal.tm_wday % 7]);
+}
+
+uint32_t StateManager::computeNextSundayEpoch(uint32_t nowEpoch, int32_t tzOffsetSec, bool forceNextWeek) const {
+  time_t localT = (time_t)(nowEpoch + tzOffsetSec);
+  struct tm tmVal;
+  gmtime_r(&localT, &tmVal);
+
+  // Days until coming Sunday (wday: 0=Sun, 1=Mon, ..., 5=Fri, 6=Sat)
+  int daysToSunday = (7 - tmVal.tm_wday) % 7;
+  if (daysToSunday == 0 && forceNextWeek) {
+    daysToSunday = 7;
+  }
+  uint32_t secIntoToday = (uint32_t)(tmVal.tm_hour * 3600 + tmVal.tm_min * 60 + tmVal.tm_sec);
+  uint32_t nextSunLocal = (uint32_t)localT - secIntoToday + (uint32_t)(daysToSunday * 86400UL);
+  if (nextSunLocal <= (uint32_t)localT && forceNextWeek) {
+    nextSunLocal += 7UL * 86400UL;
+  }
+  return (uint32_t)((int64_t)nextSunLocal - tzOffsetSec);
+}
+
+void StateManager::setSundayScheduleEnabled(bool enabled) {
+  _sundayScheduleEnabled = enabled;
+  _telemetryDirty = true;
+  if (_timeSynced && _relays[0].mode == MODE_LOCKOUT) {
+    if (enabled) {
+      uint32_t nextSun = computeNextSundayEpoch(_currentEpoch, _tzOffsetSec, true);
+      _targetEndEpoch = nextSun;
+      _relays[0].lockoutRemainingSec = (nextSun > _currentEpoch) ? (nextSun - _currentEpoch) : 0;
+      _relays[0].totalLockoutSec = 7UL * 86400UL;
+      snprintf(_scheduleNote, sizeof(_scheduleNote), "Fixed Sunday-to-Sunday rule active");
+    }
+  }
+  persistAllRelays();
+}
+
+void StateManager::syncDateTime(uint32_t epochSec, int32_t tzOffsetSec, const char* source) {
+  if (epochSec < 1700000000UL) return;
+
+  ScheduleTimeStore stored;
+  bool hadStored = storageDB.loadScheduleTime(stored);
+
+  bool firstSyncSinceBoot = !_timeSynced;
+  _currentEpoch = epochSec;
+  _tzOffsetSec = tzOffsetSec;
+  _timeSynced = true;
+  _telemetryDirty = true;
+
+  // Sync month rollover for month-end brief report
+  char monthBuf[20];
+  formatLocalMonthYear(_currentEpoch, _tzOffsetSec, monthBuf, sizeof(monthBuf));
+  storageDB.checkMonthRollover(monthBuf);
+
+  if (firstSyncSinceBoot) {
+    addSystemLog("TIME_SYNC", (String("Clock synced by ") + source + ": " + getDayOfWeekName() + " " + getCurrentDateStr()).c_str());
+    recalculateScheduleOnTimeSync(hadStored && stored.valid, stored.targetEndEpoch, stored.savedLockoutEndEpoch);
+  }
+  persistAllRelays();
+}
+
+void StateManager::tryNtpTimeSync() {
+  if (_timeSynced) return;
+  time_t now = time(nullptr);
+  if ((uint32_t)now > 1700000000UL) {
+    syncDateTime((uint32_t)now, _tzOffsetSec, "NTP_INTERNET");
+  }
+}
+
+void StateManager::recalculateScheduleOnTimeSync(bool hadStoredSchedule, uint32_t storedTargetEnd, uint32_t storedSavedLockout) {
+  time_t localT = (time_t)(_currentEpoch + _tzOffsetSec);
+  struct tm tmVal;
+  gmtime_r(&localT, &tmVal);
+  int wday = tmVal.tm_wday; // 0=Sun .. 5=Fri .. 6=Sat
+
+  if (_relays[0].mode == MODE_RELAY_ON) {
+    if (hadStoredSchedule && storedTargetEnd > 1700000000UL) {
+      if (_currentEpoch >= storedTargetEnd) {
+        // ON window already completed while power was off!
+        snprintf(_scheduleNote, sizeof(_scheduleNote), "Power-off exceeded 8h ON -> Moving to Sunday Cooldown");
+        addSystemLog("SCHED", _scheduleNote);
+        uint32_t nextDeadline = storedSavedLockout > 1700000000UL
+          ? storedSavedLockout
+          : computeNextSundayEpoch(_currentEpoch, _tzOffsetSec, wday == 0);
+        if (_currentEpoch >= nextDeadline) {
+          transitionRelayTo(0, MODE_IDLE);
+        } else {
+          _isExtraTimeSession = false;
+          _savedLockoutEndEpoch = 0;
+          _relays[0].mode = MODE_LOCKOUT;
+          applyRelayHardware(0, false);
+          _targetEndEpoch = nextDeadline;
+          _relays[0].totalLockoutSec = 7UL * 86400UL;
+          _relays[0].lockoutRemainingSec = nextDeadline - _currentEpoch;
+        }
+      } else {
+        _targetEndEpoch = storedTargetEnd;
+        _relays[0].onRemainingSec = storedTargetEnd - _currentEpoch;
+        snprintf(_scheduleNote, sizeof(_scheduleNote), "Resumed active timer (%u min left)", _relays[0].onRemainingSec / 60);
+      }
+    } else {
+      _targetEndEpoch = _currentEpoch + _relays[0].onRemainingSec;
+    }
+    return;
+  }
+
+  if (_relays[0].mode == MODE_LOCKOUT) {
+    if (hadStoredSchedule && storedTargetEnd > 1700000000UL) {
+      if (_currentEpoch >= storedTargetEnd) {
+        // Req 2: Timer succeeded to user target time -> Allow switch ON/OFF!
+        snprintf(_scheduleNote, sizeof(_scheduleNote), "Target Sunday reached during power off -> Switch UNLOCKED!");
+        addSystemLog("SCHED_OK", _scheduleNote);
+        transitionRelayTo(0, MODE_IDLE);
+        return;
+      } else {
+        uint32_t rem = storedTargetEnd - _currentEpoch;
+        _targetEndEpoch = storedTargetEnd;
+        _relays[0].lockoutRemainingSec = rem;
+        uint32_t totalTarget = _sundayScheduleEnabled ? (7UL * 86400UL) : _relays[0].totalLockoutSec;
+        if (totalTarget < rem) totalTarget = rem;
+        _relays[0].totalLockoutSec = totalTarget;
+        uint32_t elapsedDays = (totalTarget > rem) ? ((totalTarget - rem) / 86400UL) : 0;
+        snprintf(_scheduleNote, sizeof(_scheduleNote), "%s synced: Subtracted %ud -> %ud %uh left to Sunday",
+          WEEKDAY_NAMES[wday], elapsedDays, rem / 86400UL, (rem % 86400UL) / 3600UL);
+        addSystemLog("SCHED", _scheduleNote);
+        return;
+      }
+    }
+
+    // Req 3: Fixed schedule from Sunday to Sunday! If power on e.g. Friday, subtract elapsed Mon-Fri days!
+    if (_sundayScheduleEnabled) {
+      if (wday == 0) {
+        // Powered on Sunday with no prior locked cycle -> Sunday window open!
+        snprintf(_scheduleNote, sizeof(_scheduleNote), "Sunday schedule active today -> Switch UNLOCKED!");
+        addSystemLog("SCHED_OK", _scheduleNote);
+        transitionRelayTo(0, MODE_IDLE);
+      } else {
+        uint32_t nextSun = computeNextSundayEpoch(_currentEpoch, _tzOffsetSec, false);
+        uint32_t rem = (nextSun > _currentEpoch) ? (nextSun - _currentEpoch) : 0;
+        _targetEndEpoch = nextSun;
+        _relays[0].totalLockoutSec = 7UL * 86400UL;
+        _relays[0].lockoutRemainingSec = rem;
+        int subtractedDays = wday; // Mon=1 .. Fri=5 .. Sat=6 days subtracted from 7-day Sunday-Sunday window
+        snprintf(_scheduleNote, sizeof(_scheduleNote), "%s power-on: Subtracted %dd -> %ud %uh until Sunday",
+          WEEKDAY_NAMES[wday], subtractedDays, rem / 86400UL, (rem % 86400UL) / 3600UL);
+        addSystemLog("SCHED_CALC", _scheduleNote);
+      }
+    } else {
+      _targetEndEpoch = _currentEpoch + _relays[0].lockoutRemainingSec;
+    }
+  } else {
+    snprintf(_scheduleNote, sizeof(_scheduleNote), "Ready (%s %s) - Touch D2 or Press Start",
+      WEEKDAY_NAMES[wday], getCurrentDateStr().c_str());
+  }
+}
+
+bool StateManager::grantExtraTime(uint16_t minutes, const char* grantedBy, const char* reason) {
+  if (minutes < 1 || minutes > 720) return false;
+  uint32_t addSec = (uint32_t)minutes * 60UL;
+  const char* adminName = (grantedBy && strlen(grantedBy) > 0) ? grantedBy : "Yash_Gajjar";
+  const char* note = (reason && strlen(reason) > 0) ? reason : "Out of Battery Emergency";
+
+  char monthBuf[20];
+  formatLocalMonthYear(_currentEpoch, _tzOffsetSec, monthBuf, sizeof(monthBuf));
+  String dateStr = getCurrentDateStr();
+  storageDB.recordExtraTimeGrant(_currentEpoch, dateStr.c_str(), minutes, adminName, note, monthBuf);
+
+  if (_relays[0].mode == MODE_RELAY_ON) {
+    _relays[0].onRemainingSec += addSec;
+    _relays[0].totalOnSec += addSec;
+    if (_timeSynced && _targetEndEpoch > 0) _targetEndEpoch += addSec;
+  } else {
+    // Preserve ongoing Sunday-to-Sunday lockout deadline so cooldown resumes cleanly afterwards
+    if (_relays[0].mode == MODE_LOCKOUT) {
+      if (_timeSynced && _targetEndEpoch > _currentEpoch) {
+        _savedLockoutEndEpoch = _targetEndEpoch;
+      } else if (_relays[0].lockoutRemainingSec > 0) {
+        _savedLockoutEndEpoch = _timeSynced ? (_currentEpoch + _relays[0].lockoutRemainingSec) : _relays[0].lockoutRemainingSec;
+      }
+    }
+    _isExtraTimeSession = true;
+    _relays[0].mode = MODE_RELAY_ON;
+    _relays[0].totalOnSec = addSec;
+    _relays[0].onRemainingSec = addSec;
+    _targetEndEpoch = _timeSynced ? (_currentEpoch + addSec) : 0;
+    applyRelayHardware(0, true);
+  }
+
+  _telemetryDirty = true;
+  snprintf(_scheduleNote, sizeof(_scheduleNote), "Admin Extra Time Active: +%.1fh (%s)", minutes / 60.0f, note);
+  addSystemLog("EXTRA_TIME", (String("Admin ") + adminName + " granted +" + String(minutes / 60.0f, 1) + "h (" + note + ")").c_str());
+  persistAllRelays();
+  return true;
+}
+
 void StateManager::transitionRelayTo(int index, SystemMode newMode) {
   if (index < 0 || index >= _relayCount) return;
 
   _relays[index].mode = newMode;
+  _telemetryDirty = true;
 
   switch (newMode) {
     case MODE_IDLE:
       applyRelayHardware(index, false);
       _relays[index].onRemainingSec = 0;
       _relays[index].lockoutRemainingSec = 0;
+      if (index == 0) {
+        _isExtraTimeSession = false;
+        _savedLockoutEndEpoch = 0;
+        _targetEndEpoch = 0;
+        snprintf(_scheduleNote, sizeof(_scheduleNote), "Cooldown Complete -> Switch ON/OFF Allowed");
+      }
       Serial.printf("[STATE] Relay %d (%s) ---> Transitioned to IDLE (Ready for switch).\n", 
         _relays[index].id, _relays[index].name);
       break;
@@ -270,7 +546,10 @@ void StateManager::transitionRelayTo(int index, SystemMode newMode) {
       _relays[index].onRemainingSec = _relays[index].totalOnSec;
       applyRelayHardware(index, true);
       if (index == 0) {
+        _isExtraTimeSession = false;
+        _targetEndEpoch = _timeSynced ? (_currentEpoch + _relays[index].totalOnSec) : 0;
         storageDB.recordCycleTriggered();
+        snprintf(_scheduleNote, sizeof(_scheduleNote), "Relay ON for %.1fh countdown", _relays[index].onHours);
       }
       Serial.printf("[STATE] Relay %d (%s) ---> Transitioned to RELAY_ON for %u seconds (%.1f h).\n", 
         _relays[index].id, _relays[index].name, _relays[index].totalOnSec, _relays[index].onHours);
@@ -278,10 +557,41 @@ void StateManager::transitionRelayTo(int index, SystemMode newMode) {
 
     case MODE_LOCKOUT:
       applyRelayHardware(index, false);
-      _relays[index].totalLockoutSec = (uint32_t)(_relays[index].lockoutDays * 86400.0f);
-      _relays[index].lockoutRemainingSec = _relays[index].totalLockoutSec;
-      Serial.printf("[STATE] Relay %d (%s) ---> Transitioned to LOCKOUT/OFF for %u seconds (%.1f days).\n", 
-        _relays[index].id, _relays[index].name, _relays[index].totalLockoutSec, _relays[index].lockoutDays);
+      if (index == 0 && _isExtraTimeSession && _savedLockoutEndEpoch > 0) {
+        _isExtraTimeSession = false;
+        if (_timeSynced && _savedLockoutEndEpoch > 1700000000UL) {
+          if (_currentEpoch >= _savedLockoutEndEpoch) {
+            _savedLockoutEndEpoch = 0;
+            transitionRelayTo(0, MODE_IDLE);
+            return;
+          }
+          _targetEndEpoch = _savedLockoutEndEpoch;
+          _relays[0].totalLockoutSec = 7UL * 86400UL;
+          _relays[0].lockoutRemainingSec = _savedLockoutEndEpoch - _currentEpoch;
+        } else {
+          _relays[0].lockoutRemainingSec = _savedLockoutEndEpoch;
+        }
+        _savedLockoutEndEpoch = 0;
+        snprintf(_scheduleNote, sizeof(_scheduleNote), "Extra Time finished -> Resumed Sunday Cooldown");
+      } else {
+        uint32_t lockSec = (uint32_t)(_relays[index].lockoutDays * 86400.0f);
+        if (index == 0 && _sundayScheduleEnabled && _timeSynced) {
+          uint32_t nextSun = computeNextSundayEpoch(_currentEpoch, _tzOffsetSec, true);
+          _targetEndEpoch = nextSun;
+          lockSec = (nextSun > _currentEpoch) ? (nextSun - _currentEpoch) : lockSec;
+          _relays[index].totalLockoutSec = 7UL * 86400UL;
+          _relays[index].lockoutRemainingSec = lockSec;
+          snprintf(_scheduleNote, sizeof(_scheduleNote), "Locked until Next Sunday (%ud left)", lockSec / 86400UL);
+        } else {
+          _relays[index].totalLockoutSec = lockSec;
+          _relays[index].lockoutRemainingSec = lockSec;
+          if (index == 0) {
+            _targetEndEpoch = _timeSynced ? (_currentEpoch + lockSec) : 0;
+          }
+        }
+      }
+      Serial.printf("[STATE] Relay %d (%s) ---> Transitioned to LOCKOUT/OFF for %u seconds.\n", 
+        _relays[index].id, _relays[index].name, _relays[index].lockoutRemainingSec);
       break;
   }
 
@@ -302,19 +612,18 @@ void StateManager::handleTouchSensor() {
       Serial.println(F("[TOUCH] Capacitive touch switch event detected on D2!"));
 
       if (_relays[0].mode == MODE_RELAY_ON) {
-        // Requirement 4: Touch sensor acts as switch on D2 - user touches that switch then only the relay gets OFF!
-        Serial.println(F("[TOUCH] D2 Switch: Relay is ON -> User touched D2 switch, Turning Relay OFF immediately!"));
-        addSystemLog("TOUCH", "D2 Switch pressed: Relay turned OFF -> Starting Days Cooldown");
+        Serial.println(F("[TOUCH] D2 Switch: Relay is ON -> Turning Relay OFF & starting Cooldown Countdown!"));
+        addSystemLog("TOUCH", "D2 Switch pressed: Relay turned OFF -> Cooldown started");
         transitionRelayTo(0, MODE_LOCKOUT);
       } else if (_relays[0].mode == MODE_LOCKOUT) {
-        // Requirement 4: If user clicks in between of the days cooldown timer then send notification on firebase + esp buzzer for 1 min
-        Serial.printf("[TOUCH-TAMPER] User touched D2 switch during Days Cooldown (%u s remaining)! Triggering 1-minute Siren + Firebase Alert!\n", 
+        // Req 4 & Req 6: Non-authorized touch during cooldown -> 30-sec suspicious alarm + notify all phones!
+        Serial.printf("[TOUCH-TAMPER] Suspicious touch on D2 during Cooldown (%u s left)! 30s Siren + Multi-Phone Alert!\n", 
           _relays[0].lockoutRemainingSec);
-        triggerOneMinuteSiren();
+        triggerSuspiciousAlarm();
       } else if (_relays[0].mode == MODE_IDLE) {
-        // Requirement 3: Cooldown ended, user touches switch to start 7-hour cycle!
-        Serial.println(F("[TOUCH] Cooldown complete! D2 Switch pressed -> Turning Relay ON for 7 Hours!"));
-        addSystemLog("TOUCH", "D2 Switch pressed: Starting 7-Hour Relay Cycle");
+        // Req 6: One click on touch switch turns relay ON for 8 hours!
+        Serial.println(F("[TOUCH] D2 Switch pressed: Relay ON for 8 Hours!"));
+        addSystemLog("TOUCH", "D2 Switch pressed: Starting 8-Hour Relay ON Cycle");
         transitionRelayTo(0, MODE_RELAY_ON);
       }
     } else if (!isTouched) {
@@ -327,6 +636,11 @@ void StateManager::handleTouchSensor() {
 
 void StateManager::tickOneSecond() {
   _uptimeSeconds++;
+  if (_timeSynced) {
+    _currentEpoch++;
+  } else {
+    tryNtpTimeSync();
+  }
 
   // Record runtime analytics for primary channel
   if (_relayCount > 0) {
@@ -343,6 +657,7 @@ void StateManager::tickOneSecond() {
       if (_relays[i].onRemainingSec == 0) {
         Serial.printf("[TIMER] Relay %d (%s) active duty expired! Transitioning to Lockout/Off.\n", 
           _relays[i].id, _relays[i].name);
+        addSystemLog("TIMER", "8h Relay ON expired -> Starting Cooldown countdown");
         transitionRelayTo(i, MODE_LOCKOUT);
       }
     } 
@@ -353,6 +668,7 @@ void StateManager::tickOneSecond() {
       if (_relays[i].lockoutRemainingSec == 0) {
         Serial.printf("[TIMER] Relay %d (%s) lockout/off period complete! Transitioning to IDLE.\n", 
           _relays[i].id, _relays[i].name);
+        addSystemLog("TIMER", "Cooldown complete -> Switch UNLOCKED!");
         transitionRelayTo(i, MODE_IDLE);
       }
     }
@@ -430,8 +746,9 @@ bool StateManager::triggerRelay(uint8_t relayId, const char* source, const char*
 bool StateManager::cancelRelay(uint8_t relayId, const char* source) {
   for (int i = 0; i < _relayCount; i++) {
     if (_relays[i].id == relayId && _relays[i].enabled) {
-      Serial.printf("[CMD] Relay %d cutoff initiated by %s\n", relayId, source);
-      transitionRelayTo(i, MODE_IDLE);
+      Serial.printf("[CMD] Relay %d cutoff initiated by %s -> Moving to Cooldown\n", relayId, source);
+      addSystemLog("CMD", (String("Relay ") + relayId + " stopped by " + source + " -> Cooldown").c_str());
+      transitionRelayTo(i, MODE_LOCKOUT);
       return true;
     }
   }
@@ -442,8 +759,8 @@ bool StateManager::toggleRelay(uint8_t relayId, const char* source) {
   for (int i = 0; i < _relayCount; i++) {
     if (_relays[i].id == relayId && _relays[i].enabled) {
       if (_relays[i].relayActive || _relays[i].mode == MODE_RELAY_ON) {
-        Serial.printf("[CMD] Relay %d toggled OFF by %s\n", relayId, source);
-        transitionRelayTo(i, MODE_IDLE);
+        Serial.printf("[CMD] Relay %d toggled OFF by %s -> Cooldown\n", relayId, source);
+        transitionRelayTo(i, MODE_LOCKOUT);
       } else {
         Serial.printf("[CMD] Relay %d toggled ON by %s\n", relayId, source);
         transitionRelayTo(i, MODE_RELAY_ON);
@@ -645,6 +962,16 @@ void StateManager::persistAllRelays() {
   st.totalOnSec = _relays[0].totalOnSec;
   st.totalLockoutSec = _relays[0].totalLockoutSec;
   storageDB.saveState(st);
+
+  // Persist real wall-clock timestamp & Sunday-to-Sunday target across power failures
+  ScheduleTimeStore sched;
+  sched.lastKnownEpoch = _timeSynced ? _currentEpoch : 0;
+  sched.tzOffsetSec = _tzOffsetSec;
+  sched.targetEndEpoch = _targetEndEpoch;
+  sched.savedLockoutEndEpoch = _savedLockoutEndEpoch;
+  sched.sundayScheduleEnabled = _sundayScheduleEnabled;
+  sched.valid = (_timeSynced && _currentEpoch > 1700000000UL);
+  storageDB.saveScheduleTime(sched);
 }
 
 bool StateManager::loadAllRelays() {
@@ -712,11 +1039,34 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
     doc["alertMessage"] = _alertMsg;
   }
 
+  // Real Date/Time Sync & Sunday-to-Sunday Fixed Schedule State
+  doc["timeSynced"] = _timeSynced;
+  doc["waitingForTimeSync"] = !_timeSynced;
+  doc["currentEpoch"] = _currentEpoch;
+  doc["tzOffsetSec"] = _tzOffsetSec;
+  doc["currentDateStr"] = getCurrentDateStr();
+  doc["dayOfWeek"] = getDayOfWeekName();
+  doc["sundayScheduleEnabled"] = _sundayScheduleEnabled;
+  doc["targetEndEpoch"] = _targetEndEpoch;
+  doc["isExtraTimeSession"] = _isExtraTimeSession;
+  doc["scheduleNote"] = _scheduleNote;
+  if (_timeSynced && _targetEndEpoch > 1700000000UL) {
+    char targetBuf[28];
+    formatLocalDateTime(_targetEndEpoch, _tzOffsetSec, targetBuf, sizeof(targetBuf));
+    doc["targetEndDateStr"] = targetBuf;
+  } else {
+    doc["targetEndDateStr"] = "Pending Time Sync";
+  }
+
   // Real RF & Hardware diagnostics from ESP8266
   doc["wifiRssi"] = WiFi.RSSI();
   doc["wifiChannel"] = WiFi.channel();
   doc["softApStations"] = WiFi.softAPgetStationNum();
   doc["freeHeap"] = ESP.getFreeHeap();
+  doc["mqttConnected"] = cloudClient.isConnected();
+  doc["mqttBroker"] = cloudClient.getActiveBroker();
+  doc["mqttTopicPrefix"] = MQTT_TOPIC_PREFIX;
+  doc["ntfyTopic"] = NTFY_ALERT_TOPIC;
 
   JsonObject cfg = doc.createNestedObject("config");
   cfg["onHours"] = _relays[0].onHours;
@@ -748,17 +1098,42 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
     cur["role"] = userRole ? userRole : "guest_analytics";
   }
 
-  // Monthly Analytics
+  // Monthly Analytics & Month-End Brief Report
   const MonthlyAnalytics& an = storageDB.getAnalytics();
   JsonObject analyticsObj = doc.createNestedObject("analytics");
   analyticsObj["currentMonth"] = an.currentMonthYear;
   analyticsObj["totalOnSeconds"] = an.totalOnSeconds;
   analyticsObj["totalOffSeconds"] = an.totalOffSeconds;
   analyticsObj["totalCyclesCount"] = an.totalCyclesCount;
+  analyticsObj["extraTimeGrantsCount"] = an.extraTimeGrantsCount;
+  analyticsObj["extraTimeTotalMinutes"] = an.extraTimeTotalMinutes;
+  analyticsObj["suspiciousTouchCount"] = an.suspiciousTouchCount;
+  analyticsObj["scheduleFollowed"] = (an.extraTimeGrantsCount == 0);
+  analyticsObj["lastMonthYear"] = an.lastMonthYear;
+  analyticsObj["lastMonthExtraCount"] = an.lastMonthExtraCount;
+  analyticsObj["lastMonthExtraMinutes"] = an.lastMonthExtraMinutes;
+  analyticsObj["lastMonthCycles"] = an.lastMonthCycles;
+  analyticsObj["lastMonthFollowed"] = (an.lastMonthExtraCount == 0);
   float onH = (float)an.totalOnSeconds / 3600.0f;
   float offH = (float)an.totalOffSeconds / 3600.0f;
   analyticsObj["totalOnHours"] = serialized(String(onH, 1));
   analyticsObj["totalOffHours"] = serialized(String(offH, 1));
+
+  // Extra Time Grant Logs (3-5h Admin Overrides stored on ESP LittleFS)
+  JsonArray extraArr = doc.createNestedArray("extraTimeLogs");
+  int extraCount = storageDB.getExtraTimeLogCount();
+  for (int i = 0; i < extraCount; i++) {
+    const ExtraTimeLogEntry* ex = storageDB.getExtraTimeLog(i);
+    if (ex) {
+      JsonObject exObj = extraArr.createNestedObject();
+      exObj["epoch"] = ex->epoch;
+      exObj["date"] = ex->dateStr;
+      exObj["mins"] = ex->durationMinutes;
+      exObj["by"] = ex->grantedBy;
+      exObj["reason"] = ex->reason;
+      exObj["month"] = ex->monthYear;
+    }
+  }
 
   // Level 2 Pending Request
   if (storageDB.hasActiveOneTimeRequest()) {
