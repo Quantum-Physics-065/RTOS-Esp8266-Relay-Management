@@ -66,6 +66,17 @@ const App = (() => {
     _lastTickAt: Date.now(),
     _forceNextSnap: false,
     _isFetchingLocal: false,
+    _pollTimerId: null,
+    _lastFullFetchMs: 0,
+
+    espPower: {
+      vinVolts: 5.0,
+      coreVolts: 3.3,
+      espMilliAmps: 150,
+      espAmps: 0.150,
+      espWatts: 0.50,
+      vinWatts: 0.75
+    },
 
     powerMetrics: {
       voltageV: 230.0,
@@ -618,6 +629,7 @@ const App = (() => {
       'timers': { title: '⏱️ Timer Calibrations', subtitle: 'Duty Cycle & Lockout Cooldown Tuning' },
       'analytics': { title: '📊 Monthly Analytics', subtitle: 'Comprehensive Usage & Duty Ratio' },
       'users': { title: '👥 User Accounts & Access', subtitle: 'Predefined Credentials & Admin Controls' },
+      'otp': { title: '🔐 OTP & QR Access Desk', subtitle: 'Admin-Issued User OTPs & Direct QR Account Login' },
       'cloud': { title: '☁️ Firebase Cloud & Logs', subtitle: 'Live Database Stream & Controller Traces' },
       'console': { title: '⚡ Interactive Live Console', subtitle: 'Bidirectional RTOS Terminal & Hardware Trace Stream' },
       'acknowledge': { title: '🔔 Connection ACK & Wireless Logs', subtitle: '3-Stage Pipeline Handshake, 3-Beep Chime & System Events' },
@@ -648,6 +660,8 @@ const App = (() => {
 
     if (viewKey === 'cloud') {
       renderCloudLogs();
+    } else if (viewKey === 'users' || viewKey === 'otp') {
+      renderUserTable();
     }
 
     closeSidebar();
@@ -1111,6 +1125,7 @@ const App = (() => {
     if (confirm('Log out from Cyber-Relay RTOS and return to Sign-in screen?')) {
       clearPermanentSession();
       if (state.pollInterval) clearInterval(state.pollInterval);
+      if (state._pollTimerId) clearTimeout(state._pollTimerId);
       toast('Logged out successfully', 'info');
       showLoginView();
     }
@@ -1168,13 +1183,33 @@ const App = (() => {
     });
   }
 
+  function scheduleNextPoll(customDelayMs) {
+    if (state.pollInterval) { clearInterval(state.pollInterval); state.pollInterval = null; }
+    if (state._pollTimerId) { clearTimeout(state._pollTimerId); state._pollTimerId = null; }
+    if (!state.currentUser) return;
+
+    // Req 5: Healthy AP connection -> self-timer counts every 1s & fetches full timer sync every 30s!
+    // If ping issue (>350ms) or connection failure -> fast live performance polling (2.5s) until recovered.
+    let delay = customDelayMs;
+    if (delay === undefined) {
+      if (state.connectionMode === 'cloud') {
+        delay = mqttState.connected ? 30000 : 3000;
+      } else {
+        const hasIssue = !state.connected || state.consecutiveErrors > 0 || (state.pingMs !== null && state.pingMs > 350);
+        delay = hasIssue ? 2500 : 30000;
+      }
+    }
+    state._pollTimerId = setTimeout(async () => {
+      await fetchStatus();
+      scheduleNextPoll();
+    }, delay);
+  }
+
   function startPolling() {
     if (state.connectionMode === 'cloud') {
       connectMqttCloud();
     }
-    fetchStatus();
-    if (state.pollInterval) clearInterval(state.pollInterval);
-    state.pollInterval = setInterval(fetchStatus, 1500);
+    fetchStatus().finally(() => scheduleNextPoll());
   }
 
   async function fetchStatus() {
@@ -1193,7 +1228,33 @@ const App = (() => {
         await fetchFirebaseTelemetry();
       }
     } else {
+      // On connection/ping issue, run lightweight /api/ping recovery check alongside full sync
+      if (state.consecutiveErrors > 0 || (state.pingMs !== null && state.pingMs > 350)) {
+        await tryFastPingRecovery();
+      }
       await fetchLocalEspStatus();
+    }
+  }
+
+  async function tryFastPingRecovery() {
+    const t0 = performance.now();
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 1600);
+    try {
+      const host = (state.espHost || 'http://192.168.4.1').replace(/\/+$/, '');
+      const res = await fetch(`${host}/api/ping`, { method: 'GET', cache: 'no-store', signal: controller.signal });
+      clearTimeout(tid);
+      if (res.ok) {
+        const p = await res.json();
+        state.pingMs = Math.round(performance.now() - t0);
+        if (p.rssi) state.wifiRssi = p.rssi;
+        if (p.mode) state.system.mode = p.mode;
+        if (p.onRemainingSec !== undefined && state.system.mode === 'RELAY_ON') state.system.onRemainingSec = p.onRemainingSec;
+        if (p.lockoutRemainingSec !== undefined && state.system.mode === 'LOCKOUT') state.system.lockoutRemainingSec = p.lockoutRemainingSec;
+        logCloudEvent('PING', `Live Performance Ping OK (${state.pingMs}ms) -> Heap ${p.heap}B`);
+      }
+    } catch (e) {
+      clearTimeout(tid);
     }
   }
 
@@ -1914,14 +1975,15 @@ const App = (() => {
 
   function handleConnectionFailure(err, context) {
     state.consecutiveErrors++;
-    if (state.connected) {
-      state.connected = false;
-      toast(`${context} connection lost`, 'error');
-    }
-
-    // After 3 consecutive failures, display non-intrusive connection assistance banner
+    // Req 2: Do NOT drop AP on 1-2 transient RF hiccups; tolerate 3+ errors before switching offline
     if (state.consecutiveErrors >= 3) {
+      if (state.connected) {
+        state.connected = false;
+        toast(`${context} connection lost — retrying every 2.5s`, 'error');
+      }
       showConnNotice();
+    } else if (state.consecutiveErrors === 1) {
+      logCloudEvent('PING', `Transient ping delay on ${context}; switching to 2.5s recovery...`);
     }
 
     updateUI();
@@ -2072,6 +2134,28 @@ const App = (() => {
         sessionWh: (state.evEnergy.liveSessionKwh || 0) * 1000.0,
         sessionKwh: state.evEnergy.liveSessionKwh || 0,
         sensorMode: 'CALIBRATED_EV_LOAD'
+      };
+    }
+
+    // ESP8266 Module Own Board Voltage & Amps (Req 6)
+    if (data.espPower) {
+      state.espPower = {
+        vinVolts: parseFloat(data.espPower.vinVolts || 5.0),
+        coreVolts: parseFloat(data.espPower.coreVolts || 3.3),
+        espMilliAmps: parseFloat(data.espPower.espMilliAmps || 150),
+        espAmps: parseFloat(data.espPower.espAmps || 0.150),
+        espWatts: parseFloat(data.espPower.espWatts || 0.50),
+        vinWatts: parseFloat(data.espPower.vinWatts || 0.75)
+      };
+    } else {
+      const ma = 80 + (state.system.mqttConnected ? 70 : 0) + (state.system.relayActive ? 45 : 0);
+      state.espPower = {
+        vinVolts: 5.0,
+        coreVolts: 3.3,
+        espMilliAmps: ma,
+        espAmps: ma / 1000.0,
+        espWatts: 3.3 * (ma / 1000.0),
+        vinWatts: 5.0 * (ma / 1000.0)
       };
     }
 
@@ -3567,7 +3651,7 @@ const App = (() => {
 
   // Req 7: 4x4 App Extension Widget & Dropdown Selector Logic + Native Bridge Sync
   function setWidgetMetric(metric, silent) {
-    const allowed = ['all_4x4', 'countdown', 'extra_bank', 'ola_energy', 'power_va', 'hardware_d2'];
+    const allowed = ['all_4x4', 'countdown', 'extra_bank', 'ola_energy', 'esp_va', 'power_va', 'hardware_d2'];
     const target = allowed.includes(metric) ? metric : 'all_4x4';
     state.widgetMetric = target;
     try { localStorage.setItem('cyberrelay_widget_metric', target); } catch (e) {}
@@ -3642,6 +3726,13 @@ const App = (() => {
     const pwrStr = `${wVal} W`;
     const pwrSub = `${vVal}V × ${aVal}A`;
 
+    const esp = state.espPower || {};
+    const espV = Number(esp.coreVolts || 3.3).toFixed(2);
+    const espA = Number(esp.espAmps || 0.15).toFixed(3);
+    const espMa = Number(esp.espMilliAmps || 150).toFixed(0);
+    const espStr = `${espV}V / ${espMa}mA`;
+    const espSub = `${espA}A • ${Number(esp.espWatts || 0.50).toFixed(2)}W`;
+
     let cells = [
       { l: 'COUNTDOWN', v: countdownStr, s: countdownSub },
       { l: 'EXTRA BANK', v: extraStr, s: extraSub },
@@ -3654,8 +3745,10 @@ const App = (() => {
       cells = [cells[1], cells[0], cells[2], cells[3]];
     } else if (m === 'ola_energy') {
       cells = [cells[2], cells[0], cells[1], cells[3]];
+    } else if (m === 'esp_va') {
+      cells = [{ l: 'ESP8266 V / mA', v: espStr, s: espSub }, cells[0], cells[2], cells[3]];
     } else if (m === 'power_va') {
-      cells = [cells[3], cells[0], cells[2], { l: 'RELAY & D2', v: hwStr, s: hwSub }];
+      cells = [cells[3], cells[0], { l: 'ESP8266 V / mA', v: espStr, s: espSub }, { l: 'RELAY & D2', v: hwStr, s: hwSub }];
     } else if (m === 'hardware_d2') {
       cells = [{ l: 'RELAY & D2', v: hwStr, s: hwSub }, cells[0], cells[1], cells[3]];
     }
@@ -3746,7 +3839,30 @@ const App = (() => {
       elFormula.textContent = `Backend Calc: ${batteryKwh.toFixed(1)} kWh Battery ÷ ${baseHours.toFixed(1)} hrs = ${chargerKw.toFixed(3)} kW | Weekly ${baseHours.toFixed(0)} + ${extraHours.toFixed(1)} = ${totalHours.toFixed(1)} hrs (${totalKwh.toFixed(2)} kWh)${liveStr}`;
     }
 
-    // Live Voltage (V), Current (Amps), Watts (W = V × A) display (Req 6)
+    // ESP8266 NodeMCU Own Board Volts & Amps (Req 6)
+    const esp = state.espPower || {};
+    const espVin = parseFloat(esp.vinVolts !== undefined ? esp.vinVolts : 5.0);
+    const espCore = parseFloat(esp.coreVolts !== undefined ? esp.coreVolts : 3.3);
+    const espMa = parseFloat(esp.espMilliAmps !== undefined ? esp.espMilliAmps : 150);
+    const espA = parseFloat(esp.espAmps !== undefined ? esp.espAmps : (espMa / 1000.0));
+    const espW = parseFloat(esp.espWatts !== undefined ? esp.espWatts : (espCore * espA));
+
+    const elEspV = document.getElementById('espCoreVoltsVal');
+    const elEspVin = document.getElementById('espVinLabel');
+    const elEspA = document.getElementById('espAmpsVal');
+    const elEspMa = document.getElementById('espMaLabel');
+    const elEspW = document.getElementById('espWattsVal');
+    const elEspFormula = document.getElementById('espBoardPowerFormula');
+    if (elEspV) elEspV.textContent = espCore.toFixed(2);
+    if (elEspVin) elEspVin.textContent = `${espVin.toFixed(2)}V USB VIN Rail`;
+    if (elEspA) elEspA.textContent = espA.toFixed(3);
+    if (elEspMa) elEspMa.textContent = `${espMa.toFixed(0)} mA (MCU + Wi-Fi)`;
+    if (elEspW) elEspW.textContent = espW.toFixed(2);
+    if (elEspFormula) {
+      elEspFormula.textContent = `🧠 ESP8266 Chip Supply: ${espCore.toFixed(2)} V Core (${espVin.toFixed(2)}V VIN) × ${espA.toFixed(3)} A (${espMa.toFixed(0)} mA) = ${espW.toFixed(2)} W`;
+    }
+
+    // Live Charger Output Load Voltage (V), Current (Amps), Watts (W = V × A) display
     const pwr = state.powerMetrics || {};
     const vVal = parseFloat(pwr.voltageV !== undefined ? pwr.voltageV : 230.0);
     const aVal = parseFloat(pwr.currentA !== undefined ? pwr.currentA : (state.system.relayActive ? (chargerKw * 1000 / vVal) : 0.0));
@@ -3930,6 +4046,12 @@ const App = (() => {
 
     if (cntEl) cntEl.textContent = `${state.users.length} Enrolled`;
     if (otpCard) otpCard.style.display = isAdmin ? 'block' : 'none';
+    const nonAdminNote = document.getElementById('otpDeskNonAdminNote');
+    if (nonAdminNote) nonAdminNote.style.display = isAdmin ? 'none' : 'block';
+    const actUserEl = document.getElementById('otpViewActiveUser');
+    if (actUserEl && state.currentUser) actUserEl.textContent = `${state.currentUser.username} (${state.currentUser.role})`;
+    const navOtpBadge = document.getElementById('navOtpBadge');
+    if (navOtpBadge) navOtpBadge.textContent = isAdmin ? 'ISSUE/QR' : 'USER';
 
     if (otpSel) {
       const prev = otpSel.value;

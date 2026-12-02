@@ -4259,20 +4259,40 @@ body,
 }
 
 .extend-custom-row {
-  display: flex;
-  flex-wrap: wrap !important;
-  align-items: stretch;
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)) !important;
+  align-items: center;
   gap: 8px;
 }
 
-.extend-custom-row input {
-  flex: 1 1 120px;
+.extend-custom-row input,
+.extend-custom-row select,
+.compact-custom-row input,
+.compact-custom-row select,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+select.custom-select {
+  height: 38px !important;
+  min-height: 38px !important;
+  max-height: 40px !important;
+  padding: 6px 10px !important;
+  background: rgba(15, 23, 42, 0.88) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border-radius: 9px !important;
+  font-size: 0.82rem !important;
+  line-height: normal !important;
+  flex: none !important;
   min-width: 0;
   max-width: 100%;
+  box-sizing: border-box;
+}
+
+.input-icon-wrap input {
+  padding-left: 38px !important;
 }
 
 .extend-custom-row button {
-  flex: 1 1 140px;
+  height: 38px;
   white-space: normal !important;
 }
 
@@ -4365,47 +4385,48 @@ body,
   }
 
   .extend-custom-row {
-    flex-direction: column;
+    grid-template-columns: 1fr !important;
   }
 
   .extend-custom-row input,
   .extend-custom-row select,
   .extend-custom-row button {
     width: 100%;
-    flex: 1 1 auto;
+    height: 38px !important;
+    min-height: 38px !important;
   }
 }
 
 /* ========================================================================= */
-/* 2. OLA PEARL LOGO, COMPACT TIME PANEL, EXTRA BANK & 4x4/4x6 WIDGET        */
+/* 2. LUXURY OBSIDIAN LOGO, COMPACT TIME PANEL, EXTRA BANK & 4x4/4x6 WIDGET  */
 /* ========================================================================= */
-.ev-ola-pearl {
-  background: linear-gradient(160deg, #eff3f8 0%, #d8dee6 100%) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
+.ev-obsidian-logo {
+  background: linear-gradient(155deg, #161b22 0%, #0a0e14 100%) !important;
+  border: 1.5px solid rgba(0, 245, 160, 0.45) !important;
   border-radius: 18px !important;
   padding: 6px !important;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.9) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), 0 0 16px rgba(0, 245, 160, 0.22) !important;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.auth-logo-badge.ev-ola-pearl {
+.auth-logo-badge.ev-obsidian-logo {
   width: 68px !important;
   height: 68px !important;
 }
 
-.brand-icon.ev-ola-pearl {
+.brand-icon.ev-obsidian-logo {
   width: 44px !important;
   height: 44px !important;
 }
 
-.ev-ola-pearl svg {
+.ev-obsidian-logo svg {
   width: 100% !important;
   height: 100% !important;
 }
 
-/* Compact Admin Time Grant Panel (Req 4) */
+/* Compact Admin Time Grant Panel (Fixed Giant White Inputs Bug, Req 3 & 4) */
 .compact-time-panel {
   padding: 10px 12px !important;
   margin-top: 10px !important;
@@ -4425,37 +4446,27 @@ body,
 }
 
 .compact-custom-row {
-  display: flex !important;
-  flex-wrap: wrap !important;
-  align-items: center;
+  display: grid !important;
+  grid-template-columns: 74px 70px 1fr auto !important;
+  align-items: center !important;
   gap: 6px !important;
   margin-top: 8px !important;
 }
 
-.compact-num-in {
-  flex: 0 1 78px !important;
-  min-width: 64px !important;
-  padding: 7px 8px !important;
-  font-size: 0.78rem !important;
-}
-
-.compact-unit-sel {
-  flex: 0 1 76px !important;
-  min-width: 68px !important;
-  padding: 7px 6px !important;
-  font-size: 0.76rem !important;
-}
-
+.compact-num-in,
+.compact-unit-sel,
 .compact-reason-in {
-  flex: 1 1 120px !important;
-  min-width: 100px !important;
-  padding: 7px 10px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 4px 8px !important;
   font-size: 0.78rem !important;
+  width: 100% !important;
 }
 
 .compact-apply-btn {
-  flex: 0 1 auto !important;
-  padding: 7px 14px !important;
+  height: 36px !important;
+  padding: 0 14px !important;
   font-size: 0.78rem !important;
   white-space: nowrap !important;
 }
@@ -4464,9 +4475,15 @@ body,
   .compact-chips-grid {
     grid-template-columns: repeat(3, 1fr) !important;
   }
+  .compact-custom-row {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .compact-reason-in {
+    grid-column: span 2;
+  }
   .compact-apply-btn {
+    grid-column: span 2;
     width: 100%;
-    flex: 1 1 100% !important;
   }
 }
 

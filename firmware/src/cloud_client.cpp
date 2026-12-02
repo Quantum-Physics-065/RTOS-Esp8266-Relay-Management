@@ -1,6 +1,7 @@
 #include "cloud_client.h"
 #include "state_manager.h"
 #include "storage_db.h"
+#include "web_server_api.h"
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
 #include <ArduinoJson.h>
@@ -40,7 +41,7 @@ bool CloudClient::connectMqtt() {
   _tcp.stop();
 
   const char* broker = _useFallback ? MQTT_BROKER_FALLBACK : MQTT_BROKER_PRIMARY;
-  _tcp.setTimeout(2500);
+  _tcp.setTimeout(1000);
   if (!_tcp.connect(broker, MQTT_BROKER_PORT)) {
     Serial.printf("[CLOUD-MQTT] TCP connect failed to %s:%d\n", broker, MQTT_BROKER_PORT);
     _useFallback = !_useFallback;
@@ -72,10 +73,11 @@ bool CloudClient::connectMqtt() {
   _tcp.write((const uint8_t*)clientId.c_str(), cidLen);
   _tcp.flush();
 
-  // Wait briefly for CONNACK (0x20 0x02 0x00 0x00)
+  // Wait briefly for CONNACK while keeping SoftAP HTTP server responsive (prevents AP 10s disconnect!)
   unsigned long waitStart = millis();
-  while (_tcp.available() < 4 && (millis() - waitStart) < 2500) {
-    delay(10);
+  while (_tcp.available() < 4 && (millis() - waitStart) < 1200) {
+    webServerAPI.handleClient();
+    delay(5);
   }
   if (_tcp.available() < 4) {
     _tcp.stop();
@@ -360,7 +362,8 @@ void CloudClient::update() {
 
   if (!_mqttConnected || !_tcp.connected()) {
     _mqttConnected = false;
-    if (now - _lastConnectAttemptMs >= 5000) {
+    // Retry every 15s so SoftAP HTTP requests never get starved by MQTT TCP retries
+    if (now - _lastConnectAttemptMs >= 15000) {
       _lastConnectAttemptMs = now;
       connectMqtt();
     }

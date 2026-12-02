@@ -435,6 +435,14 @@ void StateManager::tryNtpTimeSync() {
   }
 }
 
+static bool isValidSundayMidnightEpoch(uint32_t epochSec, int32_t tzOffsetSec) {
+  if (epochSec < 1700000000UL) return false;
+  time_t localT = (time_t)(epochSec + tzOffsetSec);
+  struct tm tmVal;
+  gmtime_r(&localT, &tmVal);
+  return (tmVal.tm_wday == 0 && tmVal.tm_hour == 0 && tmVal.tm_min <= 1);
+}
+
 void StateManager::recalculateScheduleOnTimeSync(bool hadStoredSchedule, uint32_t storedTargetEnd, uint32_t storedSavedLockout) {
   time_t localT = (time_t)(_currentEpoch + _tzOffsetSec);
   struct tm tmVal;
@@ -473,42 +481,48 @@ void StateManager::recalculateScheduleOnTimeSync(bool hadStoredSchedule, uint32_
   }
 
   if (_relays[0].mode == MODE_LOCKOUT) {
+    uint32_t comingSunday = computeNextSundayEpoch(_currentEpoch, _tzOffsetSec, false);
     if (hadStoredSchedule && storedTargetEnd > 1700000000UL) {
-      if (_currentEpoch >= storedTargetEnd) {
+      bool validForRule = !_sundayScheduleEnabled ||
+        (isValidSundayMidnightEpoch(storedTargetEnd, _tzOffsetSec) &&
+         (storedTargetEnd <= _currentEpoch + (7UL * 86400UL)));
+
+      if (_currentEpoch >= storedTargetEnd && validForRule) {
         // Req 2: Timer succeeded to user target time -> Allow switch ON/OFF!
         snprintf(_scheduleNote, sizeof(_scheduleNote), "Target Sunday reached during power off -> Switch UNLOCKED!");
         addSystemLog("SCHED_OK", _scheduleNote);
         transitionRelayTo(0, MODE_IDLE);
         return;
-      } else {
+      } else if (_currentEpoch < storedTargetEnd && validForRule) {
         uint32_t rem = storedTargetEnd - _currentEpoch;
         _targetEndEpoch = storedTargetEnd;
         _relays[0].lockoutRemainingSec = rem;
         uint32_t totalTarget = _sundayScheduleEnabled ? (7UL * 86400UL) : _relays[0].totalLockoutSec;
         if (totalTarget < rem) totalTarget = rem;
         _relays[0].totalLockoutSec = totalTarget;
-        uint32_t elapsedDays = (totalTarget > rem) ? ((totalTarget - rem) / 86400UL) : 0;
+        uint32_t elapsedDays = _sundayScheduleEnabled ? (uint32_t)wday : ((totalTarget > rem) ? ((totalTarget - rem) / 86400UL) : 0);
         snprintf(_scheduleNote, sizeof(_scheduleNote), "%s synced: Subtracted %ud -> %ud %uh left to Sunday",
           WEEKDAY_NAMES[wday], elapsedDays, rem / 86400UL, (rem % 86400UL) / 3600UL);
         addSystemLog("SCHED", _scheduleNote);
         return;
+      } else if (_sundayScheduleEnabled && !isValidSundayMidnightEpoch(storedTargetEnd, _tzOffsetSec)) {
+        addSystemLog("SCHED_FIX", "Replaced stale non-Sunday lockout deadline with real Sunday schedule");
       }
     }
 
-    // Req 3: Fixed schedule from Sunday to Sunday! If power on e.g. Friday, subtract elapsed Mon-Fri days!
+    // Req 3: Fixed schedule from Sunday to Sunday! If power on e.g. Wednesday/Friday, subtract elapsed days from Sunday!
     if (_sundayScheduleEnabled) {
       if (wday == 0) {
-        // Powered on Sunday with no prior locked cycle -> Sunday window open!
+        // Powered on Sunday with no prior valid future Sunday cycle -> Sunday window open!
         snprintf(_scheduleNote, sizeof(_scheduleNote), "Sunday schedule active today -> Switch UNLOCKED!");
         addSystemLog("SCHED_OK", _scheduleNote);
         transitionRelayTo(0, MODE_IDLE);
       } else {
-        uint32_t nextSun = computeNextSundayEpoch(_currentEpoch, _tzOffsetSec, false);
-        uint32_t rem = (nextSun > _currentEpoch) ? (nextSun - _currentEpoch) : 0;
-        _targetEndEpoch = nextSun;
+        uint32_t rem = (comingSunday > _currentEpoch) ? (comingSunday - _currentEpoch) : 0;
+        _targetEndEpoch = comingSunday;
         _relays[0].totalLockoutSec = 7UL * 86400UL;
         _relays[0].lockoutRemainingSec = rem;
-        int subtractedDays = wday; // Mon=1 .. Fri=5 .. Sat=6 days subtracted from 7-day Sunday-Sunday window
+        int subtractedDays = wday; // Mon=1, Tue=2, Wed=3, Thu=4, Fri=5, Sat=6 days subtracted from Sunday-Sunday window
         snprintf(_scheduleNote, sizeof(_scheduleNote), "%s power-on: Subtracted %dd -> %ud %uh until Sunday",
           WEEKDAY_NAMES[wday], subtractedDays, rem / 86400UL, (rem % 86400UL) / 3600UL);
         addSystemLog("SCHED_CALC", _scheduleNote);
@@ -703,14 +717,18 @@ void StateManager::transitionRelayTo(int index, SystemMode newMode) {
       applyRelayHardware(index, false);
       if (index == 0 && wasExtraSession && _savedLockoutEndEpoch > 0) {
         if (_timeSynced && _savedLockoutEndEpoch > 1700000000UL) {
-          if (_currentEpoch >= _savedLockoutEndEpoch) {
+          uint32_t targetResume = _savedLockoutEndEpoch;
+          if (_sundayScheduleEnabled && !isValidSundayMidnightEpoch(targetResume, _tzOffsetSec)) {
+            targetResume = computeNextSundayEpoch(_currentEpoch, _tzOffsetSec, false);
+          }
+          if (_currentEpoch >= targetResume) {
             _savedLockoutEndEpoch = 0;
             transitionRelayTo(0, MODE_IDLE);
             return;
           }
-          _targetEndEpoch = _savedLockoutEndEpoch;
+          _targetEndEpoch = targetResume;
           _relays[0].totalLockoutSec = 7UL * 86400UL;
-          _relays[0].lockoutRemainingSec = _savedLockoutEndEpoch - _currentEpoch;
+          _relays[0].lockoutRemainingSec = targetResume - _currentEpoch;
         } else {
           _relays[0].lockoutRemainingSec = _savedLockoutEndEpoch;
         }
@@ -1280,6 +1298,22 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   pwrObj["sessionWh"] = serialized(String(sessionWh, 1));
   pwrObj["sessionKwh"] = serialized(String(sessionWh / 1000.0f, 3));
   pwrObj["sensorMode"] = ACS712_ADC_ENABLED ? "ACS712_A0_RMS" : "CALIBRATED_EV_LOAD";
+
+  // ESP8266 NodeMCU Board Supply Volts & Amps (separate from Relay Load! Req 6)
+  float espCoreV = 3.30f;
+  float espVinV = 5.00f;
+  float espMa = 80.0f; // Base CPU + SoftAP RF
+  if (WiFi.status() == WL_CONNECTED) espMa += 70.0f; // STA Modem Active
+  if (_relays[0].relayActive) espMa += 45.0f;        // Relay optocoupler/driver pin drive
+  if (_sirenActive) espMa += 25.0f;                  // Buzzer PWM pin drive
+  float espAmps = espMa / 1000.0f;
+  JsonObject espPwr = doc.createNestedObject("espPower");
+  espPwr["vinVolts"] = serialized(String(espVinV, 2));
+  espPwr["coreVolts"] = serialized(String(espCoreV, 2));
+  espPwr["espMilliAmps"] = serialized(String(espMa, 0));
+  espPwr["espAmps"] = serialized(String(espAmps, 3));
+  espPwr["espWatts"] = serialized(String(espCoreV * espAmps, 2));
+  espPwr["vinWatts"] = serialized(String(espVinV * espAmps, 2));
   if (_timeSynced && _targetEndEpoch > 1700000000UL) {
     char targetBuf[28];
     formatLocalDateTime(_targetEndEpoch, _tzOffsetSec, targetBuf, sizeof(targetBuf));

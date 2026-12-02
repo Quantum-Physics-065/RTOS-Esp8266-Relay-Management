@@ -78,13 +78,23 @@ void WebServerAPI::setupRoutes() {
     sendJsonResponse(200, out);
   });
 
-  // Ping & Diagnostic route
+  // Fast Performance Ping & Live Timer route (~220 bytes for 0-stall SoftAP auto-sync)
   _server.on("/api/ping", HTTP_GET, [this]() {
-    StaticJsonDocument<128> p;
+    StaticJsonDocument<384> p;
     p["pong"] = true;
     p["rssi"] = WiFi.RSSI();
     p["millis"] = millis();
+    p["uptimeSeconds"] = stateManager.getUptime();
     p["heap"] = ESP.getFreeHeap();
+    p["mode"] = stateManager.getModeString();
+    p["relayActive"] = stateManager.isRelayActive();
+    p["timeSynced"] = stateManager.isTimeSynced();
+    p["onRemainingSec"] = stateManager.getOnRemainingSec();
+    p["lockoutRemainingSec"] = stateManager.getLockoutRemainingSec();
+    p["extraTimeRemainingSec"] = stateManager.getExtraTimeRemainingSec();
+    p["currentEpoch"] = stateManager.getCurrentEpoch();
+    p["currentDateStr"] = stateManager.getCurrentDateStr();
+    p["dayOfWeek"] = stateManager.getDayOfWeekName();
     String out;
     serializeJson(p, out);
     sendJsonResponse(200, out);
@@ -114,11 +124,16 @@ void WebServerAPI::setupRoutes() {
       return;
     }
     stateManager.syncDateTime(epoch, tzOffsetSec, source);
-    StaticJsonDocument<256> resp;
+    StaticJsonDocument<384> resp;
     resp["success"] = true;
+    resp["timeSynced"] = stateManager.isTimeSynced();
+    resp["currentEpoch"] = stateManager.getCurrentEpoch();
     resp["currentDateStr"] = stateManager.getCurrentDateStr();
     resp["dayOfWeek"] = stateManager.getDayOfWeekName();
     resp["mode"] = stateManager.getModeString();
+    resp["onRemainingSec"] = stateManager.getOnRemainingSec();
+    resp["lockoutRemainingSec"] = stateManager.getLockoutRemainingSec();
+    resp["extraTimeRemainingSec"] = stateManager.getExtraTimeRemainingSec();
     String out;
     serializeJson(resp, out);
     sendJsonResponse(200, out);
