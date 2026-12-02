@@ -1,4 +1,5 @@
 #include "firebase_client.h"
+#include "cloud_client.h"
 #include "state_manager.h"
 #include "storage_db.h"
 #include <ESP8266WiFi.h>
@@ -32,11 +33,14 @@ void FirebaseClient::checkWiFiConnection() {
       Serial.printf("[FIREBASE] Connected to Internet Wi-Fi! Local IP: %s\n", WiFi.localIP().toString().c_str());
       stateManager.addSystemLog("WIFI", (String("STA Connected! IP: ") + WiFi.localIP().toString()).c_str());
     }
+    WiFi.setAutoReconnect(true);
   } else {
     if (_wifiConnected) {
       stateManager.addSystemLog("WIFI_DISC", "STA Wi-Fi disconnected");
     }
     _wifiConnected = false;
+    // Prevent STA channel-hopping scans from dropping SoftAP phone clients while STA router is offline
+    WiFi.setAutoReconnect(WiFi.softAPgetStationNum() == 0);
   }
 }
 
@@ -58,13 +62,18 @@ void FirebaseClient::update() {
 
   if (!_wifiConnected || firebaseDisabled404) return;
 
+  // Never stall SoftAP clients or active MQTT loop with blocking BearSSL TLS handshakes
+  if (WiFi.softAPgetStationNum() > 0 || cloudClient.isConnected()) {
+    return;
+  }
+
   // Safety guard: never allocate 20KB+ BearSSL context if free heap is low (prevents OOM panic!)
   if (ESP.getFreeHeap() < 28000) {
     return;
   }
 
   // Back off Firebase retries if failing so alternate MQTT Cloud & Local AP stay instant
-  unsigned long interval = (firebaseFailCount >= 2) ? 60000 : FIREBASE_SYNC_INTERVAL_MS;
+  unsigned long interval = (firebaseFailCount >= 2) ? 180000UL : FIREBASE_SYNC_INTERVAL_MS;
   if (currentMillis - _lastSyncMillis >= interval) {
     _lastSyncMillis = currentMillis;
     syncToFirebase();

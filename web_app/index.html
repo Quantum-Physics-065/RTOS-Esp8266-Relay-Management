@@ -491,12 +491,12 @@
         </div>
 
         <div class="top-bar-right">
-          <!-- Connection Mode Switcher (Yellow = Searching/Pending, Green = Connected) -->
+          <!-- Connection Mode Switcher (Neutral until ACKed, Green = ACK Verified Connected) -->
           <div class="conn-mode-switcher" title="Switch Local AP or Worldwide Cloud">
-            <button id="btnModeLocal" class="mode-btn active state-connecting" type="button"
+            <button id="btnModeLocal" class="mode-btn state-unacked" type="button"
               onclick="App.setConnectionMode('local')"><span class="mode-dot"></span>AP</button>
-            <button id="btnModeCloud" class="mode-btn" type="button" onclick="App.setConnectionMode('cloud')"><span
-                class="mode-dot"></span>Cloud</button>
+            <button id="btnModeCloud" class="mode-btn state-unacked" type="button"
+              onclick="App.setConnectionMode('cloud')"><span class="mode-dot"></span>Cloud</button>
           </div>
 
           <!-- Real Telemetry Diagnostic Group (Real Ping & RSSI) -->
@@ -532,9 +532,9 @@
           </button>
 
           <!-- Status Pill -->
-          <div id="connStatusPill" class="status-pill online" title="ESP Status">
+          <div id="connStatusPill" class="status-pill pill-unacked" title="ESP Status">
             <span class="pulsing-dot"></span>
-            <span id="connStatusText">ONLINE</span>
+            <span id="connStatusText">ESP OFFLINE</span>
           </div>
         </div>
       </header>
@@ -586,6 +586,18 @@
             </div>
           </div>
 
+          <!-- Strict ESP ACK Verification Gate Banner -->
+          <div id="espAckRequiredBanner" class="ack-gate-banner" style="display: flex;">
+            <div class="ack-gate-left">
+              <span class="ack-gate-icon">🔒</span>
+              <div>
+                <strong id="espAckBannerTitle">Waiting for ESP8266 Connection ACK</strong>
+                <p id="espAckBannerSub">Controls, timers &amp; settings remain locked until AP or Cloud receives a live ESP handshake ACK.</p>
+              </div>
+            </div>
+            <button type="button" id="btnVerifyEspAck" class="glass-button btn-secondary" onclick="App.requestEspAckNow()">Verify ACK Now</button>
+          </div>
+
           <!-- Date & Time Sync Wait Banner (Req 1, 2, 3) -->
           <div id="timeSyncBanner" class="time-sync-banner" style="display: none;">
             <div class="time-sync-left">
@@ -617,25 +629,9 @@
                 <span class="eyebrow" id="relayChannelBadge">CHANNEL 1 // PIN D1 (GPIO5)</span>
                 <h2 id="relayCardTitle">Relay 1 Operational State</h2>
               </div>
-              <div id="sysStateBadge" class="state-badge badge-idle">
+              <div id="sysStateBadge" class="state-badge badge-wait-ack">
                 <span class="state-icon">●</span>
-                <span id="sysStateText">IDLE / READY</span>
-              </div>
-            </div>
-
-            <!-- Live Clock & Sunday-to-Sunday Schedule Summary Bar (Req 1, 2, 3) -->
-            <div class="clock-schedule-bar">
-              <div class="cs-item">
-                <span class="cs-label">ESP REAL CLOCK</span>
-                <strong id="espClockDisplay">Waiting Phone Sync...</strong>
-              </div>
-              <div class="cs-item">
-                <span class="cs-label">WEEKLY SCHEDULE</span>
-                <strong id="espScheduleRule">Sunday → Sunday (7d)</strong>
-              </div>
-              <div class="cs-item cs-note-item">
-                <span class="cs-label">SCHEDULE STATUS / TARGET</span>
-                <strong id="espScheduleNote">Syncing with controller...</strong>
+                <span id="sysStateText">WAITING ESP ACK</span>
               </div>
             </div>
 
@@ -672,14 +668,30 @@
                       d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
                   </svg>
                 </div>
-                <div class="countdown-label" id="countdownLabel">READY FOR TOUCH</div>
+                <div class="countdown-label" id="countdownLabel">WAITING FOR ESP ACK</div>
                 <div class="digital-clock" id="digitalClock">
                   <span id="clockDays">00</span><span class="unit">d</span> :
                   <span id="clockHours">00</span><span class="unit">h</span> :
                   <span id="clockMins">00</span><span class="unit">m</span> :
                   <span id="clockSecs">00</span><span class="unit">s</span>
                 </div>
-                <div class="sub-status" id="countdownSubtext">Tap touch sensor to engage 8.0h duty cycle</div>
+                <div class="sub-status" id="countdownSubtext">Connect AP or Cloud and wait for ESP ACK to unlock controls</div>
+              </div>
+            </div>
+
+            <!-- Live Clock & Sunday-to-Sunday Schedule Summary Bar (Moved below progress bar per user layout) -->
+            <div class="clock-schedule-bar">
+              <div class="cs-item">
+                <span class="cs-label">ESP REAL CLOCK</span>
+                <strong id="espClockDisplay">Waiting Phone Sync...</strong>
+              </div>
+              <div class="cs-item">
+                <span class="cs-label">WEEKLY SCHEDULE</span>
+                <strong id="espScheduleRule">Sunday → Sunday (7d)</strong>
+              </div>
+              <div class="cs-item cs-note-item">
+                <span class="cs-label">SCHEDULE STATUS / TARGET</span>
+                <strong id="espScheduleNote">Syncing with controller...</strong>
               </div>
             </div>
 

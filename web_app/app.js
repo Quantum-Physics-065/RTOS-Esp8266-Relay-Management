@@ -60,6 +60,14 @@ const App = (() => {
     firebaseHost: 'cyber-relay-rtos-default-rtdb.firebaseio.com',
     firebaseAuth: '',
 
+    // Strict ESP Connection ACK Gate & Cross-Device OTP Hash Map
+    espHandshakeAck: false,
+    espHandshakeMode: '',
+    ackTesting: false,
+    _ackTestTimer: null,
+    lastAckMs: 0,
+    espOtpHashes: {},
+
     theme: 'default',
     widgetMetric: 'all_4x4',
     widgetSize: '4x4',
@@ -118,12 +126,12 @@ const App = (() => {
       timerId: null
     },
 
-    // Live Hardware & RTOS State
+    // Live Hardware & RTOS State (safe LOCKOUT default until ESP ACK arrives)
     system: {
-      mode: 'IDLE', // 'IDLE', 'RELAY_ON', 'LOCKOUT'
+      mode: 'LOCKOUT', // 'IDLE', 'RELAY_ON', 'LOCKOUT'
       relayActive: false,
       touchActive: true,
-      lockoutActive: false,
+      lockoutActive: true,
       onRemainingSec: 0,
       totalOnSec: 7 * 3600,
       lockoutRemainingSec: 0,
@@ -180,7 +188,7 @@ const App = (() => {
         activeLevel: 0,
         onHours: 7.0,
         lockoutDays: 7.0,
-        mode: 'IDLE',
+        mode: 'LOCKOUT',
         relayActive: false,
         onRemainingSec: 0,
         totalOnSec: 7 * 3600,
@@ -235,6 +243,8 @@ const App = (() => {
     loadSavedSettings();
     loadCustomUsers();
     setupEventListeners();
+    bindNativeLocalWifi(state.connectionMode === 'local');
+    syncNtfyTopicToNative();
 
     // Req 2: Support direct QR code URL access (?qr=CYBER_QR:... or #qr=CYBER_QR:...)
     try {
@@ -430,11 +440,16 @@ const App = (() => {
     }
 
     if (state.currentUser) {
+      bindNativeLocalWifi(state.connectionMode === 'local');
       startPolling();
       if (state.connectionMode === 'cloud') {
         connectMqttCloud();
       }
-      fetchStatus();
+      if (!isEspAckReady()) {
+        requestEspAckNow(true);
+      } else {
+        fetchStatus();
+      }
       // Secondary retry after Android Wi-Fi/radio wake stabilizes so time updates without header click
       setTimeout(() => {
         if (state.currentUser && (!state.connected || !state.system.timeSynced || (Date.now() - (state.lastServerSyncMs || 0)) > 2000)) {
@@ -1028,11 +1043,25 @@ const App = (() => {
     startPolling();
   }
 
+  function computeSaltedOtpHash(username, code) {
+    const str = `${String(username || '').trim().toLowerCase()}:CYBER_OTP_SALT:${String(code || '').trim()}`;
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= (str.charCodeAt(i) & 0xFF);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+
   async function dispatchOtpToChannels(user, code) {
     const infoEl = document.getElementById('otpDispatchInfo');
     let channels = [];
 
-    // 1. Try local ESP8266 Hardware (plays OTP chime + prints to Serial & System Logs)
+    // Store salted hash locally too so UI checks stay consistent
+    const lowerUser = String(user.username || '').trim().toLowerCase();
+    state.espOtpHashes = { ...(state.espOtpHashes || {}), [lowerUser]: computeSaltedOtpHash(user.username, code) };
+
+    // 1. Try local ESP8266 Hardware (persists OTP hash + plays OTP chime + prints to Serial/Logs)
     try {
       const controller = new AbortController();
       const tid = setTimeout(() => controller.abort(), 2500);
@@ -1043,8 +1072,20 @@ const App = (() => {
         signal: controller.signal
       });
       clearTimeout(tid);
-      if (res.ok) channels.push('ESP8266 Serial/Logs');
+      if (res.ok) channels.push('ESP8266 Serial/Flash');
     } catch (e) { }
+
+    // 1b. Also sync via Worldwide Cloud MQTT so Phone A -> ESP -> Phone B shares the same OTP hash
+    if (mqttState.ws && mqttState.ws.readyState === WebSocket.OPEN && mqttState.connected) {
+      if (mqttPublishCommand('ISSUE_OTP', {
+        targetUser: user.username,
+        role: user.role,
+        otp: code,
+        requestedBy: state.currentUser ? state.currentUser.username : user.username
+      })) {
+        channels.push('MQTT Cloud');
+      }
+    }
 
     // 2. Try ntfy Push channel so admin phone receives OTP remotely
     if (state.ntfyTopic) {
@@ -1056,7 +1097,7 @@ const App = (() => {
             'Priority': 'high',
             'Tags': 'key,lock'
           },
-          body: `Login OTP for ${user.username} (${user.role}): ${code} — Valid 2 minutes.`
+          body: `Login OTP for ${user.username} (${user.role}): ${code} — Valid 5 minutes.`
         }).catch(() => {});
         channels.push(`Push (${state.ntfyTopic})`);
       } catch (e) { }
@@ -1080,14 +1121,15 @@ const App = (() => {
     }
   }
 
-  function initiateOtpChallenge(user, remember, isNewReg) {
+  async function initiateOtpChallenge(user, remember, isNewReg) {
     if (state.otpPending.timerId) {
       clearInterval(state.otpPending.timerId);
     }
 
-    // Check if Admin already issued a dedicated User OTP (Req 2 separate Admin->User OTP flow)
+    const lowerUser = String(user.username || '').trim().toLowerCase();
+    // Check if Admin already issued a dedicated User OTP locally or on ESP flash/telemetry
     let code = '';
-    const adminOtpKey = `cyberrelay_admin_otp_${user.username.toLowerCase()}`;
+    const adminOtpKey = `cyberrelay_admin_otp_${lowerUser}`;
     try {
       const rawIssued = localStorage.getItem(adminOtpKey);
       if (rawIssued) {
@@ -1098,8 +1140,22 @@ const App = (() => {
       }
     } catch (e) {}
 
-    if (!code) {
+    // If no local Admin OTP yet, quickly probe ESP status so Phone B sees Admin's OTP hash without overwriting it
+    let espHashActive = !!(state.espOtpHashes && state.espOtpHashes[lowerUser]);
+    if (!code && !espHashActive && state.connectionMode === 'local') {
+      try {
+        const snap = await tryFetchEspHost(state.espHost || 'http://192.168.4.1', 1000);
+        if (snap && snap.otpHashes && typeof snap.otpHashes === 'object') {
+          state.espOtpHashes = { ...(state.espOtpHashes || {}), ...snap.otpHashes };
+          espHashActive = !!state.espOtpHashes[lowerUser];
+        }
+      } catch (e) {}
+    }
+
+    let generatedHere = false;
+    if (!code && !espHashActive) {
       code = String(Math.floor(100000 + Math.random() * 900000));
+      generatedHere = true;
       try {
         localStorage.setItem(adminOtpKey, JSON.stringify({ code, expiresAt: Date.now() + 300000 }));
       } catch (e) {}
@@ -1130,9 +1186,13 @@ const App = (() => {
     // Non-admin users MUST get the 6-digit OTP from Admin (push / Admin OTP Desk) and enter it back!
     if (hintBtn) hintBtn.style.display = (user.role === 'admin') ? 'inline-block' : 'none';
     if (infoEl) {
-      infoEl.textContent = user.role === 'admin'
-        ? 'Admin verification OTP dispatched to ntfy.sh Push & ESP8266 Serial/Logs.'
-        : `OTP sent to Admin (Yash_Gajjar) & Admin OTP Desk. Get the 6-digit OTP from Admin and enter it below.`;
+      if (espHashActive && !code) {
+        infoEl.textContent = `Active OTP already issued by Admin for ${user.username} on ESP8266. Enter the 6-digit code from Admin Yash_Gajjar.`;
+      } else {
+        infoEl.textContent = user.role === 'admin'
+          ? 'Admin verification OTP dispatched to ntfy.sh Push & ESP8266 Serial/Logs.'
+          : `OTP sent to Admin (Yash_Gajjar) & Admin OTP Desk. Get the 6-digit OTP from Admin and enter it below.`;
+      }
     }
     if (modal) modal.classList.remove('hidden');
 
@@ -1146,11 +1206,15 @@ const App = (() => {
       }
     }, 1000);
 
-    dispatchOtpToChannels(user, code);
+    if (generatedHere || code) {
+      dispatchOtpToChannels(user, code);
+    } else {
+      console.log('[OTP-TEST] Existing ESP OTP hash detected:', JSON.stringify({ username: user.username, role: user.role, espHashActive: true }));
+    }
     toast(`Enter 6-digit OTP from Admin for ${user.username}`, 'info');
   }
 
-  function verifyLoginOtp() {
+  async function verifyLoginOtp() {
     const inputEl = document.getElementById('inputLoginOtp');
     const entered = (inputEl ? inputEl.value : '').trim();
     if (!state.otpPending || !state.otpPending.user) {
@@ -1163,19 +1227,62 @@ const App = (() => {
       toast('OTP expired! Click Request Admin OTP Again.', 'error');
       return;
     }
-    // Accept either state.otpPending.code OR any live Admin-issued OTP stored for this user
-    let validCode = state.otpPending.code;
-    try {
-      const rawIssued = localStorage.getItem(`cyberrelay_admin_otp_${state.otpPending.user.username.toLowerCase()}`);
-      if (rawIssued) {
-        const parsed = JSON.parse(rawIssued);
-        if (parsed && parsed.code && Date.now() < parsed.expiresAt && entered === String(parsed.code)) {
-          validCode = String(parsed.code);
-        }
-      }
-    } catch (e) {}
+    if (!entered || entered.length < 4) {
+      vibrate(200);
+      toast('Enter the 6-digit OTP from Admin Yash_Gajjar.', 'error');
+      return;
+    }
 
-    if (entered !== validCode) {
+    const targetUser = state.otpPending.user;
+    const lowerUser = String(targetUser.username || '').trim().toLowerCase();
+    let verified = false;
+
+    // 1. Check current pending session code
+    if (state.otpPending.code && entered === String(state.otpPending.code)) {
+      verified = true;
+    }
+
+    // 2. Check live Admin-issued OTP stored locally for this user
+    if (!verified) {
+      try {
+        const rawIssued = localStorage.getItem(`cyberrelay_admin_otp_${lowerUser}`);
+        if (rawIssued) {
+          const parsed = JSON.parse(rawIssued);
+          if (parsed && parsed.code && Date.now() < parsed.expiresAt && entered === String(parsed.code)) {
+            verified = true;
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 3. Cross-device check: compare salted FNV-1a hash synced from ESP8266 telemetry (MQTT/HTTP)
+    if (!verified && state.espOtpHashes && state.espOtpHashes[lowerUser]) {
+      const enteredHash = computeSaltedOtpHash(targetUser.username, entered);
+      if (enteredHash === String(state.espOtpHashes[lowerUser]).toLowerCase()) {
+        verified = true;
+      }
+    }
+
+    // 4. Direct ESP AP verification endpoint fallback (/api/auth/verify_otp)
+    if (!verified && state.connectionMode === 'local') {
+      try {
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 1500);
+        const res = await fetch(`${(state.espHost || 'http://192.168.4.1').replace(/\/+$/, '')}/api/auth/verify_otp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: targetUser.username, otp: entered }),
+          signal: controller.signal
+        });
+        clearTimeout(tid);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.valid === true) verified = true;
+        }
+      } catch (e) {}
+    }
+
+    if (!verified) {
       vibrate(200);
       toast('Invalid 6-digit OTP. Confirm code with Admin Yash_Gajjar.', 'error');
       return;
@@ -1184,7 +1291,8 @@ const App = (() => {
     const { user, remember, isNewReg } = state.otpPending;
     console.log('[OTP-TEST] Verified OTP OK:', JSON.stringify({ username: user.username, role: user.role, entered }));
     logConsole('OTP', `[TEST OTP VERIFIED] user=${user.username} code=${entered}`);
-    try { localStorage.removeItem(`cyberrelay_admin_otp_${user.username.toLowerCase()}`); } catch (e) {}
+    try { localStorage.removeItem(`cyberrelay_admin_otp_${lowerUser}`); } catch (e) {}
+    if (state.espOtpHashes) delete state.espOtpHashes[lowerUser];
     cancelOtpLogin(true);
     finalizeLoginSession(user, remember, isNewReg);
   }
@@ -1222,9 +1330,77 @@ const App = (() => {
       clearPermanentSession();
       if (state.pollInterval) clearInterval(state.pollInterval);
       if (state._pollTimerId) clearTimeout(state._pollTimerId);
+      disconnectMqttCloud();
+      state.connected = false;
+      state.espConnected = false;
+      state.cloudConnected = false;
+      state.espHandshakeAck = false;
+      state.espHandshakeMode = '';
+      state.lastAckMs = 0;
       toast('Logged out successfully', 'info');
       showLoginView();
     }
+  }
+
+  function isEspAckReady() {
+    if (state.simulated) return true;
+    return !!(state.connected && state.espHandshakeAck && state.espHandshakeMode === state.connectionMode);
+  }
+
+  function requireEspAck(actionName) {
+    if (isEspAckReady()) return true;
+    vibrate(150);
+    toast(`Waiting for ESP8266 ACK handshake (${state.connectionMode === 'cloud' ? 'Cloud' : 'Local AP'}) before ${actionName || 'performing actions'}.`, 'warning');
+    const banner = document.getElementById('espAckRequiredBanner');
+    if (banner) banner.style.display = 'flex';
+    requestEspAckNow(true);
+    return false;
+  }
+
+  function bindNativeLocalWifi(isLocal) {
+    if (window.AndroidNative && typeof window.AndroidNative.bindToLocalWifi === 'function') {
+      try { window.AndroidNative.bindToLocalWifi(!!isLocal); } catch (e) {}
+    }
+  }
+
+  function syncNtfyTopicToNative() {
+    if (window.AndroidNative && typeof window.AndroidNative.saveNtfyTopic === 'function' && state.ntfyTopic) {
+      try { window.AndroidNative.saveNtfyTopic(String(state.ntfyTopic)); } catch (e) {}
+    }
+  }
+
+  async function requestEspAckNow(silentToast = false) {
+    if (!silentToast) toast('Auto-testing ESP8266 ACK handshake...', 'info');
+    if (state._ackTestTimer) {
+      clearTimeout(state._ackTestTimer);
+      state._ackTestTimer = null;
+    }
+    state.ackTesting = true;
+    bindNativeLocalWifi(state.connectionMode === 'local');
+    updateUI();
+
+    if (state.connectionMode === 'cloud') {
+      state._ackTestTimer = setTimeout(() => {
+        if (!isEspAckReady()) {
+          state.ackTesting = false;
+          updateUI();
+        }
+      }, 4500);
+      if (mqttState.ws && mqttState.ws.readyState === WebSocket.OPEN && mqttState.connected) {
+        mqttPublishCommand('PING_ACK', { requestedBy: state.currentUser ? state.currentUser.username : 'APP_USER' });
+      } else {
+        connectMqttCloud();
+      }
+      await fetchStatus();
+    } else {
+      state._forceNextSnap = true;
+      try {
+        await fetchLocalEspStatus();
+      } finally {
+        state.ackTesting = false;
+      }
+    }
+    updateUI();
   }
 
   // ---------------------------------------------------------------------------
@@ -1239,8 +1415,16 @@ const App = (() => {
     state._connSwitchSeq = (state._connSwitchSeq || 0) + 1;
     state.connectionMode = mode;
     state.connected = false;
+    state.espHandshakeAck = false;
+    state.espHandshakeMode = '';
+    state.ackTesting = true;
+    if (state._ackTestTimer) {
+      clearTimeout(state._ackTestTimer);
+      state._ackTestTimer = null;
+    }
     state.consecutiveErrors = 0;
     state._forceNextSnap = true;
+    bindNativeLocalWifi(mode === 'local');
     if (state._pollTimerId) {
       clearTimeout(state._pollTimerId);
       state._pollTimerId = null;
@@ -1252,48 +1436,62 @@ const App = (() => {
 
     if (mode === 'cloud') {
       state.espConnected = false;
-      toast('Switched to Worldwide Cloud (MQTT + Firebase)', 'info');
+      toast('Testing Worldwide Cloud ACK (MQTT + Firebase)...', 'info');
       const ft = document.getElementById('ftCloudStatus');
-      if (ft) ft.textContent = 'Worldwide Cloud Active';
+      if (ft) ft.textContent = 'Testing Cloud ACK...';
       updateConnectionModeButtons();
       connectMqttCloud();
+      state._ackTestTimer = setTimeout(() => {
+        if (!isEspAckReady()) {
+          state.ackTesting = false;
+          updateUI();
+        }
+      }, 4500);
     } else {
       state.cloudConnected = false;
       disconnectMqttCloud();
-      toast(`Switched to Local AP Mode (${state.espHost})`, 'info');
+      toast(`Testing Local AP ACK (${state.espHost})...`, 'info');
       const ft = document.getElementById('ftCloudStatus');
-      if (ft) ft.textContent = 'Local AP Active';
+      if (ft) ft.textContent = 'Testing Local AP ACK...';
       updateConnectionModeButtons();
     }
 
     updateConnectionStatus();
     Promise.resolve(fetchStatus()).catch(() => {}).finally(() => {
+      if (mode === 'local') {
+        state.ackTesting = false;
+        updateUI();
+      }
       scheduleNextPoll();
     });
   }
 
   function updateConnectionModeButtons() {
     const isLocal = state.connectionMode === 'local';
-    // Strictly only the active selected mode can ever display green connected state
-    const localConnected = isLocal && !!state.connected;
-    const cloudConnected = !isLocal && (!!state.connected || !!mqttState.connected);
+    const ackOk = isEspAckReady();
+    const testing = !ackOk && !!state.ackTesting;
+    // Green = ACK verified; Yellow = actively auto-testing ACK; Slate = unacked/idle
+    const localAcked = isLocal && ackOk;
+    const cloudAcked = !isLocal && ackOk;
+    const localTesting = isLocal && testing;
+    const cloudTesting = !isLocal && testing;
 
     ['btnModeLocal', 'authBtnLocal'].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
       if (isLocal) {
-        el.className = localConnected ? 'mode-btn active state-connected' : 'mode-btn active state-connecting';
+        el.className = localAcked ? 'mode-btn active state-connected' : (localTesting ? 'mode-btn active state-connecting' : 'mode-btn active state-unacked');
       } else {
-        el.className = 'mode-btn';
+        el.className = 'mode-btn state-unacked';
       }
     });
     ['btnModeCloud', 'authBtnCloud'].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
       if (!isLocal) {
-        el.className = cloudConnected ? 'mode-btn active state-connected' : 'mode-btn active state-connecting';
+        el.className = cloudAcked ? 'mode-btn active state-connected' : (cloudTesting ? 'mode-btn active state-connecting' : 'mode-btn active state-unacked');
       } else {
-        el.className = 'mode-btn';
+        el.className = 'mode-btn state-unacked';
       }
     });
   }
@@ -1382,6 +1580,10 @@ const App = (() => {
         const prevSync = state.system.timeSynced;
         state.connected = true;
         state.espConnected = true;
+        state.espHandshakeAck = true;
+        state.espHandshakeMode = 'local';
+        state.ackTesting = false;
+        state.lastAckMs = Date.now();
         state.consecutiveErrors = 0;
         hideConnNotice();
 
@@ -1776,7 +1978,7 @@ const App = (() => {
 
   async function fetchLocalEspStatus() {
     if (state.connectionMode !== 'local') return;
-    if (state._isFetchingLocal) {
+    if (state._isFetchingLocal || state._cmdInFlight) {
       state._pendingRefetchAfterSync = true;
       return;
     }
@@ -1787,9 +1989,10 @@ const App = (() => {
     try {
       const configuredHost = (state.espHost || 'http://192.168.4.1').replace(/\/+$/, '');
       const savedStaIp = localStorage.getItem('cyberrelay_last_sta_ip');
-      const candidates = [configuredHost];
-      if (!candidates.includes('http://192.168.4.1')) {
-        candidates.push('http://192.168.4.1');
+      // Always try direct SoftAP 192.168.4.1 first when default/AP host, avoiding stale router IP delays
+      const candidates = ['http://192.168.4.1'];
+      if (!candidates.includes(configuredHost)) {
+        candidates.push(configuredHost);
       }
       if (savedStaIp && savedStaIp !== '0.0.0.0') {
         const staUrl = `http://${savedStaIp}`;
@@ -1838,6 +2041,10 @@ const App = (() => {
       applyTelemetryData(data);
       state.connected = true;
       state.espConnected = true;
+      state.espHandshakeAck = true;
+      state.espHandshakeMode = 'local';
+      state.ackTesting = false;
+      state.lastAckMs = Date.now();
       state.consecutiveErrors = 0;
       hideConnNotice();
       updateUI();
@@ -1868,6 +2075,7 @@ const App = (() => {
     ws: null,
     connected: false,
     connecting: false,
+    _awaitingLiveAck: false,
     brokerIdx: 0,
     rxBuffer: new Uint8Array(0),
     pingTimer: null,
@@ -1954,6 +2162,7 @@ const App = (() => {
     mqttState.ws = null;
     mqttState.connected = false;
     mqttState.connecting = false;
+    mqttState._awaitingLiveAck = false;
     mqttState.rxBuffer = new Uint8Array(0);
     mqttState.pendingCmdQueue = [];
     if (oldWs) {
@@ -2024,8 +2233,12 @@ const App = (() => {
         if (ws !== mqttState.ws) return;
         mqttState.connecting = false;
         mqttState.connected = false;
+        mqttState._awaitingLiveAck = false;
         mqttState.brokerIdx++;
         if (state.connectionMode === 'cloud') {
+          state.connected = false;
+          state.espHandshakeAck = false;
+          state.espHandshakeMode = '';
           handleConnectionFailure(new Error('MQTT socket error'), 'Worldwide Cloud');
         }
       };
@@ -2035,12 +2248,17 @@ const App = (() => {
         mqttState.ws = null;
         mqttState.connecting = false;
         mqttState.connected = false;
+        mqttState._awaitingLiveAck = false;
         if (mqttState.pingTimer) {
           clearInterval(mqttState.pingTimer);
           mqttState.pingTimer = null;
         }
         if (state.connectionMode === 'cloud') {
-          updateConnectionModeButtons();
+          state.connected = false;
+          state.cloudConnected = false;
+          state.espHandshakeAck = false;
+          state.espHandshakeMode = '';
+          updateUI();
         }
       };
     } catch (e) {
@@ -2068,24 +2286,50 @@ const App = (() => {
       if (buf.length < totalLen) { mqttState.rxBuffer = buf; return; }
 
       const pktType = buf[0] & 0xF0;
+      const pktFlags = buf[0] & 0x0F;
+      const isRetained = (pktFlags & 0x01) !== 0;
       const body = buf.slice(idx, totalLen);
       buf = buf.slice(totalLen);
 
       if (pktType === 0x20 && body.length >= 2 && body[1] === 0) {
-        // CONNACK OK!
+        // Broker CONNACK OK — stay UNACKED until live ESP8266 responds to PING_ACK!
         if (ws !== mqttState.ws || state.connectionMode !== 'cloud') return;
         mqttState.connected = true;
-        state.connected = true;
-        state.cloudConnected = true;
+        mqttState._awaitingLiveAck = true;
+        state.connected = false;
+        state.cloudConnected = false;
+        state.espHandshakeAck = false;
+        state.espHandshakeMode = '';
         state.consecutiveErrors = 0;
         hideConnNotice();
         const prefix = state.mqttTopicPrefix || 'cyberrelay/yash_gajjar_8266';
         safeMqttSend(ws, mqttBuildSubscribePkt(1, [`${prefix}/telemetry`, `${prefix}/alerts`]));
+        // Allow broker 250ms to register SUBSCRIBE before sending PING_ACK (prevents missing instant reply), plus 1 retry at 1500ms
+        setTimeout(() => {
+          if (ws === mqttState.ws && ws.readyState === WebSocket.OPEN && state.connectionMode === 'cloud') {
+            safeMqttSend(ws, mqttBuildPublishPkt(`${prefix}/cmd`, JSON.stringify({
+              action: 'PING_ACK',
+              cmdId: `ack_${Date.now()}`,
+              requestedBy: state.currentUser ? state.currentUser.username : 'APP_USER',
+              timestamp: Math.floor(Date.now() / 1000)
+            }), false));
+          }
+        }, 250);
+        setTimeout(() => {
+          if (ws === mqttState.ws && ws.readyState === WebSocket.OPEN && state.connectionMode === 'cloud' && mqttState._awaitingLiveAck) {
+            safeMqttSend(ws, mqttBuildPublishPkt(`${prefix}/cmd`, JSON.stringify({
+              action: 'PING_ACK',
+              cmdId: `ack2_${Date.now()}`,
+              requestedBy: state.currentUser ? state.currentUser.username : 'APP_USER',
+              timestamp: Math.floor(Date.now() / 1000)
+            }), false));
+          }
+        }, 1500);
         if (mqttState.pingTimer) clearInterval(mqttState.pingTimer);
         mqttState.pingTimer = setInterval(() => {
           safeMqttSend(mqttState.ws, new Uint8Array([0xC0, 0x00]));
         }, 20000);
-        logConsole('FIREBASE', `MQTT Worldwide Cloud ONLINE (${MQTT_WS_ENDPOINTS[mqttState.brokerIdx % MQTT_WS_ENDPOINTS.length]})`);
+        logConsole('FIREBASE', `MQTT Broker connected (${MQTT_WS_ENDPOINTS[mqttState.brokerIdx % MQTT_WS_ENDPOINTS.length]}). Waiting for live ESP ACK...`);
         // Auto-sync Phone Date & Time over Cloud upon connect (Req 1)
         syncPhoneTimeToEsp(false);
         const nowMs = Date.now();
@@ -2103,16 +2347,15 @@ const App = (() => {
         const qos = (pktType >> 1) & 0x03;
         if (qos > 0) pOffset += 2;
         const msgStr = new TextDecoder().decode(body.slice(pOffset));
-        handleMqttMessage(topic, msgStr);
+        handleMqttMessage(topic, msgStr, isRetained);
       }
     }
     mqttState.rxBuffer = buf;
   }
 
-  function handleMqttMessage(topic, msgStr) {
+  function handleMqttMessage(topic, msgStr, isRetained = false) {
     try {
       const data = JSON.parse(msgStr);
-      const t0 = Date.now();
       if (topic.endsWith('/alerts')) {
         handleSuspiciousTouchAlert(data);
         return;
@@ -2121,9 +2364,21 @@ const App = (() => {
         state.pingMs = 35;
         if (data.wifiRssi !== undefined && data.wifiRssi !== 0) state.wifiRssi = data.wifiRssi;
         applyTelemetryData(data);
-        state.connected = true;
-        state.consecutiveErrors = 0;
-        hideConnNotice();
+        if (!isRetained) {
+          mqttState._awaitingLiveAck = false;
+          state.connected = true;
+          state.cloudConnected = true;
+          state.espHandshakeAck = true;
+          state.espHandshakeMode = 'cloud';
+          state.ackTesting = false;
+          if (state._ackTestTimer) {
+            clearTimeout(state._ackTestTimer);
+            state._ackTestTimer = null;
+          }
+          state.lastAckMs = Date.now();
+          state.consecutiveErrors = 0;
+          hideConnNotice();
+        }
         updateUI();
       }
     } catch (e) {
@@ -2133,16 +2388,19 @@ const App = (() => {
 
   function mqttPublishCommand(actionName, extraParams) {
     if (!mqttState.ws || mqttState.ws.readyState !== WebSocket.OPEN || !mqttState.connected) {
-      // Only queue non-mutating clock sync; NEVER queue EXTRA_TIME/TRIGGER for delayed ghost execution on wakeup!
-      if (actionName === 'SYNC_TIME') {
-        mqttState.pendingCmdQueue = [{ actionName, extraParams, queuedAt: Date.now() }];
-      }
+      // Queue fresh user commands for up to 8s while Cloud socket connects; keep at most 1 sync + 1 action
+      const nowQ = Date.now();
+      mqttState.pendingCmdQueue = (mqttState.pendingCmdQueue || []).filter(item =>
+        item && (nowQ - (item.queuedAt || 0)) <= 8000 && item.actionName !== actionName
+      );
+      mqttState.pendingCmdQueue.push({ actionName, extraParams, queuedAt: nowQ });
       connectMqttCloud();
       return false;
     }
     const prefix = state.mqttTopicPrefix || 'cyberrelay/yash_gajjar_8266';
     const commandPayload = {
       action: actionName,
+      cmdId: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       requestedBy: state.currentUser ? state.currentUser.username : 'APP_USER',
       userRole: state.currentUser ? state.currentUser.role : '',
       oneTimeToken: state.oneTimeToken || '',
@@ -2228,9 +2486,20 @@ const App = (() => {
       }
 
       applyTelemetryData(data);
-      state.connected = true;
-      state.consecutiveErrors = 0;
-      hideConnNotice();
+      const fbUptime = parseInt(data.uptimeSeconds || 0, 10);
+      const fbEpoch = parseInt(data.currentEpoch || 0, 10);
+      const isFreshFb = (state._lastFirebaseUptime !== undefined && fbUptime !== state._lastFirebaseUptime) ||
+        (fbEpoch > 1700000000 && Math.abs(Math.floor(Date.now() / 1000) - fbEpoch) < 120);
+      state._lastFirebaseUptime = fbUptime;
+      if (isFreshFb) {
+        state.connected = true;
+        state.cloudConnected = true;
+        state.espHandshakeAck = true;
+        state.espHandshakeMode = 'cloud';
+        state.lastAckMs = Date.now();
+        state.consecutiveErrors = 0;
+        hideConnNotice();
+      }
       updateUI();
       logCloudEvent('SYNC', `GET /telemetry.json HTTP/200 (${rtt}ms) - Mode: ${state.system.mode}, Relay: ${state.system.relayActive ? 'ON' : 'OFF'}`);
     } catch (err) {
@@ -2246,8 +2515,10 @@ const App = (() => {
     state.consecutiveErrors++;
     // Req 2: Do NOT drop AP on 1-2 transient RF hiccups; tolerate 3+ errors before switching offline
     if (state.consecutiveErrors >= 3) {
-      if (state.connected) {
+      if (state.connected || state.espHandshakeAck) {
         state.connected = false;
+        state.espHandshakeAck = false;
+        state.espHandshakeMode = '';
         toast(`${context} connection lost — retrying every 2.5s`, 'error');
       }
       showConnNotice();
@@ -2547,6 +2818,10 @@ const App = (() => {
       state.ack = { ...state.ack, ...data.ack };
     }
 
+    if (data.otpHashes && typeof data.otpHashes === 'object') {
+      state.espOtpHashes = { ...data.otpHashes };
+    }
+
     // Sync database user list & active session username/role with ESP8266 flash DB (Req 1)
     if (data.users && Array.isArray(data.users)) {
       data.users.forEach(dbU => {
@@ -2688,6 +2963,13 @@ const App = (() => {
   }
 
   async function enableBrowserPushPermission() {
+    syncNtfyTopicToNative();
+    if (window.AndroidNative && typeof window.AndroidNative.requestNotificationPermission === 'function') {
+      try {
+        const granted = window.AndroidNative.requestNotificationPermission();
+        toast(granted ? 'Android Push Notifications Enabled!' : 'Allow Notifications prompt shown on phone', granted ? 'success' : 'info');
+      } catch (e) {}
+    }
     if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
       try {
         const perm = await Notification.requestPermission();
@@ -2888,6 +3170,7 @@ const App = (() => {
   }
 
   async function handleRelayFormSubmit() {
+    if (!requireEspAck('Save Relay Configuration')) return;
     const id = parseInt(document.getElementById('relayFormId').value, 10);
     const name = (document.getElementById('relayFormName').value || '').trim();
     const pin = parseInt(document.getElementById('relayFormPin').value, 10);
@@ -2917,6 +3200,7 @@ const App = (() => {
   }
 
   async function deleteRelay(id) {
+    if (!requireEspAck('Delete Relay Channel')) return;
     if (!confirm(`Remove Relay channel ${id} from hardware? The GPIO pin will be released.`)) return;
     const url = `${state.espHost.replace(/\/+$/, '')}/api/relay/delete`;
     try {
@@ -2939,6 +3223,7 @@ const App = (() => {
   // BUZZER TEST
   // ---------------------------------------------------------------------------
   async function testBuzzerSound() {
+    if (!requireEspAck('Test Buzzer')) return;
     toast('Sending buzzer test to ESP8266...', 'info');
     try {
       const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/control`, {
@@ -2964,6 +3249,7 @@ const App = (() => {
       toast('Please sign in first', 'error');
       return;
     }
+    if (!requireEspAck('Relay Power Control')) return;
     if (!checkLocalWifiBeforeAction('Relay Power Control')) return;
     if (state.currentUser.role === 'guest_analytics') {
       vibrate(200);
@@ -3013,6 +3299,7 @@ const App = (() => {
       toast('Please sign in first', 'error');
       return;
     }
+    if (!requireEspAck('Virtual D2 Touch Switch')) return;
     if (state.currentUser.role === 'guest_analytics') {
       vibrate(200);
       toast('Access Denied: Guest accounts are read-only', 'error');
@@ -3047,6 +3334,7 @@ const App = (() => {
       toast('Please sign in first', 'error');
       return;
     }
+    if (!requireEspAck('Toggle Relay Power')) return;
     if (!checkLocalWifiBeforeAction('Toggle Relay Power')) return;
     if (state.currentUser.role === 'guest_analytics') {
       vibrate(200);
@@ -3096,29 +3384,60 @@ const App = (() => {
   }
 
   async function sendLocalEspCommand(action, extraParams = {}) {
-    const url = `${state.espHost.replace(/\/+$/, '')}/api/control`;
+    bindNativeLocalWifi(true);
+    const url = `${(state.espHost || 'http://192.168.4.1').replace(/\/+$/, '')}/api/control`;
+    const payload = JSON.stringify({
+      action: action,
+      cmdId: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      userRole: state.currentUser ? state.currentUser.role : '',
+      oneTimeToken: state.oneTimeToken || '',
+      relayId: state.selectedRelayId || 1,
+      ...extraParams
+    });
+
+    state._cmdInFlight = true;
+    let lastErr = null;
     try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: action,
-          userRole: state.currentUser ? state.currentUser.role : '',
-          oneTimeToken: state.oneTimeToken || '',
-          relayId: state.selectedRelayId || 1,
-          ...extraParams
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'ESP execution failed');
-      toast(data.message || `Command ${action} executed`, 'success');
-      logCloudEvent('CMD', `POST /api/control -> ${action} (Relay ${extraParams.relayId || 1}) (HTTP 200)`);
-      state.oneTimeToken = '';
-      fetchStatus();
-    } catch (e) {
-      toast(e.message || 'Command failed', 'error');
-      logCloudEvent('ERR', `Command ${action} failed: ${e.message}`);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 3500);
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+            signal: controller.signal
+          });
+          clearTimeout(tid);
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.message || 'ESP execution failed');
+          toast(data.message || `Command ${action} executed`, 'success');
+          logCloudEvent('CMD', `POST /api/control -> ${action} (Relay ${extraParams.relayId || 1}) (HTTP 200)`);
+          state.oneTimeToken = '';
+          state.connected = true;
+          state.espHandshakeAck = true;
+          state.espHandshakeMode = 'local';
+          state.ackTesting = false;
+          state.consecutiveErrors = 0;
+          state.lastAckMs = Date.now();
+          // Brief pause lets ESP8266 finish closing socket cleanly before next /api/status poll
+          setTimeout(() => {
+            if (state.connectionMode === 'local') fetchStatus();
+          }, 180);
+          return;
+        } catch (e) {
+          clearTimeout(tid);
+          lastErr = e;
+          if (attempt === 0) {
+            await new Promise(r => setTimeout(r, 250));
+          }
+        }
+      }
+    } finally {
+      state._cmdInFlight = false;
     }
+    toast((lastErr && lastErr.message) || 'Command failed', 'error');
+    logCloudEvent('ERR', `Command ${action} failed: ${lastErr ? lastErr.message : 'Unknown error'}`);
   }
 
   async function sendFirebaseCommand(actionName, extraParams) {
@@ -3171,6 +3490,7 @@ const App = (() => {
   }
 
   async function cancelCycle() {
+    if (!requireEspAck('Emergency Cutoff')) return;
     if (!checkLocalWifiBeforeAction('Emergency Cutoff')) return;
     if (state.currentUser && state.currentUser.role === 'guest_analytics') {
       toast('Access Denied: Guest accounts are read-only', 'error');
@@ -3183,6 +3503,7 @@ const App = (() => {
   }
 
   async function resetLockout() {
+    if (!requireEspAck('Reset Lockout')) return;
     if (!checkLocalWifiBeforeAction('Reset Lockout')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       vibrate(200);
@@ -3199,6 +3520,7 @@ const App = (() => {
   // EXTEND ACTIVE RELAY TIMER (FOR ADMIN)
   // ---------------------------------------------------------------------------
   async function extendActiveTimer(minutes) {
+    if (!requireEspAck('Extend Timer')) return;
     if (!checkLocalWifiBeforeAction('Extend Timer')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Admin Authority Required: Only Super Administrator can extend active timer', 'error');
@@ -3260,6 +3582,7 @@ const App = (() => {
   // ADMIN TEMPORARY EXTRA TIME GRANT (3-5H OUT-OF-BATTERY OVERRIDE, REQ 7)
   // ---------------------------------------------------------------------------
   async function grantExtraTime(minutes, customReason) {
+    if (!requireEspAck('Grant Extra Time')) return;
     if (!checkLocalWifiBeforeAction('Grant Extra Time')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Strict Admin Only: Yash_Gajjar must grant temporary extra time', 'error');
@@ -3322,6 +3645,7 @@ const App = (() => {
 
   // Normal User / Admin starts already-banked Extra Time without wiping unused hours on pause (Req 2, 3)
   async function startExtraTimeBank() {
+    if (!requireEspAck('Start Extra Time Bank')) return;
     if (!checkLocalWifiBeforeAction('Start Extra Time Bank')) return;
     if (!state.currentUser || state.currentUser.role === 'guest_analytics') {
       toast('Guest Analytics accounts are read-only.', 'error');
@@ -3373,6 +3697,7 @@ const App = (() => {
 
   // Req 1: Single Consolidated Time Grant Action (Handles 15m, 30m, 1h, 3h, 4h, 5h & custom cleanly)
   function grantUnifiedTime(minutes, customReason) {
+    if (!requireEspAck('Grant Time')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Strict Admin Only: Yash_Gajjar must grant time', 'error');
       return;
@@ -3403,6 +3728,7 @@ const App = (() => {
 
   // Req 5: Admin Edit / Reduce / Clear Extra Time Bank immediately from container
   async function setExtraTimeBankMinutes(minutes) {
+    if (!requireEspAck('Update Extra Time Bank')) return;
     if (!checkLocalWifiBeforeAction('Update Extra Time Bank')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Only Administrator (Yash_Gajjar) can edit banked Extra Time', 'error');
@@ -3456,6 +3782,7 @@ const App = (() => {
   }
 
   async function clearExtraTimeBankNow() {
+    if (!requireEspAck('Stop & Clear Extra Time')) return;
     if (!checkLocalWifiBeforeAction('Stop & Clear Extra Time')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Only Administrator can stop & clear Extra Time', 'error');
@@ -3492,6 +3819,7 @@ const App = (() => {
   // ADMIN TEMPORARY DISABLE / ENABLE USER ACCOUNTS
   // ---------------------------------------------------------------------------
   async function toggleUserStatus(targetUsername, newStatus) {
+    if (!requireEspAck('User Management')) return;
     if (!checkLocalWifiBeforeAction('User Management')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Only Administrator can change account status', 'error');
@@ -3612,6 +3940,7 @@ const App = (() => {
   }
 
   async function saveTimers() {
+    if (!requireEspAck('Save Timer Config')) return;
     if (!checkLocalWifiBeforeAction('Save Timer Config')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Admin access required to change timer settings', 'error');
@@ -4326,27 +4655,64 @@ const App = (() => {
     if (rssiVal) rssiVal.textContent = state.wifiRssi !== null ? `${state.wifiRssi} dBm` : '-- dBm';
 
     if (pill && text) {
-      if (state.connected) {
+      if (isEspAckReady()) {
         pill.className = 'status-pill online conn-status-pill pill-connected';
         text.textContent = state.connectionMode === 'cloud'
-          ? (mqttState.connected ? 'Cloud MQTT OK' : 'Firebase OK')
-          : 'ESP AP OK';
+          ? (mqttState.connected ? 'Cloud ACK OK' : 'Firebase ACK OK')
+          : 'ESP AP ACK OK';
+      } else if (state.ackTesting) {
+        pill.className = 'status-pill conn-status-pill pill-connecting';
+        text.textContent = 'Testing ACK...';
       } else {
-        pill.className = 'status-pill offline conn-status-pill pill-offline';
-        text.textContent = state.connectionMode === 'cloud' ? 'Cloud Wait...' : 'AP Offline';
+        pill.className = 'status-pill conn-status-pill pill-unacked';
+        text.textContent = state.connectionMode === 'cloud' ? 'Cloud Wait ACK' : 'AP Wait ACK';
       }
     }
     updateConnectionModeButtons();
   }
 
   function updateOperationalState() {
+    const ackOk = isEspAckReady();
+    const testing = !ackOk && !!state.ackTesting;
+    const ackBanner = document.getElementById('espAckRequiredBanner');
+    const ackTitle = document.getElementById('espAckBannerTitle');
+    const ackSub = document.getElementById('espAckBannerSub');
+    if (ackBanner) {
+      ackBanner.style.display = ackOk ? 'none' : 'flex';
+      if (ackBanner.classList) ackBanner.classList.toggle('is-testing', testing);
+      if (ackTitle) {
+        if (testing) {
+          ackTitle.textContent = state.connectionMode === 'cloud'
+            ? 'Auto-Testing Cloud ESP8266 ACK...'
+            : 'Auto-Testing Local AP ESP8266 ACK...';
+        } else {
+          ackTitle.textContent = state.connectionMode === 'cloud'
+            ? 'Waiting for Cloud ESP8266 Connection ACK'
+            : 'Waiting for Local AP ESP8266 Connection ACK';
+        }
+      }
+      if (ackSub) {
+        ackSub.textContent = testing
+          ? 'Verifying live ACK handshake with ESP8266 (Yellow = Testing, Green = Connected)...'
+          : (state.connectionMode === 'cloud'
+              ? 'MQTT broker connected or polling — waiting for live ESP8266 ACK before unlocking controls & settings.'
+              : `Connect to Xenithra_Tech_Wifi (${state.espHost || 'http://192.168.4.1'}) and wait for live ESP8266 ACK to unlock controls.`);
+      }
+    }
+
     const badge = document.getElementById('sysStateBadge') || document.getElementById('modeBadge');
     const modeText = document.getElementById('sysStateText') || document.getElementById('modeText');
     if (badge) {
-      badge.className = 'state-badge ' + (state.system.mode === 'RELAY_ON' ? 'badge-active' : (state.system.mode === 'LOCKOUT' ? 'badge-blue-cooldown' : 'badge-idle'));
+      if (!ackOk) {
+        badge.className = testing ? 'state-badge badge-testing-ack' : 'state-badge badge-wait-ack';
+      } else {
+        badge.className = 'state-badge ' + (state.system.mode === 'RELAY_ON' ? 'badge-active' : (state.system.mode === 'LOCKOUT' ? 'badge-blue-cooldown' : 'badge-idle'));
+      }
     }
     if (modeText) {
-      if (state.system.mode === 'RELAY_ON') {
+      if (!ackOk) {
+        modeText.textContent = testing ? 'TESTING ESP ACK...' : 'WAITING ESP ACK';
+      } else if (state.system.mode === 'RELAY_ON') {
         modeText.textContent = state.system.isExtraTimeSession ? 'EXTRA TIME ACTIVE' : `RELAY ON (${(state.config.onHours || 7).toFixed(0)}h TIMER)`;
       } else if (state.system.mode === 'LOCKOUT') {
         modeText.textContent = 'COOLDOWN (BLUE)';
@@ -4358,7 +4724,7 @@ const App = (() => {
     // Time Sync Wait Banner (Req 1)
     const timeBanner = document.getElementById('timeSyncBanner');
     if (timeBanner) {
-      timeBanner.style.display = (state.connected && !state.system.timeSynced) ? 'flex' : 'none';
+      timeBanner.style.display = (ackOk && !state.system.timeSynced) ? 'flex' : 'none';
     }
 
     // Live Clock & Sunday-to-Sunday Schedule Bar (Req 1, 2, 3)
@@ -4473,6 +4839,7 @@ const App = (() => {
 
   // Req 2: Admin issues 6-digit OTP for User login verification
   function adminIssueUserOtp() {
+    if (!requireEspAck('Issue User OTP')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Only Admin (Yash_Gajjar) can issue User OTPs', 'error');
       return;
@@ -4480,9 +4847,11 @@ const App = (() => {
     const targetUser = document.getElementById('selectAdminOtpUser')?.value || 'Mahi_Gajjar';
     const code = String(Math.floor(100000 + Math.random() * 900000));
     const expiresAt = Date.now() + 300000;
+    const lowerUser = targetUser.toLowerCase();
     try {
-      localStorage.setItem(`cyberrelay_admin_otp_${targetUser.toLowerCase()}`, JSON.stringify({ code, expiresAt }));
+      localStorage.setItem(`cyberrelay_admin_otp_${lowerUser}`, JSON.stringify({ code, expiresAt }));
     } catch (e) {}
+    state.espOtpHashes = { ...(state.espOtpHashes || {}), [lowerUser]: computeSaltedOtpHash(targetUser, code) };
 
     const disp = document.getElementById('adminIssuedOtpDisplay');
     const meta = document.getElementById('adminIssuedOtpMeta');
@@ -4673,6 +5042,21 @@ const App = (() => {
       bulbEl.classList.remove('bulb-charging-active', 'bulb-cooldown', 'bulb-ready', 'bulb-on');
     }
 
+    if (!isEspAckReady()) {
+      if (countLabel) countLabel.textContent = state.ackTesting ? 'TESTING ESP ACK...' : 'WAITING FOR ESP ACK';
+      if (countSub) countSub.textContent = state.ackTesting
+        ? 'Auto-testing connection ACK with ESP8266 (Yellow = Testing, Green = ACK Verified)...'
+        : 'Connect AP or Cloud and wait for live ESP8266 ACK to unlock controls.';
+      if (clockEl) clockEl.classList.remove('clock-blue');
+      if (progressCircle) {
+        const GAUGE_CIRCUMFERENCE = 2 * Math.PI * 110;
+        progressCircle.style.strokeDashoffset = GAUGE_CIRCUMFERENCE;
+        progressCircle.style.stroke = state.ackTesting ? '#facc15' : '#64748b';
+      }
+      updateClock(0);
+      return;
+    }
+
     if (mode === 'RELAY_ON') {
       total = r.totalOnSec || state.system.totalOnSec || (state.config.onHours * 3600) || 1;
       rem = r.onRemainingSec !== undefined ? r.onRemainingSec : state.system.onRemainingSec;
@@ -4772,6 +5156,41 @@ const App = (() => {
     }
   }
 
+  function applyAckUiGate(ackOk) {
+    const gatedContainers = ['viewTimers', 'viewSettings', 'viewOtp', 'viewUsers'];
+    gatedContainers.forEach(cid => {
+      const container = document.getElementById(cid);
+      if (!container || typeof container.querySelectorAll !== 'function') return;
+      const controls = container.querySelectorAll('button, input, select, textarea');
+      controls.forEach(ctrl => {
+        if (ctrl.id === 'btnOpenCloudCfg' || ctrl.id === 'btnDarkLightToggle' ||
+            ctrl.id === 'btnTestLocal' || ctrl.id === 'btnTestCloud' ||
+            (ctrl.classList && (ctrl.classList.contains('theme-chip') || ctrl.classList.contains('btn-dark-white-toggle')))) {
+          return;
+        }
+        ctrl.disabled = !ackOk;
+        if (ctrl.classList) ctrl.classList.toggle('ack-locked-hint', !ackOk);
+      });
+    });
+    const extraSec = document.getElementById('extraTimeSection');
+    if (extraSec && typeof extraSec.querySelectorAll === 'function') {
+      extraSec.querySelectorAll('button, input, select').forEach(ctrl => {
+        ctrl.disabled = !ackOk;
+        if (ctrl.classList) ctrl.classList.toggle('ack-locked-hint', !ackOk);
+      });
+    }
+    const extraBankStart = document.getElementById('btnStartExtraBank');
+    const extraBankPause = document.getElementById('btnPauseExtraBank');
+    if (extraBankStart) {
+      extraBankStart.disabled = !ackOk;
+      if (extraBankStart.classList) extraBankStart.classList.toggle('ack-locked-hint', !ackOk);
+    }
+    if (extraBankPause) {
+      extraBankPause.disabled = !ackOk;
+      if (extraBankPause.classList) extraBankPause.classList.toggle('ack-locked-hint', !ackOk);
+    }
+  }
+
   function updateActionButtons() {
     const btnTrigger = document.getElementById('btnManualTrigger');
     const btnVirtual = document.getElementById('btnVirtualTouchStart');
@@ -4781,6 +5200,37 @@ const App = (() => {
     const trgText = document.getElementById('triggerBtnText');
     const btnToggle = document.getElementById('btnDirectToggle');
     const toggleText = document.getElementById('directToggleText');
+
+    const ackOk = isEspAckReady();
+    applyAckUiGate(ackOk);
+
+    if (!ackOk) {
+      if (btnVirtual) {
+        btnVirtual.disabled = true;
+        btnVirtual.className = 'glass-button btn-secondary ack-locked-hint';
+        if (virtualText) virtualText.textContent = '🔒 Connect & Wait ESP ACK';
+      }
+      if (btnTrigger) {
+        btnTrigger.disabled = true;
+        btnTrigger.className = 'glass-button btn-secondary ack-locked-hint';
+        if (trgText) trgText.textContent = '🔒 Waiting for ESP ACK';
+      }
+      if (btnCancel) {
+        btnCancel.disabled = true;
+        btnCancel.className = 'glass-button btn-secondary ack-locked-hint';
+      }
+      if (btnReset) {
+        btnReset.disabled = true;
+        btnReset.className = 'glass-button btn-secondary ack-locked-hint';
+        btnReset.title = 'Connect AP or Cloud & wait for ESP ACK first';
+      }
+      if (btnToggle && toggleText) {
+        btnToggle.disabled = true;
+        btnToggle.className = 'glass-button btn-power-toggle btn-secondary ack-locked-hint';
+        toggleText.textContent = '🔒 Waiting for ESP ACK';
+      }
+      return;
+    }
 
     const role = state.currentUser ? state.currentUser.role : 'guest_analytics';
     const r = getSelectedRelay();
@@ -4845,6 +5295,7 @@ const App = (() => {
     }
 
     if (btnCancel) {
+      btnCancel.className = 'glass-button btn-danger';
       btnCancel.disabled = (role === 'guest_analytics') || !isRelayOn;
     }
 
@@ -5049,6 +5500,7 @@ const App = (() => {
     showLocalWifiModal,
     closeLocalWifiModal,
     retryLocalConnection,
+    requestEspAckNow,
     fetchStatus,
     dismissAdminApprovalModal,
     submitAdminApproval,

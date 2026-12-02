@@ -166,16 +166,21 @@ private:
   unsigned long _lastDebounceTime;
   bool _touchTriggered;
 
-  // Siren State Machine
+  // Siren & Non-Blocking Buzzer Chime State Machine
   bool _sirenActive;
   unsigned long _sirenStartMillis;
   unsigned long _sirenLastToggleMillis;
   bool _sirenPitchHigh;
+  uint8_t _chimeMode; // 0=none, 1=hazardStart, 2=hazardStop, 3=ack, 4=otp
+  uint8_t _chimeStep;
+  unsigned long _chimeNextMs;
   bool _hasPendingAlert;
   char _alertMsg[80];
 
   // Persistence timing & Real-time Clock / Sunday Schedule
   unsigned long _lastPersistMillis;
+  bool _persistPending;
+  unsigned long _persistDueMs;
   uint32_t _uptimeSeconds;
   bool _timeSynced;
   uint32_t _currentEpoch;
@@ -200,6 +205,7 @@ private:
   void applyRelayHardware(int index, bool active);
   void transitionRelayTo(int index, SystemMode newMode);
   void persistAllRelays();
+  void markPersistPending();
   bool loadAllRelays();
   void recalculateScheduleOnTimeSync(bool hadStoredSchedule, uint32_t storedTargetEnd, uint32_t storedSavedLockout);
   uint32_t computeNextSundayEpoch(uint32_t nowEpoch, int32_t tzOffsetSec, bool forceNextWeek) const;

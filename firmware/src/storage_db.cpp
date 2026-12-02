@@ -9,6 +9,7 @@ StorageDB::StorageDB() : _userCount(0), _fsMounted(false), _extraLogCount(0) {
   memset(&_analytics, 0, sizeof(_analytics));
   memset(&_oneTimeReq, 0, sizeof(_oneTimeReq));
   memset(_extraLogs, 0, sizeof(_extraLogs));
+  memset(_otps, 0, sizeof(_otps));
   strncpy(_analytics.currentMonthYear, "December 2026", sizeof(_analytics.currentMonthYear) - 1);
   _analytics.totalOnSeconds = 0;
   _analytics.totalOffSeconds = 0;
@@ -787,4 +788,66 @@ bool StorageDB::saveState(const PersistentState& state) {
   serializeJson(doc, f);
   f.close();
   return true;
+}
+
+static void computeSaltedOtpHash(const char* username, const char* code, char* outHex, size_t outLen) {
+  String combined = String(username ? username : "");
+  combined.toLowerCase();
+  combined += ":CYBER_OTP_SALT:";
+  combined += (code ? code : "");
+  uint32_t h = 2166136261UL;
+  for (size_t i = 0; i < combined.length(); i++) {
+    h ^= (uint8_t)combined[i];
+    h *= 16777619UL;
+  }
+  snprintf(outHex, outLen, "%08lx", (unsigned long)h);
+}
+
+bool StorageDB::issueOtpForUser(const char* username, const char* code) {
+  if (!username || !code || strlen(username) == 0 || strlen(code) < 4) return false;
+  int slot = -1;
+  unsigned long nowMs = millis();
+  for (int i = 0; i < MAX_USERS; i++) {
+    if (_otps[i].valid && strcasecmp(_otps[i].username, username) == 0) {
+      slot = i;
+      break;
+    }
+    if (slot == -1 && (!_otps[i].valid || (long)(nowMs - _otps[i].expiresAtMs) > 0)) {
+      slot = i;
+    }
+  }
+  if (slot == -1) slot = 0;
+  strncpy(_otps[slot].username, username, sizeof(_otps[slot].username) - 1);
+  _otps[slot].username[sizeof(_otps[slot].username) - 1] = '\0';
+  strncpy(_otps[slot].code, code, sizeof(_otps[slot].code) - 1);
+  _otps[slot].code[sizeof(_otps[slot].code) - 1] = '\0';
+  computeSaltedOtpHash(username, code, _otps[slot].hash, sizeof(_otps[slot].hash));
+  _otps[slot].expiresAtMs = nowMs + 300000UL;
+  _otps[slot].valid = true;
+  return true;
+}
+
+bool StorageDB::verifyOtpForUser(const char* username, const char* code) {
+  if (!username || !code || strlen(code) == 0) return false;
+  unsigned long nowMs = millis();
+  for (int i = 0; i < MAX_USERS; i++) {
+    if (_otps[i].valid && strcasecmp(_otps[i].username, username) == 0) {
+      if ((long)(nowMs - _otps[i].expiresAtMs) > 0) {
+        _otps[i].valid = false;
+        return false;
+      }
+      if (strcmp(_otps[i].code, code) == 0) {
+        _otps[i].valid = false;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+const OtpEntry* StorageDB::getOtpEntry(int idx) const {
+  if (idx < 0 || idx >= MAX_USERS) return nullptr;
+  if (!_otps[idx].valid) return nullptr;
+  if ((long)(millis() - _otps[idx].expiresAtMs) > 0) return nullptr;
+  return &_otps[idx];
 }

@@ -222,9 +222,12 @@ public class WebAppInterface {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 android.app.NotificationChannel ch = new android.app.NotificationChannel(
                         channelId, "CyberRelay EV Alerts", android.app.NotificationManager.IMPORTANCE_HIGH);
+                ch.enableVibration(true);
+                ch.enableLights(true);
                 nm.createNotificationChannel(ch);
             }
             android.content.Intent intent = new android.content.Intent(context, MainActivity.class);
+            intent.setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
             int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 flags |= android.app.PendingIntent.FLAG_IMMUTABLE;
@@ -235,11 +238,43 @@ public class WebAppInterface {
                     : new android.app.Notification.Builder(context);
             builder.setContentTitle(title != null ? title : "CyberRelay RTOS")
                     .setContentText(body != null ? body : "Telemetry update")
+                    .setStyle(new android.app.Notification.BigTextStyle().bigText(body != null ? body : "Telemetry update"))
                     .setSmallIcon(R.drawable.ic_launcher)
                     .setContentIntent(pi)
                     .setAutoCancel(true);
-            nm.notify((int) (System.currentTimeMillis() & 0xFFFF), builder.build());
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                builder.setPriority(android.app.Notification.PRIORITY_HIGH);
+            }
+            nm.notify((int) ((System.currentTimeMillis() / 10) & 0x7FFFFFFF), builder.build());
         } catch (Exception ignored) {
+        }
+    }
+
+    @JavascriptInterface
+    public boolean requestNotificationPermission() {
+        try {
+            if (context instanceof android.app.Activity) {
+                MainActivity.ensureNotificationPermission((android.app.Activity) context);
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                return context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean bindToLocalWifi(boolean bindLocal) {
+        return MainActivity.bindProcessToWifi(context, bindLocal);
+    }
+
+    @JavascriptInterface
+    public void saveNtfyTopic(String topic) {
+        if (topic != null && !topic.trim().isEmpty()) {
+            prefs.edit().putString("ntfy_topic", topic.trim()).apply();
         }
     }
 

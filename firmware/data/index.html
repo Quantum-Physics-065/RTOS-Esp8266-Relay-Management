@@ -244,6 +244,26 @@ body {
   border-color: rgba(244, 63, 94, 0.3);
 }
 
+.status-pill.pill-unacked {
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.72);
+}
+
+.status-pill.pill-connecting {
+  color: #111827;
+  border-color: rgba(254, 240, 138, 0.9);
+  background: linear-gradient(135deg, #facc15, #eab308);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
+  font-weight: 800;
+}
+
+.status-pill.pill-unacked .pulsing-dot {
+  animation: none;
+  opacity: 0.65;
+  box-shadow: none;
+}
+
 .pulsing-dot {
   width: 8px;
   height: 8px;
@@ -429,6 +449,20 @@ body {
   color: #fbbf24;
   border-color: rgba(245, 158, 11, 0.4);
   box-shadow: 0 0 20px rgba(245, 158, 11, 0.25);
+}
+
+.badge-wait-ack {
+  background: rgba(71, 85, 105, 0.25);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.32);
+  box-shadow: none;
+}
+
+.badge-testing-ack {
+  background: rgba(250, 204, 21, 0.18);
+  color: #facc15;
+  border-color: rgba(250, 204, 21, 0.55);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.25);
 }
 
 /* Radial Countdown Container */
@@ -4289,6 +4323,92 @@ body,
   border: 1px solid rgba(110, 231, 183, 0.9) !important;
 }
 
+.mode-btn.state-unacked,
+.mode-btn.active.state-unacked {
+  background: rgba(30, 41, 59, 0.72) !important;
+  color: #94a3b8 !important;
+  font-weight: 600;
+  box-shadow: none !important;
+  border: 1px solid rgba(148, 163, 184, 0.26) !important;
+}
+
+/* Strict ESP ACK Verification Banner & Locked Action Hint */
+.ack-gate-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: rgba(30, 41, 59, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.ack-gate-banner.is-testing {
+  background: rgba(250, 204, 21, 0.14);
+  border-color: rgba(250, 204, 21, 0.65);
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.22);
+}
+
+.ack-gate-banner.is-testing .ack-gate-left strong {
+  color: #fde047;
+}
+
+.ack-gate-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.ack-gate-icon {
+  font-size: 22px;
+}
+
+.ack-gate-left strong {
+  color: #e2e8f0;
+  font-size: 0.92rem;
+}
+
+.ack-gate-left p {
+  color: #94a3b8;
+  font-size: 0.78rem;
+  margin: 2px 0 0 0;
+}
+
+.ack-locked-hint {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+}
+
+body.theme-light .ack-gate-banner {
+  background: #f1f5f9 !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+body.theme-light .ack-gate-left strong {
+  color: #0f172a !important;
+}
+
+body.theme-light .ack-gate-left p {
+  color: #475569 !important;
+}
+
+body.theme-light .mode-btn.state-unacked,
+body.theme-light .mode-btn.active.state-unacked {
+  background: #e2e8f0 !important;
+  color: #475569 !important;
+  border-color: rgba(15, 23, 42, 0.15) !important;
+}
+
+body.theme-light .status-pill.pill-unacked {
+  background: #e2e8f0 !important;
+  color: #475569 !important;
+  border-color: rgba(15, 23, 42, 0.15) !important;
+}
+
 .extend-chips-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)) !important;
@@ -5027,13 +5147,17 @@ body.theme-light .data-table td {
           <svg viewBox="0 0 64 64" fill="none">
             <defs>
               <linearGradient id="hexBoltGrad1" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#00f5a0"/>
-                <stop offset="100%" stop-color="#00d9f5"/>
+                <stop offset="0%" stop-color="#00f5a0" />
+                <stop offset="100%" stop-color="#00d9f5" />
               </linearGradient>
             </defs>
-            <path d="M32 6L54 19v26L32 58L10 45V19z" stroke="url(#hexBoltGrad1)" stroke-width="3.2" fill="rgba(0,245,160,0.06)"/>
-            <path d="M18 32c0-5 4-8.5 8.5-8.5 4.8 0 7.5 4.2 11 8.5s6.2 8.5 11 8.5c4.5 0 8.5-3.5 8.5-8.5s-4-8.5-8.5-8.5c-4.8 0-7.5 4.2-11 8.5s-6.2 8.5-11 8.5C22 40.5 18 37 18 32z" stroke="url(#hexBoltGrad1)" stroke-width="3.4" stroke-linecap="round"/>
-            <path d="M36 14L27 32h7l-4 17 11-19h-7z" fill="url(#hexBoltGrad1)" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M32 6L54 19v26L32 58L10 45V19z" stroke="url(#hexBoltGrad1)" stroke-width="3.2"
+              fill="rgba(0,245,160,0.06)" />
+            <path
+              d="M18 32c0-5 4-8.5 8.5-8.5 4.8 0 7.5 4.2 11 8.5s6.2 8.5 11 8.5c4.5 0 8.5-3.5 8.5-8.5s-4-8.5-8.5-8.5c-4.8 0-7.5 4.2-11 8.5s-6.2 8.5-11 8.5C22 40.5 18 37 18 32z"
+              stroke="url(#hexBoltGrad1)" stroke-width="3.4" stroke-linecap="round" />
+            <path d="M36 14L27 32h7l-4 17 11-19h-7z" fill="url(#hexBoltGrad1)" stroke="#0f172a" stroke-width="1.4"
+              stroke-linejoin="round" />
           </svg>
         </div>
         <h1 class="auth-title">CYBER-RELAY <span class="badge-rtos">EV RTOS</span></h1>
@@ -5044,10 +5168,13 @@ body.theme-light .data-table td {
       <div class="auth-conn-bar" style="flex-wrap: wrap; gap: 8px;">
         <span class="auth-bar-label">Network:</span>
         <div class="conn-mode-switcher compact">
-          <button id="authBtnLocal" class="mode-btn active" type="button" onclick="App.setConnectionMode('local')"><span class="mode-dot"></span>AP</button>
-          <button id="authBtnCloud" class="mode-btn" type="button" onclick="App.setConnectionMode('cloud')"><span class="mode-dot"></span>Cloud</button>
+          <button id="authBtnLocal" class="mode-btn active" type="button" onclick="App.setConnectionMode('local')"><span
+              class="mode-dot"></span>AP</button>
+          <button id="authBtnCloud" class="mode-btn" type="button" onclick="App.setConnectionMode('cloud')"><span
+              class="mode-dot"></span>Cloud</button>
         </div>
-        <select id="loginThemeSelect" class="custom-select theme-mini-select" onchange="App.setTheme(this.value)" title="Select App Theme">
+        <select id="loginThemeSelect" class="custom-select theme-mini-select" onchange="App.setTheme(this.value)"
+          title="Select App Theme">
           <option value="default">Dark (Obsidian Default)</option>
           <option value="light">White (Light Mode)</option>
           <option value="liquid-glass">Full Transparent Glass</option>
@@ -5055,7 +5182,8 @@ body.theme-light .data-table td {
           <option value="midnight-violet">Midnight Prism</option>
           <option value="hacker">Hacker Terminal (Matrix)</option>
         </select>
-        <button id="authThemeQuickBtn" type="button" class="btn-dark-white-toggle" onclick="App.toggleDarkLightMode()" title="Switch Dark / White Light Mode">☀️ White</button>
+        <button id="authThemeQuickBtn" type="button" class="btn-dark-white-toggle" onclick="App.toggleDarkLightMode()"
+          title="Switch Dark / White Light Mode">☀️ White</button>
       </div>
 
       <!-- Tabs: Sign In / Register / QR Pass (Req 2) -->
@@ -5233,20 +5361,24 @@ body.theme-light .data-table td {
           <div class="key-banner-icon">📷</div>
           <div class="key-banner-content">
             <div class="key-banner-title">Direct Account Access via Admin QR Pass</div>
-            <div class="key-banner-sub">Scan a QR image generated by Admin or paste your QR Access Pass token to enter directly.</div>
+            <div class="key-banner-sub">Scan a QR image generated by Admin or paste your QR Access Pass token to enter
+              directly.</div>
           </div>
         </div>
         <div class="form-group">
           <label for="qrImageFileInput">Scan / Upload Admin QR Code Image</label>
-          <input type="file" id="qrImageFileInput" accept="image/*" capture="environment" onchange="App.scanQrImageFile(this)"
+          <input type="file" id="qrImageFileInput" accept="image/*" capture="environment"
+            onchange="App.scanQrImageFile(this)"
             style="padding: 10px; border: 1px dashed var(--accent-cyan); border-radius: 10px; background: rgba(255,255,255,0.03); width: 100%; color: var(--text-primary);">
         </div>
         <div class="form-group">
           <label for="inputQrAccessToken">Or Paste QR Pass Token (CYBER_QR:...)</label>
-          <textarea id="inputQrAccessToken" rows="2" placeholder="Paste CYBER_QR:... token copied from Admin QR Generator"
+          <textarea id="inputQrAccessToken" rows="2"
+            placeholder="Paste CYBER_QR:... token copied from Admin QR Generator"
             style="width:100%; padding:10px; border-radius:10px; background:rgba(0,0,0,0.35); border:1px solid var(--border-subtle); color:var(--text-primary); font-family:var(--font-mono); font-size:0.78rem;"></textarea>
         </div>
-        <button type="button" class="glass-button btn-green-start w-full auth-submit-btn" onclick="App.handleQrTokenLogin()">
+        <button type="button" class="glass-button btn-green-start w-full auth-submit-btn"
+          onclick="App.handleQrTokenLogin()">
           <span>🔓 DIRECT ACCESS ACCOUNT</span>
         </button>
       </div>
@@ -5276,9 +5408,11 @@ body.theme-light .data-table td {
         <div class="sidebar-brand">
           <div class="brand-icon ev-obsidian-logo">
             <svg viewBox="0 0 64 64" fill="none">
-              <path d="M32 6L54 19v26L32 58L10 45V19z" stroke="#00f5a0" stroke-width="3.4" fill="rgba(0,245,160,0.08)"/>
-              <path d="M19 32c0-4.5 3.6-7.5 7.5-7.5 4.2 0 6.8 3.6 9.5 7.5s5.3 7.5 9.5 7.5c3.9 0 7.5-3 7.5-7.5" stroke="#00d9f5" stroke-width="3.2" stroke-linecap="round"/>
-              <path d="M36 14L27 32h7l-4 17 11-19h-7z" fill="#00f5a0"/>
+              <path d="M32 6L54 19v26L32 58L10 45V19z" stroke="#00f5a0" stroke-width="3.4"
+                fill="rgba(0,245,160,0.08)" />
+              <path d="M19 32c0-4.5 3.6-7.5 7.5-7.5 4.2 0 6.8 3.6 9.5 7.5s5.3 7.5 9.5 7.5c3.9 0 7.5-3 7.5-7.5"
+                stroke="#00d9f5" stroke-width="3.2" stroke-linecap="round" />
+              <path d="M36 14L27 32h7l-4 17 11-19h-7z" fill="#00f5a0" />
             </svg>
           </div>
           <div>
@@ -5348,7 +5482,8 @@ body.theme-light .data-table td {
             </svg>
             <span>OTP &amp; QR Access</span>
           </div>
-          <span class="nav-badge" id="navOtpBadge" style="background: rgba(16, 185, 129, 0.2); color: #34d399;">SECURITY</span>
+          <span class="nav-badge" id="navOtpBadge"
+            style="background: rgba(16, 185, 129, 0.2); color: #34d399;">SECURITY</span>
         </button>
 
         <span class="nav-section-title">SYSTEM &amp; CLOUD</span>
@@ -5371,14 +5506,15 @@ body.theme-light .data-table td {
             </svg>
             <span>Live Console</span>
           </div>
-          <span class="nav-badge" id="navConsoleBadge" style="background: rgba(16, 185, 129, 0.2); color: #34d399;">LIVE</span>
+          <span class="nav-badge" id="navConsoleBadge"
+            style="background: rgba(16, 185, 129, 0.2); color: #34d399;">LIVE</span>
         </button>
 
         <button type="button" class="nav-item" id="navAcknowledge" onclick="App.switchView('acknowledge')">
           <div class="nav-item-left">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-              <path d="m9 12 2 2 4-4"/>
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" />
             </svg>
             <span>Connection ACK &amp; Logs</span>
           </div>
@@ -5414,7 +5550,8 @@ body.theme-light .data-table td {
         <div class="sidebar-theme-box">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
             <label for="sidebarThemeSelect" class="theme-picker-label" style="margin-bottom:0;">🎨 Appearance</label>
-            <button id="sidebarThemeQuickBtn" type="button" class="btn-dark-white-toggle" onclick="App.toggleDarkLightMode()" title="Switch Dark / White Light Mode">☀️ White</button>
+            <button id="sidebarThemeQuickBtn" type="button" class="btn-dark-white-toggle"
+              onclick="App.toggleDarkLightMode()" title="Switch Dark / White Light Mode">☀️ White</button>
           </div>
           <select id="sidebarThemeSelect" class="custom-select theme-mini-select" onchange="App.setTheme(this.value)">
             <option value="default">Dark (Obsidian Default)</option>
@@ -5467,11 +5604,11 @@ body.theme-light .data-table td {
         </div>
 
         <div class="top-bar-right">
-          <!-- Connection Mode Switcher (Yellow = Searching/Pending, Green = Connected) -->
+          <!-- Connection Mode Switcher (Neutral until ACKed, Green = ACK Verified Connected) -->
           <div class="conn-mode-switcher" title="Switch Local AP or Worldwide Cloud">
-            <button id="btnModeLocal" class="mode-btn active state-connecting" type="button"
+            <button id="btnModeLocal" class="mode-btn state-unacked" type="button"
               onclick="App.setConnectionMode('local')"><span class="mode-dot"></span>AP</button>
-            <button id="btnModeCloud" class="mode-btn" type="button"
+            <button id="btnModeCloud" class="mode-btn state-unacked" type="button"
               onclick="App.setConnectionMode('cloud')"><span class="mode-dot"></span>Cloud</button>
           </div>
 
@@ -5508,9 +5645,9 @@ body.theme-light .data-table td {
           </button>
 
           <!-- Status Pill -->
-          <div id="connStatusPill" class="status-pill online" title="ESP Status">
+          <div id="connStatusPill" class="status-pill pill-unacked" title="ESP Status">
             <span class="pulsing-dot"></span>
-            <span id="connStatusText">ONLINE</span>
+            <span id="connStatusText">ESP OFFLINE</span>
           </div>
         </div>
       </header>
@@ -5562,16 +5699,30 @@ body.theme-light .data-table td {
             </div>
           </div>
 
+          <!-- Strict ESP ACK Verification Gate Banner -->
+          <div id="espAckRequiredBanner" class="ack-gate-banner" style="display: flex;">
+            <div class="ack-gate-left">
+              <span class="ack-gate-icon">🔒</span>
+              <div>
+                <strong id="espAckBannerTitle">Waiting for ESP8266 Connection ACK</strong>
+                <p id="espAckBannerSub">Controls, timers &amp; settings remain locked until AP or Cloud receives a live ESP handshake ACK.</p>
+              </div>
+            </div>
+            <button type="button" id="btnVerifyEspAck" class="glass-button btn-secondary" onclick="App.requestEspAckNow()">Verify ACK Now</button>
+          </div>
+
           <!-- Date & Time Sync Wait Banner (Req 1, 2, 3) -->
           <div id="timeSyncBanner" class="time-sync-banner" style="display: none;">
             <div class="time-sync-left">
               <span class="time-sync-icon">🕒</span>
               <div>
                 <strong>ESP8266 Waiting for Phone Date &amp; Time Sync</strong>
-                <p id="timeSyncSubText">Tap to push your phone's real date &amp; time so the Sunday-to-Sunday schedule &amp; power-loss timer calculate accurately.</p>
+                <p id="timeSyncSubText">Tap to push your phone's real date &amp; time so the Sunday-to-Sunday schedule
+                  &amp; power-loss timer calculate accurately.</p>
               </div>
             </div>
-            <button type="button" class="glass-button btn-primary" onclick="App.syncPhoneTimeToEsp(true)">Sync Date &amp; Time Now</button>
+            <button type="button" class="glass-button btn-primary" onclick="App.syncPhoneTimeToEsp(true)">Sync Date
+              &amp; Time Now</button>
           </div>
 
           <!-- Cooldown Disabled Touch 10s Siren Warning Banner (Req 1) -->
@@ -5579,7 +5730,8 @@ body.theme-light .data-table td {
             <div class="siren-alert-icon">🚨</div>
             <div class="siren-alert-info">
               <strong id="sirenAlertTitle">LOCKDOWN TOUCH ALARM: 10s SIREN ACTIVE!</strong>
-              <p id="sirenAlertText">Someone pressed the disabled D2 touch button during lockdown! 10-second alarm active &amp; broadcast to all connected phones.</p>
+              <p id="sirenAlertText">Someone pressed the disabled D2 touch button during lockdown! 10-second alarm
+                active &amp; broadcast to all connected phones.</p>
             </div>
             <button type="button" class="glass-button btn-silence" onclick="App.silenceSiren()">Silence Siren</button>
           </div>
@@ -5590,25 +5742,9 @@ body.theme-light .data-table td {
                 <span class="eyebrow" id="relayChannelBadge">CHANNEL 1 // PIN D1 (GPIO5)</span>
                 <h2 id="relayCardTitle">Relay 1 Operational State</h2>
               </div>
-              <div id="sysStateBadge" class="state-badge badge-idle">
+              <div id="sysStateBadge" class="state-badge badge-wait-ack">
                 <span class="state-icon">●</span>
-                <span id="sysStateText">IDLE / READY</span>
-              </div>
-            </div>
-
-            <!-- Live Clock & Sunday-to-Sunday Schedule Summary Bar (Req 1, 2, 3) -->
-            <div class="clock-schedule-bar">
-              <div class="cs-item">
-                <span class="cs-label">ESP REAL CLOCK</span>
-                <strong id="espClockDisplay">Waiting Phone Sync...</strong>
-              </div>
-              <div class="cs-item">
-                <span class="cs-label">WEEKLY SCHEDULE</span>
-                <strong id="espScheduleRule">Sunday → Sunday (7d)</strong>
-              </div>
-              <div class="cs-item cs-note-item">
-                <span class="cs-label">SCHEDULE STATUS / TARGET</span>
-                <strong id="espScheduleNote">Syncing with controller...</strong>
+                <span id="sysStateText">WAITING ESP ACK</span>
               </div>
             </div>
 
@@ -5645,14 +5781,30 @@ body.theme-light .data-table td {
                       d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
                   </svg>
                 </div>
-                <div class="countdown-label" id="countdownLabel">READY FOR TOUCH</div>
+                <div class="countdown-label" id="countdownLabel">WAITING FOR ESP ACK</div>
                 <div class="digital-clock" id="digitalClock">
                   <span id="clockDays">00</span><span class="unit">d</span> :
                   <span id="clockHours">00</span><span class="unit">h</span> :
                   <span id="clockMins">00</span><span class="unit">m</span> :
                   <span id="clockSecs">00</span><span class="unit">s</span>
                 </div>
-                <div class="sub-status" id="countdownSubtext">Tap touch sensor to engage 8.0h duty cycle</div>
+                <div class="sub-status" id="countdownSubtext">Connect AP or Cloud and wait for ESP ACK to unlock controls</div>
+              </div>
+            </div>
+
+            <!-- Live Clock & Sunday-to-Sunday Schedule Summary Bar (Moved below progress bar per user layout) -->
+            <div class="clock-schedule-bar">
+              <div class="cs-item">
+                <span class="cs-label">ESP REAL CLOCK</span>
+                <strong id="espClockDisplay">Waiting Phone Sync...</strong>
+              </div>
+              <div class="cs-item">
+                <span class="cs-label">WEEKLY SCHEDULE</span>
+                <strong id="espScheduleRule">Sunday → Sunday (7d)</strong>
+              </div>
+              <div class="cs-item cs-note-item">
+                <span class="cs-label">SCHEDULE STATUS / TARGET</span>
+                <strong id="espScheduleNote">Syncing with controller...</strong>
               </div>
             </div>
 
@@ -5688,7 +5840,8 @@ body.theme-light .data-table td {
 
             <!-- Action Controls (Req 4: 2 Start Options — Hardware D2 Touch OR App Button) -->
             <div class="dual-start-banner" id="dualStartBanner">
-              <span>⚡ <strong>2 Start Options:</strong> Touch Hardware <strong>D2 Sensor</strong> OR press the App Start button below to start/stop relay:</span>
+              <span>⚡ <strong>2 Start Options:</strong> Touch Hardware <strong>D2 Sensor</strong> OR press the App Start
+                button below to start/stop relay:</span>
             </div>
             <div class="action-buttons-group" id="controlsGroup">
               <!-- Direct ON/OFF Master Toggle Button -->
@@ -5708,7 +5861,8 @@ body.theme-light .data-table td {
                   <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0" />
                   <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2" />
                   <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8" />
-                  <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+                  <path
+                    d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
                 </svg>
                 <span id="virtualTouchBtnText">👆 App Start (D2 Touch Fallback)</span>
               </button>
@@ -5754,20 +5908,24 @@ body.theme-light .data-table td {
                 <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(300)">+5h</button>
               </div>
               <div class="extend-custom-row compact-custom-row">
-                <input type="number" id="inputUnifiedTimeVal" placeholder="Amt" min="0.5" max="720" step="0.5" value="3.5" class="compact-num-in">
+                <input type="number" id="inputUnifiedTimeVal" placeholder="Amt" min="0.5" max="720" step="0.5"
+                  value="3.5" class="compact-num-in">
                 <select id="selectUnifiedTimeUnit" class="custom-select compact-unit-sel">
                   <option value="hours" selected>Hrs</option>
                   <option value="minutes">Min</option>
                 </select>
-                <input type="text" id="inputExtraReason" placeholder="Reason" value="Out of Battery" class="compact-reason-in">
-                <button type="button" class="glass-button btn-warning compact-apply-btn" onclick="App.grantUnifiedTimeCustom()">+ Apply</button>
+                <input type="text" id="inputExtraReason" placeholder="Reason" value="Out of Battery"
+                  class="compact-reason-in">
+                <button type="button" class="glass-button btn-warning compact-apply-btn"
+                  onclick="App.grantUnifiedTimeCustom()">+ Apply</button>
               </div>
             </div>
 
           </div>
 
           <!-- SEPARATE REMAINING EXTRA TIME BANK CONTAINER FOR ALL USERS + ADMIN REDUCE/STOP (Req 2, 3, 4, 5) -->
-          <div id="extraTimeBankCard" class="grid-card glass-card extra-bank-card" style="display: none; margin-top: 18px;">
+          <div id="extraTimeBankCard" class="grid-card glass-card extra-bank-card"
+            style="display: none; margin-top: 18px;">
             <div class="card-header">
               <div class="card-title-group">
                 <span class="eyebrow">USER EXTRA TIME BANK (LOCAL + CLOUD SYNCED)</span>
@@ -5784,34 +5942,42 @@ body.theme-light .data-table td {
                 </div>
                 <div class="extra-bank-meta">
                   <span id="extraBankGrantedMeta">Granted by: Yash_Gajjar (Out of Battery)</span>
-                  <span id="extraBankOfflineMeta" class="extra-offline-tag">💾 Stored Locally on ESP &amp; App — D2 Touch Works Offline</span>
+                  <span id="extraBankOfflineMeta" class="extra-offline-tag">💾 Stored Locally on ESP &amp; App — D2
+                    Touch Works Offline</span>
                 </div>
               </div>
 
               <div class="ratio-bar-track" style="height: 10px; margin: 10px 0;">
-                <div id="extraBankProgressBar" class="ratio-bar-fill on-fill" style="width: 100%; background: linear-gradient(90deg, #10b981, #06b6d4);"></div>
+                <div id="extraBankProgressBar" class="ratio-bar-fill on-fill"
+                  style="width: 100%; background: linear-gradient(90deg, #10b981, #06b6d4);"></div>
               </div>
 
               <div class="extra-bank-actions">
-                <button id="btnStartExtraBank" type="button" class="glass-button btn-green-start" onclick="App.startExtraTimeBank()">
+                <button id="btnStartExtraBank" type="button" class="glass-button btn-green-start"
+                  onclick="App.startExtraTimeBank()">
                   ⚡ Start Relay with Remaining Extra Time
                 </button>
-                <button id="btnPauseExtraBank" type="button" class="glass-button btn-danger" style="display:none;" onclick="App.cancelCycle()">
+                <button id="btnPauseExtraBank" type="button" class="glass-button btn-danger" style="display:none;"
+                  onclick="App.cancelCycle()">
                   ⏸️ Stop &amp; Save Remaining Extra Time
                 </button>
               </div>
 
               <!-- Admin-Only Edit / Reduce / Immediate Stop Controls (Req 5) -->
               <div id="extraBankAdminControls" class="extra-admin-controls" style="display:none;">
-                <span class="cs-label" style="display:block; margin-bottom:6px; color:#fbbf24;">🛡️ ADMIN OVERRIDE: REDUCE OR STOP EXTRA TIME</span>
+                <span class="cs-label" style="display:block; margin-bottom:6px; color:#fbbf24;">🛡️ ADMIN OVERRIDE:
+                  REDUCE OR STOP EXTRA TIME</span>
                 <div class="extend-chips-grid" style="margin-bottom:8px;">
                   <button type="button" class="btn-extend-chip" onclick="App.adjustExtraTimeBank(-30)">-30 min</button>
                   <button type="button" class="btn-extend-chip" onclick="App.adjustExtraTimeBank(-60)">-1 Hour</button>
-                  <button type="button" class="btn-extend-chip btn-chip-danger" onclick="App.clearExtraTimeBankNow()">⏹ Stop &amp; Clear Now</button>
+                  <button type="button" class="btn-extend-chip btn-chip-danger" onclick="App.clearExtraTimeBankNow()">⏹
+                    Stop &amp; Clear Now</button>
                 </div>
                 <div class="extend-custom-row">
-                  <input type="number" id="inputEditExtraHours" placeholder="Set Exact Hours (e.g. 1.5)" min="0" max="12" step="0.25" value="1.5">
-                  <button type="button" class="glass-button btn-warning" onclick="App.updateExtraTimeBankCustom()">Set Less / Update Timer</button>
+                  <input type="number" id="inputEditExtraHours" placeholder="Set Exact Hours (e.g. 1.5)" min="0"
+                    max="12" step="0.25" value="1.5">
+                  <button type="button" class="glass-button btn-warning" onclick="App.updateExtraTimeBankCustom()">Set
+                    Less / Update Timer</button>
                 </div>
               </div>
             </div>
@@ -5861,7 +6027,8 @@ body.theme-light .data-table td {
             </div>
 
             <!-- ESP8266 Module Own Board Voltage (V) & Amps (A) Telemetry (Req 6) -->
-            <span class="cs-label" style="display:block; margin-top: 14px; margin-bottom: 6px; color: #34d399;">🔌 ESP8266 BOARD POWER CONSUMPTION (MCU + WI-FI CHIP)</span>
+            <span class="cs-label" style="display:block; margin-top: 14px; margin-bottom: 6px; color: #34d399;">🔌
+              ESP8266 BOARD POWER CONSUMPTION (MCU + WI-FI CHIP)</span>
             <div class="analytics-metrics-grid">
               <div class="metric-box">
                 <span class="eyebrow">ESP CORE VOLTS</span>
@@ -5893,7 +6060,8 @@ body.theme-light .data-table td {
             </div>
 
             <!-- Live Relay Output Charger Load: AC Voltage (V), Amps (A), Watts (W = V * A) -->
-            <span class="cs-label" style="display:block; margin-top: 14px; margin-bottom: 6px; color: #38bdf8;">⚡ CHARGER OUTPUT LOAD (RELAY SWITCHED AC MAINS)</span>
+            <span class="cs-label" style="display:block; margin-top: 14px; margin-bottom: 6px; color: #38bdf8;">⚡
+              CHARGER OUTPUT LOAD (RELAY SWITCHED AC MAINS)</span>
             <div class="analytics-metrics-grid">
               <div class="metric-box">
                 <span class="eyebrow">AC VOLTAGE</span>
@@ -5933,11 +6101,13 @@ body.theme-light .data-table td {
                 <h2>🧩 Smart Widget Dock (4x4 / 4x6)</h2>
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <select id="widgetSizeSelect" class="custom-select theme-mini-select" onchange="App.setWidgetSize(this.value)" title="Select Widget Grid Size">
+                <select id="widgetSizeSelect" class="custom-select theme-mini-select"
+                  onchange="App.setWidgetSize(this.value)" title="Select Widget Grid Size">
                   <option value="4x4">Size: 4x4 Grid</option>
                   <option value="4x6">Size: 4x6 Expanded</option>
                 </select>
-                <select id="widgetMetricSelect" class="custom-select theme-mini-select" onchange="App.setWidgetMetric(this.value)" title="Select Widget Primary Display">
+                <select id="widgetMetricSelect" class="custom-select theme-mini-select"
+                  onchange="App.setWidgetMetric(this.value)" title="Select Widget Primary Display">
                   <option value="all_4x4">All Telemetry</option>
                   <option value="countdown">Countdown Focus</option>
                   <option value="extra_bank">Extra Time Bank</option>
@@ -5983,12 +6153,17 @@ body.theme-light .data-table td {
             </div>
 
             <div class="extra-bank-actions" style="margin-top: 10px;">
-              <button type="button" class="glass-button btn-primary" onclick="App.onAppResume()">🔄 Auto-Fetch ESP Now</button>
-              <button type="button" class="glass-button btn-green-start" onclick="App.enableBrowserPushPermission()">📲 Send Phone Push Alert</button>
+              <button type="button" class="glass-button btn-primary" onclick="App.onAppResume()">🔄 Auto-Fetch ESP
+                Now</button>
+              <button type="button" class="glass-button btn-green-start" onclick="App.enableBrowserPushPermission()">📲
+                Send Phone Push Alert</button>
             </div>
 
             <p class="card-subtext" style="margin-top: 8px; font-size: 0.71rem; line-height: 1.45;">
-              <strong>Note on Android Home Screen Widget:</strong> Prebuilt APKs patched without Android SDK contain in-app <strong>4x4 / 4x6 Dock</strong> &amp; Browser <em>"Add to Home screen"</em> shortcut. To pin the native OS Home Widget from Android's Widget Drawer (resizable 4x4 &amp; 4x6), compile <code>android_app/</code> once in Android Studio / Gradle.
+              <strong>Note on Android Home Screen Widget:</strong> Prebuilt APKs patched without Android SDK contain
+              in-app <strong>4x4 / 4x6 Dock</strong> &amp; Browser <em>"Add to Home screen"</em> shortcut. To pin the
+              native OS Home Widget from Android's Widget Drawer (resizable 4x4 &amp; 4x6), compile
+              <code>android_app/</code> once in Android Studio / Gradle.
             </p>
           </div>
         </section>
@@ -6062,7 +6237,8 @@ body.theme-light .data-table td {
                   <span class="checkbox-custom"></span>
                   <span class="checkbox-text">
                     <strong>Fixed Weekly Schedule (Sunday → Sunday)</strong>
-                    <span class="checkbox-subtext">On power recovery (e.g. Friday), automatically subtracts elapsed days until Sunday.</span>
+                    <span class="checkbox-subtext">On power recovery (e.g. Friday), automatically subtracts elapsed days
+                      until Sunday.</span>
                   </span>
                 </label>
               </div>
@@ -6184,12 +6360,14 @@ body.theme-light .data-table td {
             <div class="console-key-banner" style="margin-top: 14px;" id="lastMonthReportBox">
               <div class="key-banner-icon">📄</div>
               <div class="key-banner-content">
-                <div class="key-banner-title">Brief Report (<span id="briefReportMonthLabel">Current &amp; Previous Month</span>)</div>
+                <div class="key-banner-title">Brief Report (<span id="briefReportMonthLabel">Current &amp; Previous
+                    Month</span>)</div>
                 <div class="key-banner-sub" id="briefReportSummaryText">
                   Calculating schedule compliance from ESP8266 storage...
                 </div>
               </div>
-              <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 6px 12px;" onclick="App.copyBriefReport()">📋 Copy Brief Report</button>
+              <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 6px 12px;"
+                onclick="App.copyBriefReport()">📋 Copy Brief Report</button>
             </div>
 
             <div class="user-table-wrap" style="margin-top: 14px;">
@@ -6203,7 +6381,10 @@ body.theme-light .data-table td {
                   </tr>
                 </thead>
                 <tbody id="extraTimeLogsBody">
-                  <tr><td colspan="4" style="color:var(--text-muted); text-align:center;">No extra time grants logged in ESP8266 storage. Strict schedule followed.</td></tr>
+                  <tr>
+                    <td colspan="4" style="color:var(--text-muted); text-align:center;">No extra time grants logged in
+                      ESP8266 storage. Strict schedule followed.</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -6259,7 +6440,9 @@ body.theme-light .data-table td {
               <span class="info-badge">Operator View</span>
             </div>
             <p class="card-subtext">
-              Your account uses <strong>Admin-Issued OTP Verification</strong> or <strong>QR Direct Access Pass</strong>. Ask Super Administrator <strong>Yash_Gajjar</strong> to issue a 6-digit OTP or generate your QR Code from the Admin OTP Desk.
+              Your account uses <strong>Admin-Issued OTP Verification</strong> or <strong>QR Direct Access
+                Pass</strong>. Ask Super Administrator <strong>Yash_Gajjar</strong> to issue a 6-digit OTP or generate
+              your QR Code from the Admin OTP Desk.
             </p>
             <div class="hw-tile" style="padding: 14px; margin-top: 10px;">
               <span class="hw-label">ACTIVE LOGGED IN OPERATOR</span>
@@ -6279,7 +6462,8 @@ body.theme-light .data-table td {
             </div>
 
             <p class="card-subtext">
-              Generate a <strong>6-digit Admin OTP</strong> for a user to type into their app login prompt, or generate a <strong>Direct Access QR Code</strong> so the user can scan/enter directly without typing passwords.
+              Generate a <strong>6-digit Admin OTP</strong> for a user to type into their app login prompt, or generate
+              a <strong>Direct Access QR Code</strong> so the user can scan/enter directly without typing passwords.
             </p>
 
             <div class="extend-custom-row" style="margin-top: 8px;">
@@ -6287,24 +6471,33 @@ body.theme-light .data-table td {
                 <option value="Mahi_Gajjar">Mahi_Gajjar (guarded_operator)</option>
                 <option value="Guest">Guest (guest_analytics)</option>
               </select>
-              <button type="button" class="glass-button btn-warning" onclick="App.adminIssueUserOtp()">🔑 Issue 6-Digit OTP</button>
-              <button type="button" class="glass-button btn-green-start" onclick="App.generateAccountQrCode()">📷 Generate Access QR</button>
+              <button type="button" class="glass-button btn-warning" onclick="App.adminIssueUserOtp()">🔑 Issue 6-Digit
+                OTP</button>
+              <button type="button" class="glass-button btn-green-start" onclick="App.generateAccountQrCode()">📷
+                Generate Access QR</button>
             </div>
 
-            <div class="admin-otp-qr-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 14px;">
+            <div class="admin-otp-qr-grid"
+              style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 14px;">
               <div class="hw-tile" style="padding: 14px; align-items: flex-start;">
                 <span class="hw-label">ACTIVE ADMIN-ISSUED USER OTP</span>
-                <strong id="adminIssuedOtpDisplay" style="font-size: 1.65rem; font-family: var(--font-mono); letter-spacing: 0.25em; color: #34d399; margin: 6px 0;">------</strong>
+                <strong id="adminIssuedOtpDisplay"
+                  style="font-size: 1.65rem; font-family: var(--font-mono); letter-spacing: 0.25em; color: #34d399; margin: 6px 0;">------</strong>
                 <span class="hw-sub" id="adminIssuedOtpMeta">Click "Issue 6-Digit OTP" and share code with user.</span>
               </div>
 
-              <div class="hw-tile" id="adminQrOutputBox" style="padding: 14px; align-items: center; text-align: center; display: none;">
+              <div class="hw-tile" id="adminQrOutputBox"
+                style="padding: 14px; align-items: center; text-align: center; display: none;">
                 <span class="hw-label" style="margin-bottom: 8px;">SCANNABLE DIRECT LOGIN QR CODE</span>
-                <canvas id="adminQrCanvas" width="180" height="180" style="background:#ffffff; padding:8px; border-radius:12px;"></canvas>
-                <input type="text" id="adminQrTokenOut" readonly style="margin-top:8px; width:100%; font-size:0.7rem; font-family:var(--font-mono); padding:6px; border-radius:8px; background:rgba(0,0,0,0.4); color:#bae6fd; border:1px solid rgba(255,255,255,0.14);">
+                <canvas id="adminQrCanvas" width="180" height="180"
+                  style="background:#ffffff; padding:8px; border-radius:12px;"></canvas>
+                <input type="text" id="adminQrTokenOut" readonly
+                  style="margin-top:8px; width:100%; font-size:0.7rem; font-family:var(--font-mono); padding:6px; border-radius:8px; background:rgba(0,0,0,0.4); color:#bae6fd; border:1px solid rgba(255,255,255,0.14);">
                 <div style="display:flex; gap:8px; margin-top:8px; width:100%;">
-                  <button type="button" class="glass-button btn-secondary" style="flex:1; padding:6px;" onclick="App.copyAccountQrToken()">📋 Copy Token</button>
-                  <button type="button" class="glass-button btn-primary" style="flex:1; padding:6px;" onclick="App.downloadAccountQr()">💾 Save QR</button>
+                  <button type="button" class="glass-button btn-secondary" style="flex:1; padding:6px;"
+                    onclick="App.copyAccountQrToken()">📋 Copy Token</button>
+                  <button type="button" class="glass-button btn-primary" style="flex:1; padding:6px;"
+                    onclick="App.downloadAccountQr()">💾 Save QR</button>
                 </div>
               </div>
             </div>
@@ -6332,7 +6525,8 @@ body.theme-light .data-table td {
                   <div class="cloud-target-url" id="lblFirebaseTarget">
                     MQTT Worldwide: wss://broker.hivemq.com:8884/mqtt (Topic: cyberrelay/yash_gajjar_8266)</div>
                   <div style="font-size:0.72rem; color:var(--text-muted); margin-top:4px;">
-                    Multi-Phone Push Alert Topic: <code id="lblNtfyTopic">https://ntfy.sh/cyberrelay_yash_8266_alerts</code>
+                    Multi-Phone Push Alert Topic: <code
+                      id="lblNtfyTopic">https://ntfy.sh/cyberrelay_yash_8266_alerts</code>
                   </div>
                 </div>
                 <div style="display:flex; gap:8px;">
@@ -6514,13 +6708,15 @@ body.theme-light .data-table td {
                 <div class="ack-banner-icon">🔔</div>
                 <div>
                   <div class="ack-banner-title" id="ackBannerStatusTitle">Handshake Acknowledged &amp; Confirmed</div>
-                  <div class="ack-banner-subtitle" id="ackBannerStatusSub">ESP8266 sounds D8 buzzer 3 times when device joins Wi-Fi and connects to Firebase.</div>
+                  <div class="ack-banner-subtitle" id="ackBannerStatusSub">ESP8266 sounds D8 buzzer 3 times when device
+                    joins Wi-Fi and connects to Firebase.</div>
                 </div>
               </div>
-              <button class="glass-button btn-accent" id="btnTestAckHandshake" type="button" onclick="App.triggerAckHandshake()">
+              <button class="glass-button btn-accent" id="btnTestAckHandshake" type="button"
+                onclick="App.triggerAckHandshake()">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
                 </svg>
                 <span>Verify &amp; Sound 3-Beep ACK</span>
               </button>
@@ -6535,7 +6731,8 @@ body.theme-light .data-table td {
                 <h2>Wireless &amp; Device System Logs</h2>
               </div>
               <div style="display: flex; gap: 8px;">
-                <button class="glass-button btn-secondary" style="font-size:0.75rem; padding: 6px 12px;" type="button" onclick="App.fetchStatus()">Refresh Logs</button>
+                <button class="glass-button btn-secondary" style="font-size:0.75rem; padding: 6px 12px;" type="button"
+                  onclick="App.fetchStatus()">Refresh Logs</button>
               </div>
             </div>
 
@@ -6567,26 +6764,38 @@ body.theme-light .data-table td {
             <div class="console-key-banner">
               <div class="key-banner-icon">🔑</div>
               <div class="key-banner-content">
-                <div class="key-banner-title">Firebase Service Account Connected: <strong id="lblConsoleProject">cyber-relay-rtos-default-rtdb</strong></div>
-                <div class="key-banner-sub">Key ID: <code>b7a22fa5...</code> | Client: <code>firebase-adminsdk-fbsvc@cyber-relay-rtos-default-rtdb.iam.gserviceaccount.com</code></div>
+                <div class="key-banner-title">Firebase Service Account Connected: <strong
+                    id="lblConsoleProject">cyber-relay-rtos-default-rtdb</strong></div>
+                <div class="key-banner-sub">Key ID: <code>b7a22fa5...</code> | Client:
+                  <code>firebase-adminsdk-fbsvc@cyber-relay-rtos-default-rtdb.iam.gserviceaccount.com</code>
+                </div>
               </div>
-              <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding:5px 10px;" onclick="App.openCloudConfigModal()">Cloud Config</button>
+              <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding:5px 10px;"
+                onclick="App.openCloudConfigModal()">Cloud Config</button>
             </div>
 
             <!-- Filter and Control Bar -->
             <div class="console-toolbar">
               <div class="console-filters">
-                <button type="button" class="console-filter-btn active" data-filter="all" onclick="App.setConsoleFilter('all')">ALL</button>
-                <button type="button" class="console-filter-btn" data-filter="cmd" onclick="App.setConsoleFilter('cmd')">COMMANDS</button>
-                <button type="button" class="console-filter-btn" data-filter="tel" onclick="App.setConsoleFilter('tel')">TELEMETRY</button>
-                <button type="button" class="console-filter-btn" data-filter="hw" onclick="App.setConsoleFilter('hw')">HARDWARE</button>
-                <button type="button" class="console-filter-btn" data-filter="err" onclick="App.setConsoleFilter('err')">ERRORS</button>
+                <button type="button" class="console-filter-btn active" data-filter="all"
+                  onclick="App.setConsoleFilter('all')">ALL</button>
+                <button type="button" class="console-filter-btn" data-filter="cmd"
+                  onclick="App.setConsoleFilter('cmd')">COMMANDS</button>
+                <button type="button" class="console-filter-btn" data-filter="tel"
+                  onclick="App.setConsoleFilter('tel')">TELEMETRY</button>
+                <button type="button" class="console-filter-btn" data-filter="hw"
+                  onclick="App.setConsoleFilter('hw')">HARDWARE</button>
+                <button type="button" class="console-filter-btn" data-filter="err"
+                  onclick="App.setConsoleFilter('err')">ERRORS</button>
               </div>
 
               <div class="console-controls">
-                <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 5px 10px;" id="btnToggleStreaming" onclick="App.toggleConsoleStreaming()">Pause Stream</button>
-                <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 5px 10px;" onclick="App.clearConsoleLogs()">Clear</button>
-                <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 5px 10px;" onclick="App.copyConsoleLogs()">Copy All</button>
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 5px 10px;"
+                  id="btnToggleStreaming" onclick="App.toggleConsoleStreaming()">Pause Stream</button>
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 5px 10px;"
+                  onclick="App.clearConsoleLogs()">Clear</button>
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 5px 10px;"
+                  onclick="App.copyConsoleLogs()">Copy All</button>
               </div>
             </div>
 
@@ -6611,7 +6820,9 @@ body.theme-light .data-table td {
             <!-- Interactive Command Prompt -->
             <form class="terminal-prompt-form" onsubmit="event.preventDefault(); App.handleConsoleInputSubmit();">
               <span class="prompt-sym">CYBER-RELAY&gt;</span>
-              <input type="text" id="consoleCmdInput" class="prompt-input" placeholder="Type command here (e.g. status, trigger 1, toggle 1, ack, buzzer, heap, help)..." autocomplete="off" spellcheck="false">
+              <input type="text" id="consoleCmdInput" class="prompt-input"
+                placeholder="Type command here (e.g. status, trigger 1, toggle 1, ack, buzzer, heap, help)..."
+                autocomplete="off" spellcheck="false">
               <button type="submit" class="glass-button btn-accent" style="padding: 8px 18px;">SEND</button>
             </form>
           </div>
@@ -6743,7 +6954,8 @@ body.theme-light .data-table td {
         <div class="console-key-banner" style="margin-bottom: 14px; margin-top: 0;">
           <div class="key-banner-icon">🔑</div>
           <div class="key-banner-content">
-            <div class="key-banner-title">Service Account: <strong style="color:var(--color-cyan);">cyber-relay-rtos-default-rtdb</strong></div>
+            <div class="key-banner-title">Service Account: <strong
+                style="color:var(--color-cyan);">cyber-relay-rtos-default-rtdb</strong></div>
             <div class="key-banner-sub">Key loaded from <code>/Firebase_Auth_Keys</code> folder.</div>
           </div>
           <span class="state-badge badge-active" style="font-size:0.65rem;">KEY VALIDATED</span>
@@ -6762,31 +6974,39 @@ body.theme-light .data-table td {
           <div class="form-group">
             <label for="cfgMqttTopic">MQTT Topic Prefix &amp; Multi-Phone Push</label>
             <input type="text" id="cfgMqttTopic" value="cyberrelay/yash_gajjar_8266" required>
-            <span class="field-hint">Shared channel between ESP8266 and all phones (alerts on ntfy.sh/cyberrelay_yash_8266_alerts)</span>
+            <span class="field-hint">Shared channel between ESP8266 and all phones (alerts on
+              ntfy.sh/cyberrelay_yash_8266_alerts)</span>
           </div>
 
           <div class="form-group">
             <label for="cfgFirebaseHost">Firebase Realtime Database Host URL</label>
-            <input type="text" id="cfgFirebaseHost" placeholder="e.g. cyber-relay-rtos-default-rtdb-default-rtdb.firebaseio.com"
-              required>
+            <input type="text" id="cfgFirebaseHost"
+              placeholder="e.g. cyber-relay-rtos-default-rtdb-default-rtdb.firebaseio.com" required>
             <div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
               <span class="quick-label" style="align-self: center; font-size: 0.65rem;">Presets:</span>
-              <button type="button" class="quick-pill" onclick="document.getElementById('cfgFirebaseHost').value='cyber-relay-rtos-default-rtdb-default-rtdb.firebaseio.com'">-default-rtdb.firebaseio.com</button>
-              <button type="button" class="quick-pill" onclick="document.getElementById('cfgFirebaseHost').value='cyber-relay-rtos-default-rtdb.firebaseio.com'">.firebaseio.com</button>
-              <button type="button" class="quick-pill" onclick="document.getElementById('cfgFirebaseHost').value='cyber-relay-rtos-default-rtdb.asia-southeast1.firebasedatabase.app'">.asia-southeast1</button>
+              <button type="button" class="quick-pill"
+                onclick="document.getElementById('cfgFirebaseHost').value='cyber-relay-rtos-default-rtdb-default-rtdb.firebaseio.com'">-default-rtdb.firebaseio.com</button>
+              <button type="button" class="quick-pill"
+                onclick="document.getElementById('cfgFirebaseHost').value='cyber-relay-rtos-default-rtdb.firebaseio.com'">.firebaseio.com</button>
+              <button type="button" class="quick-pill"
+                onclick="document.getElementById('cfgFirebaseHost').value='cyber-relay-rtos-default-rtdb.asia-southeast1.firebasedatabase.app'">.asia-southeast1</button>
             </div>
             <span class="field-hint">Your Firebase database domain without https://</span>
           </div>
 
           <!-- Firebase Setup Instructions Box -->
-          <div class="console-key-banner" style="background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.3); margin-top: 8px; margin-bottom: 12px;">
+          <div class="console-key-banner"
+            style="background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.3); margin-top: 8px; margin-bottom: 12px;">
             <div class="key-banner-icon" style="background: rgba(245, 158, 11, 0.2);">💡</div>
             <div class="key-banner-content">
               <div class="key-banner-title" style="color: #fbbf24;">Firebase RTDB Setup Checklist</div>
               <div class="key-banner-sub" style="color: #e2e8f0; font-size: 0.72rem; line-height: 1.4;">
-                1. Visit: <a href="https://console.firebase.google.com/project/cyber-relay-rtos-default-rtdb/database" target="_blank" style="color:var(--accent-cyan); text-decoration: underline;">Firebase Console -> Realtime Database</a><br>
+                1. Visit: <a href="https://console.firebase.google.com/project/cyber-relay-rtos-default-rtdb/database"
+                  target="_blank" style="color:var(--accent-cyan); text-decoration: underline;">Firebase Console ->
+                  Realtime Database</a><br>
                 2. Click <strong>"Create Database"</strong> (choose US or Asia location).<br>
-                3. Set Security Rules to <strong>Test Mode</strong> (<code>{ ".read": true, ".write": true }</code>) so the ESP8266 and App can communicate without authorization errors.
+                3. Set Security Rules to <strong>Test Mode</strong> (<code>{ ".read": true, ".write": true }</code>) so
+                the ESP8266 and App can communicate without authorization errors.
               </div>
             </div>
           </div>
@@ -6838,7 +7058,8 @@ body.theme-light .data-table td {
       <h3 style="font-size: 1.25rem;">Connect Device Wi-Fi First</h3>
       <p class="modal-subtitle" style="margin: 10px auto 16px; font-size: 0.85rem; line-height: 1.5;">
         Your phone cannot reach the ESP8266 at <strong id="modalEspHostText">http://192.168.4.1</strong>.
-        Connect to ESP Wi-Fi (<strong>Xenithra_Tech_Wifi</strong>) — if already connected, turn OFF Mobile Data (4G/5G) so Android routes local Wi-Fi, or switch to <strong>Cloud</strong> mode.
+        Connect to ESP Wi-Fi (<strong>Xenithra_Tech_Wifi</strong>) — if already connected, turn OFF Mobile Data (4G/5G)
+        so Android routes local Wi-Fi, or switch to <strong>Cloud</strong> mode.
       </p>
       <div
         style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 18px; text-align: left; font-size: 0.76rem; font-family: var(--font-mono);">
@@ -6906,7 +7127,8 @@ body.theme-light .data-table td {
             </div>
             <p class="input-helper-text" id="resetAuthKeyHelp"
               style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Master PIN:
-              <code>CYBER-8266-ROOT</code> or Admin password</p>
+              <code>CYBER-8266-ROOT</code> or Admin password
+            </p>
           </div>
 
           <div class="form-group">
@@ -7052,7 +7274,8 @@ body.theme-light .data-table td {
           <div class="key-banner-icon">📲</div>
           <div class="key-banner-content">
             <div class="key-banner-title">Phone Background Push Channel Active</div>
-            <div class="key-banner-sub">Push Channel: <strong>ntfy.sh/cyberrelay_yash_8266_alerts</strong> — sends alerts to your phone even when app is closed!</div>
+            <div class="key-banner-sub">Push Channel: <strong>ntfy.sh/cyberrelay_yash_8266_alerts</strong> — sends
+              alerts to your phone even when app is closed!</div>
           </div>
         </div>
         <div class="notifications-list" id="notificationsList">
@@ -7060,8 +7283,10 @@ body.theme-light .data-table td {
         </div>
 
         <div class="modal-actions" style="margin-top: 14px; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
-          <button type="button" class="glass-button btn-green-start" onclick="App.enableBrowserPushPermission()">📲 Push Test to Phone</button>
-          <button type="button" class="glass-button btn-secondary" onclick="App.clearAllNotifications()">Clear Log</button>
+          <button type="button" class="glass-button btn-green-start" onclick="App.enableBrowserPushPermission()">📲 Push
+            Test to Phone</button>
+          <button type="button" class="glass-button btn-secondary" onclick="App.clearAllNotifications()">Clear
+            Log</button>
           <button type="button" class="glass-button btn-primary" onclick="App.closeNotificationsModal()">Done</button>
         </div>
       </div>
@@ -7078,8 +7303,8 @@ body.theme-light .data-table td {
       <div class="modal-header">
         <div class="auth-icon-badge ev-obsidian-logo" style="width: 44px; height: 44px; padding: 4px;">
           <svg viewBox="0 0 64 64" fill="none">
-            <path d="M32 6L54 19v26L32 58L10 45V19z" stroke="#00f5a0" stroke-width="3.6" fill="rgba(0,245,160,0.08)"/>
-            <path d="M36 14L27 32h7l-4 17 11-19h-7z" fill="#00f5a0"/>
+            <path d="M32 6L54 19v26L32 58L10 45V19z" stroke="#00f5a0" stroke-width="3.6" fill="rgba(0,245,160,0.08)" />
+            <path d="M36 14L27 32h7l-4 17 11-19h-7z" fill="#00f5a0" />
           </svg>
         </div>
         <div>
@@ -7091,7 +7316,8 @@ body.theme-light .data-table td {
       <div class="modal-body">
         <div class="form-group" style="margin-bottom: 12px;">
           <label for="modalWidgetMetricSelect">Choose 4x4 Primary Display</label>
-          <select id="modalWidgetMetricSelect" class="custom-select theme-mini-select" onchange="App.setWidgetMetric(this.value)">
+          <select id="modalWidgetMetricSelect" class="custom-select theme-mini-select"
+            onchange="App.setWidgetMetric(this.value)">
             <option value="all_4x4">4x4 All Telemetry Grid</option>
             <option value="countdown">Countdown Timer Focus</option>
             <option value="extra_bank">Extra Time Reserve Bank</option>
@@ -7123,7 +7349,8 @@ body.theme-light .data-table td {
           </div>
         </div>
         <div class="modal-actions" style="margin-top: 14px;">
-          <button type="button" class="glass-button btn-green-start" onclick="App.triggerVirtualTouch()">👆 Start / Toggle Relay</button>
+          <button type="button" class="glass-button btn-green-start" onclick="App.triggerVirtualTouch()">👆 Start /
+            Toggle Relay</button>
           <button type="button" class="glass-button btn-secondary" onclick="App.closeWidgetQuickFocus()">Close</button>
         </div>
       </div>
@@ -7154,7 +7381,8 @@ body.theme-light .data-table td {
           <div class="key-banner-icon">📲</div>
           <div class="key-banner-content">
             <div class="key-banner-title">OTP Dispatched (Expires in <strong id="otpCountdownText">120s</strong>)</div>
-            <div class="key-banner-sub" id="otpDispatchInfo">Sent to Admin Push (ntfy.sh) &amp; ESP8266 Serial/Logs. First Admin login bypassed OTP automatically.</div>
+            <div class="key-banner-sub" id="otpDispatchInfo">Sent to Admin Push (ntfy.sh) &amp; ESP8266 Serial/Logs.
+              First Admin login bypassed OTP automatically.</div>
           </div>
         </div>
 
@@ -7165,9 +7393,12 @@ body.theme-light .data-table td {
               style="text-align: center; font-size: 1.35rem; letter-spacing: 0.3em; font-weight: 800;" required>
           </div>
 
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
-            <button type="button" class="btn-link-forgot" onclick="App.resendLoginOtp()">🔄 Request Admin OTP Again</button>
-            <button type="button" id="btnAdminOfflineOtpHint" class="btn-link-forgot" onclick="App.revealOfflineOtpHint()" style="color: var(--accent-cyan);">📡 Admin Recovery OTP</button>
+          <div
+            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-link-forgot" onclick="App.resendLoginOtp()">🔄 Request Admin OTP
+              Again</button>
+            <button type="button" id="btnAdminOfflineOtpHint" class="btn-link-forgot"
+              onclick="App.revealOfflineOtpHint()" style="color: var(--accent-cyan);">📡 Admin Recovery OTP</button>
           </div>
 
           <div class="modal-actions">
@@ -7245,6 +7476,14 @@ const App = (() => {
     firebaseHost: 'cyber-relay-rtos-default-rtdb.firebaseio.com',
     firebaseAuth: '',
 
+    // Strict ESP Connection ACK Gate & Cross-Device OTP Hash Map
+    espHandshakeAck: false,
+    espHandshakeMode: '',
+    ackTesting: false,
+    _ackTestTimer: null,
+    lastAckMs: 0,
+    espOtpHashes: {},
+
     theme: 'default',
     widgetMetric: 'all_4x4',
     widgetSize: '4x4',
@@ -7303,12 +7542,12 @@ const App = (() => {
       timerId: null
     },
 
-    // Live Hardware & RTOS State
+    // Live Hardware & RTOS State (safe LOCKOUT default until ESP ACK arrives)
     system: {
-      mode: 'IDLE', // 'IDLE', 'RELAY_ON', 'LOCKOUT'
+      mode: 'LOCKOUT', // 'IDLE', 'RELAY_ON', 'LOCKOUT'
       relayActive: false,
       touchActive: true,
-      lockoutActive: false,
+      lockoutActive: true,
       onRemainingSec: 0,
       totalOnSec: 7 * 3600,
       lockoutRemainingSec: 0,
@@ -7365,7 +7604,7 @@ const App = (() => {
         activeLevel: 0,
         onHours: 7.0,
         lockoutDays: 7.0,
-        mode: 'IDLE',
+        mode: 'LOCKOUT',
         relayActive: false,
         onRemainingSec: 0,
         totalOnSec: 7 * 3600,
@@ -7420,6 +7659,8 @@ const App = (() => {
     loadSavedSettings();
     loadCustomUsers();
     setupEventListeners();
+    bindNativeLocalWifi(state.connectionMode === 'local');
+    syncNtfyTopicToNative();
 
     // Req 2: Support direct QR code URL access (?qr=CYBER_QR:... or #qr=CYBER_QR:...)
     try {
@@ -7615,11 +7856,16 @@ const App = (() => {
     }
 
     if (state.currentUser) {
+      bindNativeLocalWifi(state.connectionMode === 'local');
       startPolling();
       if (state.connectionMode === 'cloud') {
         connectMqttCloud();
       }
-      fetchStatus();
+      if (!isEspAckReady()) {
+        requestEspAckNow(true);
+      } else {
+        fetchStatus();
+      }
       // Secondary retry after Android Wi-Fi/radio wake stabilizes so time updates without header click
       setTimeout(() => {
         if (state.currentUser && (!state.connected || !state.system.timeSynced || (Date.now() - (state.lastServerSyncMs || 0)) > 2000)) {
@@ -8213,11 +8459,25 @@ const App = (() => {
     startPolling();
   }
 
+  function computeSaltedOtpHash(username, code) {
+    const str = `${String(username || '').trim().toLowerCase()}:CYBER_OTP_SALT:${String(code || '').trim()}`;
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= (str.charCodeAt(i) & 0xFF);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+
   async function dispatchOtpToChannels(user, code) {
     const infoEl = document.getElementById('otpDispatchInfo');
     let channels = [];
 
-    // 1. Try local ESP8266 Hardware (plays OTP chime + prints to Serial & System Logs)
+    // Store salted hash locally too so UI checks stay consistent
+    const lowerUser = String(user.username || '').trim().toLowerCase();
+    state.espOtpHashes = { ...(state.espOtpHashes || {}), [lowerUser]: computeSaltedOtpHash(user.username, code) };
+
+    // 1. Try local ESP8266 Hardware (persists OTP hash + plays OTP chime + prints to Serial/Logs)
     try {
       const controller = new AbortController();
       const tid = setTimeout(() => controller.abort(), 2500);
@@ -8228,8 +8488,20 @@ const App = (() => {
         signal: controller.signal
       });
       clearTimeout(tid);
-      if (res.ok) channels.push('ESP8266 Serial/Logs');
+      if (res.ok) channels.push('ESP8266 Serial/Flash');
     } catch (e) { }
+
+    // 1b. Also sync via Worldwide Cloud MQTT so Phone A -> ESP -> Phone B shares the same OTP hash
+    if (mqttState.ws && mqttState.ws.readyState === WebSocket.OPEN && mqttState.connected) {
+      if (mqttPublishCommand('ISSUE_OTP', {
+        targetUser: user.username,
+        role: user.role,
+        otp: code,
+        requestedBy: state.currentUser ? state.currentUser.username : user.username
+      })) {
+        channels.push('MQTT Cloud');
+      }
+    }
 
     // 2. Try ntfy Push channel so admin phone receives OTP remotely
     if (state.ntfyTopic) {
@@ -8241,7 +8513,7 @@ const App = (() => {
             'Priority': 'high',
             'Tags': 'key,lock'
           },
-          body: `Login OTP for ${user.username} (${user.role}): ${code} — Valid 2 minutes.`
+          body: `Login OTP for ${user.username} (${user.role}): ${code} — Valid 5 minutes.`
         }).catch(() => {});
         channels.push(`Push (${state.ntfyTopic})`);
       } catch (e) { }
@@ -8265,14 +8537,15 @@ const App = (() => {
     }
   }
 
-  function initiateOtpChallenge(user, remember, isNewReg) {
+  async function initiateOtpChallenge(user, remember, isNewReg) {
     if (state.otpPending.timerId) {
       clearInterval(state.otpPending.timerId);
     }
 
-    // Check if Admin already issued a dedicated User OTP (Req 2 separate Admin->User OTP flow)
+    const lowerUser = String(user.username || '').trim().toLowerCase();
+    // Check if Admin already issued a dedicated User OTP locally or on ESP flash/telemetry
     let code = '';
-    const adminOtpKey = `cyberrelay_admin_otp_${user.username.toLowerCase()}`;
+    const adminOtpKey = `cyberrelay_admin_otp_${lowerUser}`;
     try {
       const rawIssued = localStorage.getItem(adminOtpKey);
       if (rawIssued) {
@@ -8283,8 +8556,22 @@ const App = (() => {
       }
     } catch (e) {}
 
-    if (!code) {
+    // If no local Admin OTP yet, quickly probe ESP status so Phone B sees Admin's OTP hash without overwriting it
+    let espHashActive = !!(state.espOtpHashes && state.espOtpHashes[lowerUser]);
+    if (!code && !espHashActive && state.connectionMode === 'local') {
+      try {
+        const snap = await tryFetchEspHost(state.espHost || 'http://192.168.4.1', 1000);
+        if (snap && snap.otpHashes && typeof snap.otpHashes === 'object') {
+          state.espOtpHashes = { ...(state.espOtpHashes || {}), ...snap.otpHashes };
+          espHashActive = !!state.espOtpHashes[lowerUser];
+        }
+      } catch (e) {}
+    }
+
+    let generatedHere = false;
+    if (!code && !espHashActive) {
       code = String(Math.floor(100000 + Math.random() * 900000));
+      generatedHere = true;
       try {
         localStorage.setItem(adminOtpKey, JSON.stringify({ code, expiresAt: Date.now() + 300000 }));
       } catch (e) {}
@@ -8315,9 +8602,13 @@ const App = (() => {
     // Non-admin users MUST get the 6-digit OTP from Admin (push / Admin OTP Desk) and enter it back!
     if (hintBtn) hintBtn.style.display = (user.role === 'admin') ? 'inline-block' : 'none';
     if (infoEl) {
-      infoEl.textContent = user.role === 'admin'
-        ? 'Admin verification OTP dispatched to ntfy.sh Push & ESP8266 Serial/Logs.'
-        : `OTP sent to Admin (Yash_Gajjar) & Admin OTP Desk. Get the 6-digit OTP from Admin and enter it below.`;
+      if (espHashActive && !code) {
+        infoEl.textContent = `Active OTP already issued by Admin for ${user.username} on ESP8266. Enter the 6-digit code from Admin Yash_Gajjar.`;
+      } else {
+        infoEl.textContent = user.role === 'admin'
+          ? 'Admin verification OTP dispatched to ntfy.sh Push & ESP8266 Serial/Logs.'
+          : `OTP sent to Admin (Yash_Gajjar) & Admin OTP Desk. Get the 6-digit OTP from Admin and enter it below.`;
+      }
     }
     if (modal) modal.classList.remove('hidden');
 
@@ -8331,11 +8622,15 @@ const App = (() => {
       }
     }, 1000);
 
-    dispatchOtpToChannels(user, code);
+    if (generatedHere || code) {
+      dispatchOtpToChannels(user, code);
+    } else {
+      console.log('[OTP-TEST] Existing ESP OTP hash detected:', JSON.stringify({ username: user.username, role: user.role, espHashActive: true }));
+    }
     toast(`Enter 6-digit OTP from Admin for ${user.username}`, 'info');
   }
 
-  function verifyLoginOtp() {
+  async function verifyLoginOtp() {
     const inputEl = document.getElementById('inputLoginOtp');
     const entered = (inputEl ? inputEl.value : '').trim();
     if (!state.otpPending || !state.otpPending.user) {
@@ -8348,19 +8643,62 @@ const App = (() => {
       toast('OTP expired! Click Request Admin OTP Again.', 'error');
       return;
     }
-    // Accept either state.otpPending.code OR any live Admin-issued OTP stored for this user
-    let validCode = state.otpPending.code;
-    try {
-      const rawIssued = localStorage.getItem(`cyberrelay_admin_otp_${state.otpPending.user.username.toLowerCase()}`);
-      if (rawIssued) {
-        const parsed = JSON.parse(rawIssued);
-        if (parsed && parsed.code && Date.now() < parsed.expiresAt && entered === String(parsed.code)) {
-          validCode = String(parsed.code);
-        }
-      }
-    } catch (e) {}
+    if (!entered || entered.length < 4) {
+      vibrate(200);
+      toast('Enter the 6-digit OTP from Admin Yash_Gajjar.', 'error');
+      return;
+    }
 
-    if (entered !== validCode) {
+    const targetUser = state.otpPending.user;
+    const lowerUser = String(targetUser.username || '').trim().toLowerCase();
+    let verified = false;
+
+    // 1. Check current pending session code
+    if (state.otpPending.code && entered === String(state.otpPending.code)) {
+      verified = true;
+    }
+
+    // 2. Check live Admin-issued OTP stored locally for this user
+    if (!verified) {
+      try {
+        const rawIssued = localStorage.getItem(`cyberrelay_admin_otp_${lowerUser}`);
+        if (rawIssued) {
+          const parsed = JSON.parse(rawIssued);
+          if (parsed && parsed.code && Date.now() < parsed.expiresAt && entered === String(parsed.code)) {
+            verified = true;
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 3. Cross-device check: compare salted FNV-1a hash synced from ESP8266 telemetry (MQTT/HTTP)
+    if (!verified && state.espOtpHashes && state.espOtpHashes[lowerUser]) {
+      const enteredHash = computeSaltedOtpHash(targetUser.username, entered);
+      if (enteredHash === String(state.espOtpHashes[lowerUser]).toLowerCase()) {
+        verified = true;
+      }
+    }
+
+    // 4. Direct ESP AP verification endpoint fallback (/api/auth/verify_otp)
+    if (!verified && state.connectionMode === 'local') {
+      try {
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 1500);
+        const res = await fetch(`${(state.espHost || 'http://192.168.4.1').replace(/\/+$/, '')}/api/auth/verify_otp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: targetUser.username, otp: entered }),
+          signal: controller.signal
+        });
+        clearTimeout(tid);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.valid === true) verified = true;
+        }
+      } catch (e) {}
+    }
+
+    if (!verified) {
       vibrate(200);
       toast('Invalid 6-digit OTP. Confirm code with Admin Yash_Gajjar.', 'error');
       return;
@@ -8369,7 +8707,8 @@ const App = (() => {
     const { user, remember, isNewReg } = state.otpPending;
     console.log('[OTP-TEST] Verified OTP OK:', JSON.stringify({ username: user.username, role: user.role, entered }));
     logConsole('OTP', `[TEST OTP VERIFIED] user=${user.username} code=${entered}`);
-    try { localStorage.removeItem(`cyberrelay_admin_otp_${user.username.toLowerCase()}`); } catch (e) {}
+    try { localStorage.removeItem(`cyberrelay_admin_otp_${lowerUser}`); } catch (e) {}
+    if (state.espOtpHashes) delete state.espOtpHashes[lowerUser];
     cancelOtpLogin(true);
     finalizeLoginSession(user, remember, isNewReg);
   }
@@ -8407,9 +8746,77 @@ const App = (() => {
       clearPermanentSession();
       if (state.pollInterval) clearInterval(state.pollInterval);
       if (state._pollTimerId) clearTimeout(state._pollTimerId);
+      disconnectMqttCloud();
+      state.connected = false;
+      state.espConnected = false;
+      state.cloudConnected = false;
+      state.espHandshakeAck = false;
+      state.espHandshakeMode = '';
+      state.lastAckMs = 0;
       toast('Logged out successfully', 'info');
       showLoginView();
     }
+  }
+
+  function isEspAckReady() {
+    if (state.simulated) return true;
+    return !!(state.connected && state.espHandshakeAck && state.espHandshakeMode === state.connectionMode);
+  }
+
+  function requireEspAck(actionName) {
+    if (isEspAckReady()) return true;
+    vibrate(150);
+    toast(`Waiting for ESP8266 ACK handshake (${state.connectionMode === 'cloud' ? 'Cloud' : 'Local AP'}) before ${actionName || 'performing actions'}.`, 'warning');
+    const banner = document.getElementById('espAckRequiredBanner');
+    if (banner) banner.style.display = 'flex';
+    requestEspAckNow(true);
+    return false;
+  }
+
+  function bindNativeLocalWifi(isLocal) {
+    if (window.AndroidNative && typeof window.AndroidNative.bindToLocalWifi === 'function') {
+      try { window.AndroidNative.bindToLocalWifi(!!isLocal); } catch (e) {}
+    }
+  }
+
+  function syncNtfyTopicToNative() {
+    if (window.AndroidNative && typeof window.AndroidNative.saveNtfyTopic === 'function' && state.ntfyTopic) {
+      try { window.AndroidNative.saveNtfyTopic(String(state.ntfyTopic)); } catch (e) {}
+    }
+  }
+
+  async function requestEspAckNow(silentToast = false) {
+    if (!silentToast) toast('Auto-testing ESP8266 ACK handshake...', 'info');
+    if (state._ackTestTimer) {
+      clearTimeout(state._ackTestTimer);
+      state._ackTestTimer = null;
+    }
+    state.ackTesting = true;
+    bindNativeLocalWifi(state.connectionMode === 'local');
+    updateUI();
+
+    if (state.connectionMode === 'cloud') {
+      state._ackTestTimer = setTimeout(() => {
+        if (!isEspAckReady()) {
+          state.ackTesting = false;
+          updateUI();
+        }
+      }, 4500);
+      if (mqttState.ws && mqttState.ws.readyState === WebSocket.OPEN && mqttState.connected) {
+        mqttPublishCommand('PING_ACK', { requestedBy: state.currentUser ? state.currentUser.username : 'APP_USER' });
+      } else {
+        connectMqttCloud();
+      }
+      await fetchStatus();
+    } else {
+      state._forceNextSnap = true;
+      try {
+        await fetchLocalEspStatus();
+      } finally {
+        state.ackTesting = false;
+      }
+    }
+    updateUI();
   }
 
   // ---------------------------------------------------------------------------
@@ -8424,8 +8831,16 @@ const App = (() => {
     state._connSwitchSeq = (state._connSwitchSeq || 0) + 1;
     state.connectionMode = mode;
     state.connected = false;
+    state.espHandshakeAck = false;
+    state.espHandshakeMode = '';
+    state.ackTesting = true;
+    if (state._ackTestTimer) {
+      clearTimeout(state._ackTestTimer);
+      state._ackTestTimer = null;
+    }
     state.consecutiveErrors = 0;
     state._forceNextSnap = true;
+    bindNativeLocalWifi(mode === 'local');
     if (state._pollTimerId) {
       clearTimeout(state._pollTimerId);
       state._pollTimerId = null;
@@ -8437,48 +8852,62 @@ const App = (() => {
 
     if (mode === 'cloud') {
       state.espConnected = false;
-      toast('Switched to Worldwide Cloud (MQTT + Firebase)', 'info');
+      toast('Testing Worldwide Cloud ACK (MQTT + Firebase)...', 'info');
       const ft = document.getElementById('ftCloudStatus');
-      if (ft) ft.textContent = 'Worldwide Cloud Active';
+      if (ft) ft.textContent = 'Testing Cloud ACK...';
       updateConnectionModeButtons();
       connectMqttCloud();
+      state._ackTestTimer = setTimeout(() => {
+        if (!isEspAckReady()) {
+          state.ackTesting = false;
+          updateUI();
+        }
+      }, 4500);
     } else {
       state.cloudConnected = false;
       disconnectMqttCloud();
-      toast(`Switched to Local AP Mode (${state.espHost})`, 'info');
+      toast(`Testing Local AP ACK (${state.espHost})...`, 'info');
       const ft = document.getElementById('ftCloudStatus');
-      if (ft) ft.textContent = 'Local AP Active';
+      if (ft) ft.textContent = 'Testing Local AP ACK...';
       updateConnectionModeButtons();
     }
 
     updateConnectionStatus();
     Promise.resolve(fetchStatus()).catch(() => {}).finally(() => {
+      if (mode === 'local') {
+        state.ackTesting = false;
+        updateUI();
+      }
       scheduleNextPoll();
     });
   }
 
   function updateConnectionModeButtons() {
     const isLocal = state.connectionMode === 'local';
-    // Strictly only the active selected mode can ever display green connected state
-    const localConnected = isLocal && !!state.connected;
-    const cloudConnected = !isLocal && (!!state.connected || !!mqttState.connected);
+    const ackOk = isEspAckReady();
+    const testing = !ackOk && !!state.ackTesting;
+    // Green = ACK verified; Yellow = actively auto-testing ACK; Slate = unacked/idle
+    const localAcked = isLocal && ackOk;
+    const cloudAcked = !isLocal && ackOk;
+    const localTesting = isLocal && testing;
+    const cloudTesting = !isLocal && testing;
 
     ['btnModeLocal', 'authBtnLocal'].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
       if (isLocal) {
-        el.className = localConnected ? 'mode-btn active state-connected' : 'mode-btn active state-connecting';
+        el.className = localAcked ? 'mode-btn active state-connected' : (localTesting ? 'mode-btn active state-connecting' : 'mode-btn active state-unacked');
       } else {
-        el.className = 'mode-btn';
+        el.className = 'mode-btn state-unacked';
       }
     });
     ['btnModeCloud', 'authBtnCloud'].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
       if (!isLocal) {
-        el.className = cloudConnected ? 'mode-btn active state-connected' : 'mode-btn active state-connecting';
+        el.className = cloudAcked ? 'mode-btn active state-connected' : (cloudTesting ? 'mode-btn active state-connecting' : 'mode-btn active state-unacked');
       } else {
-        el.className = 'mode-btn';
+        el.className = 'mode-btn state-unacked';
       }
     });
   }
@@ -8567,6 +8996,10 @@ const App = (() => {
         const prevSync = state.system.timeSynced;
         state.connected = true;
         state.espConnected = true;
+        state.espHandshakeAck = true;
+        state.espHandshakeMode = 'local';
+        state.ackTesting = false;
+        state.lastAckMs = Date.now();
         state.consecutiveErrors = 0;
         hideConnNotice();
 
@@ -8961,7 +9394,7 @@ const App = (() => {
 
   async function fetchLocalEspStatus() {
     if (state.connectionMode !== 'local') return;
-    if (state._isFetchingLocal) {
+    if (state._isFetchingLocal || state._cmdInFlight) {
       state._pendingRefetchAfterSync = true;
       return;
     }
@@ -8972,9 +9405,10 @@ const App = (() => {
     try {
       const configuredHost = (state.espHost || 'http://192.168.4.1').replace(/\/+$/, '');
       const savedStaIp = localStorage.getItem('cyberrelay_last_sta_ip');
-      const candidates = [configuredHost];
-      if (!candidates.includes('http://192.168.4.1')) {
-        candidates.push('http://192.168.4.1');
+      // Always try direct SoftAP 192.168.4.1 first when default/AP host, avoiding stale router IP delays
+      const candidates = ['http://192.168.4.1'];
+      if (!candidates.includes(configuredHost)) {
+        candidates.push(configuredHost);
       }
       if (savedStaIp && savedStaIp !== '0.0.0.0') {
         const staUrl = `http://${savedStaIp}`;
@@ -9023,6 +9457,10 @@ const App = (() => {
       applyTelemetryData(data);
       state.connected = true;
       state.espConnected = true;
+      state.espHandshakeAck = true;
+      state.espHandshakeMode = 'local';
+      state.ackTesting = false;
+      state.lastAckMs = Date.now();
       state.consecutiveErrors = 0;
       hideConnNotice();
       updateUI();
@@ -9053,6 +9491,7 @@ const App = (() => {
     ws: null,
     connected: false,
     connecting: false,
+    _awaitingLiveAck: false,
     brokerIdx: 0,
     rxBuffer: new Uint8Array(0),
     pingTimer: null,
@@ -9139,6 +9578,7 @@ const App = (() => {
     mqttState.ws = null;
     mqttState.connected = false;
     mqttState.connecting = false;
+    mqttState._awaitingLiveAck = false;
     mqttState.rxBuffer = new Uint8Array(0);
     mqttState.pendingCmdQueue = [];
     if (oldWs) {
@@ -9209,8 +9649,12 @@ const App = (() => {
         if (ws !== mqttState.ws) return;
         mqttState.connecting = false;
         mqttState.connected = false;
+        mqttState._awaitingLiveAck = false;
         mqttState.brokerIdx++;
         if (state.connectionMode === 'cloud') {
+          state.connected = false;
+          state.espHandshakeAck = false;
+          state.espHandshakeMode = '';
           handleConnectionFailure(new Error('MQTT socket error'), 'Worldwide Cloud');
         }
       };
@@ -9220,12 +9664,17 @@ const App = (() => {
         mqttState.ws = null;
         mqttState.connecting = false;
         mqttState.connected = false;
+        mqttState._awaitingLiveAck = false;
         if (mqttState.pingTimer) {
           clearInterval(mqttState.pingTimer);
           mqttState.pingTimer = null;
         }
         if (state.connectionMode === 'cloud') {
-          updateConnectionModeButtons();
+          state.connected = false;
+          state.cloudConnected = false;
+          state.espHandshakeAck = false;
+          state.espHandshakeMode = '';
+          updateUI();
         }
       };
     } catch (e) {
@@ -9253,24 +9702,50 @@ const App = (() => {
       if (buf.length < totalLen) { mqttState.rxBuffer = buf; return; }
 
       const pktType = buf[0] & 0xF0;
+      const pktFlags = buf[0] & 0x0F;
+      const isRetained = (pktFlags & 0x01) !== 0;
       const body = buf.slice(idx, totalLen);
       buf = buf.slice(totalLen);
 
       if (pktType === 0x20 && body.length >= 2 && body[1] === 0) {
-        // CONNACK OK!
+        // Broker CONNACK OK — stay UNACKED until live ESP8266 responds to PING_ACK!
         if (ws !== mqttState.ws || state.connectionMode !== 'cloud') return;
         mqttState.connected = true;
-        state.connected = true;
-        state.cloudConnected = true;
+        mqttState._awaitingLiveAck = true;
+        state.connected = false;
+        state.cloudConnected = false;
+        state.espHandshakeAck = false;
+        state.espHandshakeMode = '';
         state.consecutiveErrors = 0;
         hideConnNotice();
         const prefix = state.mqttTopicPrefix || 'cyberrelay/yash_gajjar_8266';
         safeMqttSend(ws, mqttBuildSubscribePkt(1, [`${prefix}/telemetry`, `${prefix}/alerts`]));
+        // Allow broker 250ms to register SUBSCRIBE before sending PING_ACK (prevents missing instant reply), plus 1 retry at 1500ms
+        setTimeout(() => {
+          if (ws === mqttState.ws && ws.readyState === WebSocket.OPEN && state.connectionMode === 'cloud') {
+            safeMqttSend(ws, mqttBuildPublishPkt(`${prefix}/cmd`, JSON.stringify({
+              action: 'PING_ACK',
+              cmdId: `ack_${Date.now()}`,
+              requestedBy: state.currentUser ? state.currentUser.username : 'APP_USER',
+              timestamp: Math.floor(Date.now() / 1000)
+            }), false));
+          }
+        }, 250);
+        setTimeout(() => {
+          if (ws === mqttState.ws && ws.readyState === WebSocket.OPEN && state.connectionMode === 'cloud' && mqttState._awaitingLiveAck) {
+            safeMqttSend(ws, mqttBuildPublishPkt(`${prefix}/cmd`, JSON.stringify({
+              action: 'PING_ACK',
+              cmdId: `ack2_${Date.now()}`,
+              requestedBy: state.currentUser ? state.currentUser.username : 'APP_USER',
+              timestamp: Math.floor(Date.now() / 1000)
+            }), false));
+          }
+        }, 1500);
         if (mqttState.pingTimer) clearInterval(mqttState.pingTimer);
         mqttState.pingTimer = setInterval(() => {
           safeMqttSend(mqttState.ws, new Uint8Array([0xC0, 0x00]));
         }, 20000);
-        logConsole('FIREBASE', `MQTT Worldwide Cloud ONLINE (${MQTT_WS_ENDPOINTS[mqttState.brokerIdx % MQTT_WS_ENDPOINTS.length]})`);
+        logConsole('FIREBASE', `MQTT Broker connected (${MQTT_WS_ENDPOINTS[mqttState.brokerIdx % MQTT_WS_ENDPOINTS.length]}). Waiting for live ESP ACK...`);
         // Auto-sync Phone Date & Time over Cloud upon connect (Req 1)
         syncPhoneTimeToEsp(false);
         const nowMs = Date.now();
@@ -9288,16 +9763,15 @@ const App = (() => {
         const qos = (pktType >> 1) & 0x03;
         if (qos > 0) pOffset += 2;
         const msgStr = new TextDecoder().decode(body.slice(pOffset));
-        handleMqttMessage(topic, msgStr);
+        handleMqttMessage(topic, msgStr, isRetained);
       }
     }
     mqttState.rxBuffer = buf;
   }
 
-  function handleMqttMessage(topic, msgStr) {
+  function handleMqttMessage(topic, msgStr, isRetained = false) {
     try {
       const data = JSON.parse(msgStr);
-      const t0 = Date.now();
       if (topic.endsWith('/alerts')) {
         handleSuspiciousTouchAlert(data);
         return;
@@ -9306,9 +9780,21 @@ const App = (() => {
         state.pingMs = 35;
         if (data.wifiRssi !== undefined && data.wifiRssi !== 0) state.wifiRssi = data.wifiRssi;
         applyTelemetryData(data);
-        state.connected = true;
-        state.consecutiveErrors = 0;
-        hideConnNotice();
+        if (!isRetained) {
+          mqttState._awaitingLiveAck = false;
+          state.connected = true;
+          state.cloudConnected = true;
+          state.espHandshakeAck = true;
+          state.espHandshakeMode = 'cloud';
+          state.ackTesting = false;
+          if (state._ackTestTimer) {
+            clearTimeout(state._ackTestTimer);
+            state._ackTestTimer = null;
+          }
+          state.lastAckMs = Date.now();
+          state.consecutiveErrors = 0;
+          hideConnNotice();
+        }
         updateUI();
       }
     } catch (e) {
@@ -9318,16 +9804,19 @@ const App = (() => {
 
   function mqttPublishCommand(actionName, extraParams) {
     if (!mqttState.ws || mqttState.ws.readyState !== WebSocket.OPEN || !mqttState.connected) {
-      // Only queue non-mutating clock sync; NEVER queue EXTRA_TIME/TRIGGER for delayed ghost execution on wakeup!
-      if (actionName === 'SYNC_TIME') {
-        mqttState.pendingCmdQueue = [{ actionName, extraParams, queuedAt: Date.now() }];
-      }
+      // Queue fresh user commands for up to 8s while Cloud socket connects; keep at most 1 sync + 1 action
+      const nowQ = Date.now();
+      mqttState.pendingCmdQueue = (mqttState.pendingCmdQueue || []).filter(item =>
+        item && (nowQ - (item.queuedAt || 0)) <= 8000 && item.actionName !== actionName
+      );
+      mqttState.pendingCmdQueue.push({ actionName, extraParams, queuedAt: nowQ });
       connectMqttCloud();
       return false;
     }
     const prefix = state.mqttTopicPrefix || 'cyberrelay/yash_gajjar_8266';
     const commandPayload = {
       action: actionName,
+      cmdId: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       requestedBy: state.currentUser ? state.currentUser.username : 'APP_USER',
       userRole: state.currentUser ? state.currentUser.role : '',
       oneTimeToken: state.oneTimeToken || '',
@@ -9413,9 +9902,20 @@ const App = (() => {
       }
 
       applyTelemetryData(data);
-      state.connected = true;
-      state.consecutiveErrors = 0;
-      hideConnNotice();
+      const fbUptime = parseInt(data.uptimeSeconds || 0, 10);
+      const fbEpoch = parseInt(data.currentEpoch || 0, 10);
+      const isFreshFb = (state._lastFirebaseUptime !== undefined && fbUptime !== state._lastFirebaseUptime) ||
+        (fbEpoch > 1700000000 && Math.abs(Math.floor(Date.now() / 1000) - fbEpoch) < 120);
+      state._lastFirebaseUptime = fbUptime;
+      if (isFreshFb) {
+        state.connected = true;
+        state.cloudConnected = true;
+        state.espHandshakeAck = true;
+        state.espHandshakeMode = 'cloud';
+        state.lastAckMs = Date.now();
+        state.consecutiveErrors = 0;
+        hideConnNotice();
+      }
       updateUI();
       logCloudEvent('SYNC', `GET /telemetry.json HTTP/200 (${rtt}ms) - Mode: ${state.system.mode}, Relay: ${state.system.relayActive ? 'ON' : 'OFF'}`);
     } catch (err) {
@@ -9431,8 +9931,10 @@ const App = (() => {
     state.consecutiveErrors++;
     // Req 2: Do NOT drop AP on 1-2 transient RF hiccups; tolerate 3+ errors before switching offline
     if (state.consecutiveErrors >= 3) {
-      if (state.connected) {
+      if (state.connected || state.espHandshakeAck) {
         state.connected = false;
+        state.espHandshakeAck = false;
+        state.espHandshakeMode = '';
         toast(`${context} connection lost — retrying every 2.5s`, 'error');
       }
       showConnNotice();
@@ -9732,6 +10234,10 @@ const App = (() => {
       state.ack = { ...state.ack, ...data.ack };
     }
 
+    if (data.otpHashes && typeof data.otpHashes === 'object') {
+      state.espOtpHashes = { ...data.otpHashes };
+    }
+
     // Sync database user list & active session username/role with ESP8266 flash DB (Req 1)
     if (data.users && Array.isArray(data.users)) {
       data.users.forEach(dbU => {
@@ -9873,6 +10379,13 @@ const App = (() => {
   }
 
   async function enableBrowserPushPermission() {
+    syncNtfyTopicToNative();
+    if (window.AndroidNative && typeof window.AndroidNative.requestNotificationPermission === 'function') {
+      try {
+        const granted = window.AndroidNative.requestNotificationPermission();
+        toast(granted ? 'Android Push Notifications Enabled!' : 'Allow Notifications prompt shown on phone', granted ? 'success' : 'info');
+      } catch (e) {}
+    }
     if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
       try {
         const perm = await Notification.requestPermission();
@@ -10073,6 +10586,7 @@ const App = (() => {
   }
 
   async function handleRelayFormSubmit() {
+    if (!requireEspAck('Save Relay Configuration')) return;
     const id = parseInt(document.getElementById('relayFormId').value, 10);
     const name = (document.getElementById('relayFormName').value || '').trim();
     const pin = parseInt(document.getElementById('relayFormPin').value, 10);
@@ -10102,6 +10616,7 @@ const App = (() => {
   }
 
   async function deleteRelay(id) {
+    if (!requireEspAck('Delete Relay Channel')) return;
     if (!confirm(`Remove Relay channel ${id} from hardware? The GPIO pin will be released.`)) return;
     const url = `${state.espHost.replace(/\/+$/, '')}/api/relay/delete`;
     try {
@@ -10124,6 +10639,7 @@ const App = (() => {
   // BUZZER TEST
   // ---------------------------------------------------------------------------
   async function testBuzzerSound() {
+    if (!requireEspAck('Test Buzzer')) return;
     toast('Sending buzzer test to ESP8266...', 'info');
     try {
       const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/control`, {
@@ -10149,6 +10665,7 @@ const App = (() => {
       toast('Please sign in first', 'error');
       return;
     }
+    if (!requireEspAck('Relay Power Control')) return;
     if (!checkLocalWifiBeforeAction('Relay Power Control')) return;
     if (state.currentUser.role === 'guest_analytics') {
       vibrate(200);
@@ -10198,6 +10715,7 @@ const App = (() => {
       toast('Please sign in first', 'error');
       return;
     }
+    if (!requireEspAck('Virtual D2 Touch Switch')) return;
     if (state.currentUser.role === 'guest_analytics') {
       vibrate(200);
       toast('Access Denied: Guest accounts are read-only', 'error');
@@ -10232,6 +10750,7 @@ const App = (() => {
       toast('Please sign in first', 'error');
       return;
     }
+    if (!requireEspAck('Toggle Relay Power')) return;
     if (!checkLocalWifiBeforeAction('Toggle Relay Power')) return;
     if (state.currentUser.role === 'guest_analytics') {
       vibrate(200);
@@ -10281,29 +10800,60 @@ const App = (() => {
   }
 
   async function sendLocalEspCommand(action, extraParams = {}) {
-    const url = `${state.espHost.replace(/\/+$/, '')}/api/control`;
+    bindNativeLocalWifi(true);
+    const url = `${(state.espHost || 'http://192.168.4.1').replace(/\/+$/, '')}/api/control`;
+    const payload = JSON.stringify({
+      action: action,
+      cmdId: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      userRole: state.currentUser ? state.currentUser.role : '',
+      oneTimeToken: state.oneTimeToken || '',
+      relayId: state.selectedRelayId || 1,
+      ...extraParams
+    });
+
+    state._cmdInFlight = true;
+    let lastErr = null;
     try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: action,
-          userRole: state.currentUser ? state.currentUser.role : '',
-          oneTimeToken: state.oneTimeToken || '',
-          relayId: state.selectedRelayId || 1,
-          ...extraParams
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'ESP execution failed');
-      toast(data.message || `Command ${action} executed`, 'success');
-      logCloudEvent('CMD', `POST /api/control -> ${action} (Relay ${extraParams.relayId || 1}) (HTTP 200)`);
-      state.oneTimeToken = '';
-      fetchStatus();
-    } catch (e) {
-      toast(e.message || 'Command failed', 'error');
-      logCloudEvent('ERR', `Command ${action} failed: ${e.message}`);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 3500);
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+            signal: controller.signal
+          });
+          clearTimeout(tid);
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.message || 'ESP execution failed');
+          toast(data.message || `Command ${action} executed`, 'success');
+          logCloudEvent('CMD', `POST /api/control -> ${action} (Relay ${extraParams.relayId || 1}) (HTTP 200)`);
+          state.oneTimeToken = '';
+          state.connected = true;
+          state.espHandshakeAck = true;
+          state.espHandshakeMode = 'local';
+          state.ackTesting = false;
+          state.consecutiveErrors = 0;
+          state.lastAckMs = Date.now();
+          // Brief pause lets ESP8266 finish closing socket cleanly before next /api/status poll
+          setTimeout(() => {
+            if (state.connectionMode === 'local') fetchStatus();
+          }, 180);
+          return;
+        } catch (e) {
+          clearTimeout(tid);
+          lastErr = e;
+          if (attempt === 0) {
+            await new Promise(r => setTimeout(r, 250));
+          }
+        }
+      }
+    } finally {
+      state._cmdInFlight = false;
     }
+    toast((lastErr && lastErr.message) || 'Command failed', 'error');
+    logCloudEvent('ERR', `Command ${action} failed: ${lastErr ? lastErr.message : 'Unknown error'}`);
   }
 
   async function sendFirebaseCommand(actionName, extraParams) {
@@ -10356,6 +10906,7 @@ const App = (() => {
   }
 
   async function cancelCycle() {
+    if (!requireEspAck('Emergency Cutoff')) return;
     if (!checkLocalWifiBeforeAction('Emergency Cutoff')) return;
     if (state.currentUser && state.currentUser.role === 'guest_analytics') {
       toast('Access Denied: Guest accounts are read-only', 'error');
@@ -10368,6 +10919,7 @@ const App = (() => {
   }
 
   async function resetLockout() {
+    if (!requireEspAck('Reset Lockout')) return;
     if (!checkLocalWifiBeforeAction('Reset Lockout')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       vibrate(200);
@@ -10384,6 +10936,7 @@ const App = (() => {
   // EXTEND ACTIVE RELAY TIMER (FOR ADMIN)
   // ---------------------------------------------------------------------------
   async function extendActiveTimer(minutes) {
+    if (!requireEspAck('Extend Timer')) return;
     if (!checkLocalWifiBeforeAction('Extend Timer')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Admin Authority Required: Only Super Administrator can extend active timer', 'error');
@@ -10445,6 +10998,7 @@ const App = (() => {
   // ADMIN TEMPORARY EXTRA TIME GRANT (3-5H OUT-OF-BATTERY OVERRIDE, REQ 7)
   // ---------------------------------------------------------------------------
   async function grantExtraTime(minutes, customReason) {
+    if (!requireEspAck('Grant Extra Time')) return;
     if (!checkLocalWifiBeforeAction('Grant Extra Time')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Strict Admin Only: Yash_Gajjar must grant temporary extra time', 'error');
@@ -10507,6 +11061,7 @@ const App = (() => {
 
   // Normal User / Admin starts already-banked Extra Time without wiping unused hours on pause (Req 2, 3)
   async function startExtraTimeBank() {
+    if (!requireEspAck('Start Extra Time Bank')) return;
     if (!checkLocalWifiBeforeAction('Start Extra Time Bank')) return;
     if (!state.currentUser || state.currentUser.role === 'guest_analytics') {
       toast('Guest Analytics accounts are read-only.', 'error');
@@ -10558,6 +11113,7 @@ const App = (() => {
 
   // Req 1: Single Consolidated Time Grant Action (Handles 15m, 30m, 1h, 3h, 4h, 5h & custom cleanly)
   function grantUnifiedTime(minutes, customReason) {
+    if (!requireEspAck('Grant Time')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Strict Admin Only: Yash_Gajjar must grant time', 'error');
       return;
@@ -10588,6 +11144,7 @@ const App = (() => {
 
   // Req 5: Admin Edit / Reduce / Clear Extra Time Bank immediately from container
   async function setExtraTimeBankMinutes(minutes) {
+    if (!requireEspAck('Update Extra Time Bank')) return;
     if (!checkLocalWifiBeforeAction('Update Extra Time Bank')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Only Administrator (Yash_Gajjar) can edit banked Extra Time', 'error');
@@ -10641,6 +11198,7 @@ const App = (() => {
   }
 
   async function clearExtraTimeBankNow() {
+    if (!requireEspAck('Stop & Clear Extra Time')) return;
     if (!checkLocalWifiBeforeAction('Stop & Clear Extra Time')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Only Administrator can stop & clear Extra Time', 'error');
@@ -10677,6 +11235,7 @@ const App = (() => {
   // ADMIN TEMPORARY DISABLE / ENABLE USER ACCOUNTS
   // ---------------------------------------------------------------------------
   async function toggleUserStatus(targetUsername, newStatus) {
+    if (!requireEspAck('User Management')) return;
     if (!checkLocalWifiBeforeAction('User Management')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Only Administrator can change account status', 'error');
@@ -10797,6 +11356,7 @@ const App = (() => {
   }
 
   async function saveTimers() {
+    if (!requireEspAck('Save Timer Config')) return;
     if (!checkLocalWifiBeforeAction('Save Timer Config')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Admin access required to change timer settings', 'error');
@@ -11511,27 +12071,64 @@ const App = (() => {
     if (rssiVal) rssiVal.textContent = state.wifiRssi !== null ? `${state.wifiRssi} dBm` : '-- dBm';
 
     if (pill && text) {
-      if (state.connected) {
+      if (isEspAckReady()) {
         pill.className = 'status-pill online conn-status-pill pill-connected';
         text.textContent = state.connectionMode === 'cloud'
-          ? (mqttState.connected ? 'Cloud MQTT OK' : 'Firebase OK')
-          : 'ESP AP OK';
+          ? (mqttState.connected ? 'Cloud ACK OK' : 'Firebase ACK OK')
+          : 'ESP AP ACK OK';
+      } else if (state.ackTesting) {
+        pill.className = 'status-pill conn-status-pill pill-connecting';
+        text.textContent = 'Testing ACK...';
       } else {
-        pill.className = 'status-pill offline conn-status-pill pill-offline';
-        text.textContent = state.connectionMode === 'cloud' ? 'Cloud Wait...' : 'AP Offline';
+        pill.className = 'status-pill conn-status-pill pill-unacked';
+        text.textContent = state.connectionMode === 'cloud' ? 'Cloud Wait ACK' : 'AP Wait ACK';
       }
     }
     updateConnectionModeButtons();
   }
 
   function updateOperationalState() {
+    const ackOk = isEspAckReady();
+    const testing = !ackOk && !!state.ackTesting;
+    const ackBanner = document.getElementById('espAckRequiredBanner');
+    const ackTitle = document.getElementById('espAckBannerTitle');
+    const ackSub = document.getElementById('espAckBannerSub');
+    if (ackBanner) {
+      ackBanner.style.display = ackOk ? 'none' : 'flex';
+      if (ackBanner.classList) ackBanner.classList.toggle('is-testing', testing);
+      if (ackTitle) {
+        if (testing) {
+          ackTitle.textContent = state.connectionMode === 'cloud'
+            ? 'Auto-Testing Cloud ESP8266 ACK...'
+            : 'Auto-Testing Local AP ESP8266 ACK...';
+        } else {
+          ackTitle.textContent = state.connectionMode === 'cloud'
+            ? 'Waiting for Cloud ESP8266 Connection ACK'
+            : 'Waiting for Local AP ESP8266 Connection ACK';
+        }
+      }
+      if (ackSub) {
+        ackSub.textContent = testing
+          ? 'Verifying live ACK handshake with ESP8266 (Yellow = Testing, Green = Connected)...'
+          : (state.connectionMode === 'cloud'
+              ? 'MQTT broker connected or polling — waiting for live ESP8266 ACK before unlocking controls & settings.'
+              : `Connect to Xenithra_Tech_Wifi (${state.espHost || 'http://192.168.4.1'}) and wait for live ESP8266 ACK to unlock controls.`);
+      }
+    }
+
     const badge = document.getElementById('sysStateBadge') || document.getElementById('modeBadge');
     const modeText = document.getElementById('sysStateText') || document.getElementById('modeText');
     if (badge) {
-      badge.className = 'state-badge ' + (state.system.mode === 'RELAY_ON' ? 'badge-active' : (state.system.mode === 'LOCKOUT' ? 'badge-blue-cooldown' : 'badge-idle'));
+      if (!ackOk) {
+        badge.className = testing ? 'state-badge badge-testing-ack' : 'state-badge badge-wait-ack';
+      } else {
+        badge.className = 'state-badge ' + (state.system.mode === 'RELAY_ON' ? 'badge-active' : (state.system.mode === 'LOCKOUT' ? 'badge-blue-cooldown' : 'badge-idle'));
+      }
     }
     if (modeText) {
-      if (state.system.mode === 'RELAY_ON') {
+      if (!ackOk) {
+        modeText.textContent = testing ? 'TESTING ESP ACK...' : 'WAITING ESP ACK';
+      } else if (state.system.mode === 'RELAY_ON') {
         modeText.textContent = state.system.isExtraTimeSession ? 'EXTRA TIME ACTIVE' : `RELAY ON (${(state.config.onHours || 7).toFixed(0)}h TIMER)`;
       } else if (state.system.mode === 'LOCKOUT') {
         modeText.textContent = 'COOLDOWN (BLUE)';
@@ -11543,7 +12140,7 @@ const App = (() => {
     // Time Sync Wait Banner (Req 1)
     const timeBanner = document.getElementById('timeSyncBanner');
     if (timeBanner) {
-      timeBanner.style.display = (state.connected && !state.system.timeSynced) ? 'flex' : 'none';
+      timeBanner.style.display = (ackOk && !state.system.timeSynced) ? 'flex' : 'none';
     }
 
     // Live Clock & Sunday-to-Sunday Schedule Bar (Req 1, 2, 3)
@@ -11658,6 +12255,7 @@ const App = (() => {
 
   // Req 2: Admin issues 6-digit OTP for User login verification
   function adminIssueUserOtp() {
+    if (!requireEspAck('Issue User OTP')) return;
     if (!state.currentUser || state.currentUser.role !== 'admin') {
       toast('Only Admin (Yash_Gajjar) can issue User OTPs', 'error');
       return;
@@ -11665,9 +12263,11 @@ const App = (() => {
     const targetUser = document.getElementById('selectAdminOtpUser')?.value || 'Mahi_Gajjar';
     const code = String(Math.floor(100000 + Math.random() * 900000));
     const expiresAt = Date.now() + 300000;
+    const lowerUser = targetUser.toLowerCase();
     try {
-      localStorage.setItem(`cyberrelay_admin_otp_${targetUser.toLowerCase()}`, JSON.stringify({ code, expiresAt }));
+      localStorage.setItem(`cyberrelay_admin_otp_${lowerUser}`, JSON.stringify({ code, expiresAt }));
     } catch (e) {}
+    state.espOtpHashes = { ...(state.espOtpHashes || {}), [lowerUser]: computeSaltedOtpHash(targetUser, code) };
 
     const disp = document.getElementById('adminIssuedOtpDisplay');
     const meta = document.getElementById('adminIssuedOtpMeta');
@@ -11858,6 +12458,21 @@ const App = (() => {
       bulbEl.classList.remove('bulb-charging-active', 'bulb-cooldown', 'bulb-ready', 'bulb-on');
     }
 
+    if (!isEspAckReady()) {
+      if (countLabel) countLabel.textContent = state.ackTesting ? 'TESTING ESP ACK...' : 'WAITING FOR ESP ACK';
+      if (countSub) countSub.textContent = state.ackTesting
+        ? 'Auto-testing connection ACK with ESP8266 (Yellow = Testing, Green = ACK Verified)...'
+        : 'Connect AP or Cloud and wait for live ESP8266 ACK to unlock controls.';
+      if (clockEl) clockEl.classList.remove('clock-blue');
+      if (progressCircle) {
+        const GAUGE_CIRCUMFERENCE = 2 * Math.PI * 110;
+        progressCircle.style.strokeDashoffset = GAUGE_CIRCUMFERENCE;
+        progressCircle.style.stroke = state.ackTesting ? '#facc15' : '#64748b';
+      }
+      updateClock(0);
+      return;
+    }
+
     if (mode === 'RELAY_ON') {
       total = r.totalOnSec || state.system.totalOnSec || (state.config.onHours * 3600) || 1;
       rem = r.onRemainingSec !== undefined ? r.onRemainingSec : state.system.onRemainingSec;
@@ -11957,6 +12572,41 @@ const App = (() => {
     }
   }
 
+  function applyAckUiGate(ackOk) {
+    const gatedContainers = ['viewTimers', 'viewSettings', 'viewOtp', 'viewUsers'];
+    gatedContainers.forEach(cid => {
+      const container = document.getElementById(cid);
+      if (!container || typeof container.querySelectorAll !== 'function') return;
+      const controls = container.querySelectorAll('button, input, select, textarea');
+      controls.forEach(ctrl => {
+        if (ctrl.id === 'btnOpenCloudCfg' || ctrl.id === 'btnDarkLightToggle' ||
+            ctrl.id === 'btnTestLocal' || ctrl.id === 'btnTestCloud' ||
+            (ctrl.classList && (ctrl.classList.contains('theme-chip') || ctrl.classList.contains('btn-dark-white-toggle')))) {
+          return;
+        }
+        ctrl.disabled = !ackOk;
+        if (ctrl.classList) ctrl.classList.toggle('ack-locked-hint', !ackOk);
+      });
+    });
+    const extraSec = document.getElementById('extraTimeSection');
+    if (extraSec && typeof extraSec.querySelectorAll === 'function') {
+      extraSec.querySelectorAll('button, input, select').forEach(ctrl => {
+        ctrl.disabled = !ackOk;
+        if (ctrl.classList) ctrl.classList.toggle('ack-locked-hint', !ackOk);
+      });
+    }
+    const extraBankStart = document.getElementById('btnStartExtraBank');
+    const extraBankPause = document.getElementById('btnPauseExtraBank');
+    if (extraBankStart) {
+      extraBankStart.disabled = !ackOk;
+      if (extraBankStart.classList) extraBankStart.classList.toggle('ack-locked-hint', !ackOk);
+    }
+    if (extraBankPause) {
+      extraBankPause.disabled = !ackOk;
+      if (extraBankPause.classList) extraBankPause.classList.toggle('ack-locked-hint', !ackOk);
+    }
+  }
+
   function updateActionButtons() {
     const btnTrigger = document.getElementById('btnManualTrigger');
     const btnVirtual = document.getElementById('btnVirtualTouchStart');
@@ -11966,6 +12616,37 @@ const App = (() => {
     const trgText = document.getElementById('triggerBtnText');
     const btnToggle = document.getElementById('btnDirectToggle');
     const toggleText = document.getElementById('directToggleText');
+
+    const ackOk = isEspAckReady();
+    applyAckUiGate(ackOk);
+
+    if (!ackOk) {
+      if (btnVirtual) {
+        btnVirtual.disabled = true;
+        btnVirtual.className = 'glass-button btn-secondary ack-locked-hint';
+        if (virtualText) virtualText.textContent = '🔒 Connect & Wait ESP ACK';
+      }
+      if (btnTrigger) {
+        btnTrigger.disabled = true;
+        btnTrigger.className = 'glass-button btn-secondary ack-locked-hint';
+        if (trgText) trgText.textContent = '🔒 Waiting for ESP ACK';
+      }
+      if (btnCancel) {
+        btnCancel.disabled = true;
+        btnCancel.className = 'glass-button btn-secondary ack-locked-hint';
+      }
+      if (btnReset) {
+        btnReset.disabled = true;
+        btnReset.className = 'glass-button btn-secondary ack-locked-hint';
+        btnReset.title = 'Connect AP or Cloud & wait for ESP ACK first';
+      }
+      if (btnToggle && toggleText) {
+        btnToggle.disabled = true;
+        btnToggle.className = 'glass-button btn-power-toggle btn-secondary ack-locked-hint';
+        toggleText.textContent = '🔒 Waiting for ESP ACK';
+      }
+      return;
+    }
 
     const role = state.currentUser ? state.currentUser.role : 'guest_analytics';
     const r = getSelectedRelay();
@@ -12030,6 +12711,7 @@ const App = (() => {
     }
 
     if (btnCancel) {
+      btnCancel.className = 'glass-button btn-danger';
       btnCancel.disabled = (role === 'guest_analytics') || !isRelayOn;
     }
 
@@ -12234,6 +12916,7 @@ const App = (() => {
     showLocalWifiModal,
     closeLocalWifiModal,
     retryLocalConnection,
+    requestEspAckNow,
     fetchStatus,
     dismissAdminApprovalModal,
     submitAdminApproval,

@@ -235,6 +235,26 @@ body {
   border-color: rgba(244, 63, 94, 0.3);
 }
 
+.status-pill.pill-unacked {
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.72);
+}
+
+.status-pill.pill-connecting {
+  color: #111827;
+  border-color: rgba(254, 240, 138, 0.9);
+  background: linear-gradient(135deg, #facc15, #eab308);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
+  font-weight: 800;
+}
+
+.status-pill.pill-unacked .pulsing-dot {
+  animation: none;
+  opacity: 0.65;
+  box-shadow: none;
+}
+
 .pulsing-dot {
   width: 8px;
   height: 8px;
@@ -420,6 +440,20 @@ body {
   color: #fbbf24;
   border-color: rgba(245, 158, 11, 0.4);
   box-shadow: 0 0 20px rgba(245, 158, 11, 0.25);
+}
+
+.badge-wait-ack {
+  background: rgba(71, 85, 105, 0.25);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.32);
+  box-shadow: none;
+}
+
+.badge-testing-ack {
+  background: rgba(250, 204, 21, 0.18);
+  color: #facc15;
+  border-color: rgba(250, 204, 21, 0.55);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.25);
 }
 
 /* Radial Countdown Container */
@@ -4278,6 +4312,92 @@ body,
   font-weight: 800;
   box-shadow: 0 0 14px rgba(16, 185, 129, 0.6) !important;
   border: 1px solid rgba(110, 231, 183, 0.9) !important;
+}
+
+.mode-btn.state-unacked,
+.mode-btn.active.state-unacked {
+  background: rgba(30, 41, 59, 0.72) !important;
+  color: #94a3b8 !important;
+  font-weight: 600;
+  box-shadow: none !important;
+  border: 1px solid rgba(148, 163, 184, 0.26) !important;
+}
+
+/* Strict ESP ACK Verification Banner & Locked Action Hint */
+.ack-gate-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: rgba(30, 41, 59, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.ack-gate-banner.is-testing {
+  background: rgba(250, 204, 21, 0.14);
+  border-color: rgba(250, 204, 21, 0.65);
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.22);
+}
+
+.ack-gate-banner.is-testing .ack-gate-left strong {
+  color: #fde047;
+}
+
+.ack-gate-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.ack-gate-icon {
+  font-size: 22px;
+}
+
+.ack-gate-left strong {
+  color: #e2e8f0;
+  font-size: 0.92rem;
+}
+
+.ack-gate-left p {
+  color: #94a3b8;
+  font-size: 0.78rem;
+  margin: 2px 0 0 0;
+}
+
+.ack-locked-hint {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+}
+
+body.theme-light .ack-gate-banner {
+  background: #f1f5f9 !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+body.theme-light .ack-gate-left strong {
+  color: #0f172a !important;
+}
+
+body.theme-light .ack-gate-left p {
+  color: #475569 !important;
+}
+
+body.theme-light .mode-btn.state-unacked,
+body.theme-light .mode-btn.active.state-unacked {
+  background: #e2e8f0 !important;
+  color: #475569 !important;
+  border-color: rgba(15, 23, 42, 0.15) !important;
+}
+
+body.theme-light .status-pill.pill-unacked {
+  background: #e2e8f0 !important;
+  color: #475569 !important;
+  border-color: rgba(15, 23, 42, 0.15) !important;
 }
 
 .extend-chips-grid {

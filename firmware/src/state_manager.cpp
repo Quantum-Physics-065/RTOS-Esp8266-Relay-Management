@@ -19,8 +19,13 @@ StateManager::StateManager() :
   _sirenStartMillis(0),
   _sirenLastToggleMillis(0),
   _sirenPitchHigh(false),
+  _chimeMode(0),
+  _chimeStep(0),
+  _chimeNextMs(0),
   _hasPendingAlert(false),
   _lastPersistMillis(0),
+  _persistPending(false),
+  _persistDueMs(0),
   _uptimeSeconds(0),
   _timeSynced(false),
   _currentEpoch(0),
@@ -68,18 +73,12 @@ StateManager::StateManager() :
 }
 
 void StateManager::soundHazardAlarm(bool starting) {
+  if (_sirenActive) return;
   pinMode(PIN_BUZZER, OUTPUT);
-  // Big distinctive hazard / fire alarm 3 dual-tone siren blasts
-  // Alternating between High Pitch (2400 Hz) and Low Pitch (1400 Hz)
-  for (int i = 0; i < 3; i++) {
-    tone(PIN_BUZZER, starting ? 2400 : 2600);
-    delay(130);
-    tone(PIN_BUZZER, starting ? 1400 : 1200);
-    delay(130);
-    noTone(PIN_BUZZER);
-    digitalWrite(PIN_BUZZER, LOW);
-    if (i < 2) delay(90);
-  }
+  _chimeMode = starting ? 1 : 2;
+  _chimeStep = 0;
+  _chimeNextMs = millis();
+  tone(PIN_BUZZER, starting ? 2400 : 2600);
 }
 
 void StateManager::soundBuzzer(bool turningOn) {
@@ -87,25 +86,12 @@ void StateManager::soundBuzzer(bool turningOn) {
 }
 
 void StateManager::soundAckBuzzer() {
+  if (_sirenActive) return;
   pinMode(PIN_BUZZER, OUTPUT);
-  // 3 distinct high-pitch audio confirmation chimes
+  _chimeMode = 3;
+  _chimeStep = 0;
+  _chimeNextMs = millis();
   tone(PIN_BUZZER, 2000);
-  delay(90);
-  noTone(PIN_BUZZER);
-  digitalWrite(PIN_BUZZER, LOW);
-  delay(60);
-
-  tone(PIN_BUZZER, 2400);
-  delay(90);
-  noTone(PIN_BUZZER);
-  digitalWrite(PIN_BUZZER, LOW);
-  delay(60);
-
-  tone(PIN_BUZZER, 2800);
-  delay(130);
-  noTone(PIN_BUZZER);
-  digitalWrite(PIN_BUZZER, LOW);
-  ESP.wdtFeed();
 }
 
 void StateManager::soundDroneStartupTune() {
@@ -167,19 +153,64 @@ uint32_t StateManager::getSirenRemainingSec() const {
 }
 
 void StateManager::updateSiren() {
-  if (!_sirenActive) return;
-
   unsigned long currentMillis = millis();
-  if (currentMillis - _sirenStartMillis >= SIREN_DURATION_MS) {
-    stopSiren();
+  if (_sirenActive) {
+    if (currentMillis - _sirenStartMillis >= SIREN_DURATION_MS) {
+      stopSiren();
+      return;
+    }
+    if (currentMillis - _sirenLastToggleMillis >= 250) {
+      _sirenLastToggleMillis = currentMillis;
+      _sirenPitchHigh = !_sirenPitchHigh;
+      tone(PIN_BUZZER, _sirenPitchHigh ? 2500 : 1200);
+    }
     return;
   }
 
-  // Oscillate pitch every 250ms (2500 Hz high wail / 1200 Hz low wail)
-  if (currentMillis - _sirenLastToggleMillis >= 250) {
-    _sirenLastToggleMillis = currentMillis;
-    _sirenPitchHigh = !_sirenPitchHigh;
-    tone(PIN_BUZZER, _sirenPitchHigh ? 2500 : 1200);
+  // Flush deferred LittleFS flash writes outside HTTP handlers so SoftAP stays fast
+  if (_persistPending && (long)(currentMillis - _persistDueMs) >= 0) {
+    _persistPending = false;
+    _lastPersistMillis = currentMillis;
+    persistAllRelays();
+  }
+
+  // Non-blocking multi-tone chimes (keeps SoftAP HTTP instant with 0ms delay!)
+  if (_chimeMode == 0 || (long)(currentMillis - _chimeNextMs) < 0) return;
+
+  if (_chimeMode == 1 || _chimeMode == 2) {
+    bool startFlag = (_chimeMode == 1);
+    uint8_t sub = _chimeStep % 3;
+    if (_chimeStep >= 9) {
+      noTone(PIN_BUZZER);
+      digitalWrite(PIN_BUZZER, LOW);
+      _chimeMode = 0;
+      return;
+    }
+    if (sub == 0) {
+      tone(PIN_BUZZER, startFlag ? 2400 : 2600);
+      _chimeNextMs = currentMillis + 120;
+    } else if (sub == 1) {
+      tone(PIN_BUZZER, startFlag ? 1400 : 1200);
+      _chimeNextMs = currentMillis + 120;
+    } else {
+      noTone(PIN_BUZZER);
+      digitalWrite(PIN_BUZZER, LOW);
+      _chimeNextMs = currentMillis + 80;
+    }
+    _chimeStep++;
+  } else if (_chimeMode == 3) {
+    static const int ackFreqs[] = {2000, 0, 2400, 0, 2800};
+    static const uint16_t ackDur[] = {85, 50, 85, 50, 120};
+    if (_chimeStep >= 5) {
+      noTone(PIN_BUZZER);
+      digitalWrite(PIN_BUZZER, LOW);
+      _chimeMode = 0;
+      return;
+    }
+    if (ackFreqs[_chimeStep] > 0) tone(PIN_BUZZER, ackFreqs[_chimeStep]);
+    else { noTone(PIN_BUZZER); digitalWrite(PIN_BUZZER, LOW); }
+    _chimeNextMs = currentMillis + ackDur[_chimeStep];
+    _chimeStep++;
   }
 }
 
@@ -401,7 +432,8 @@ void StateManager::setSundayScheduleEnabled(bool enabled) {
       snprintf(_scheduleNote, sizeof(_scheduleNote), "Fixed Sunday-to-Sunday rule active");
     }
   }
-  persistAllRelays();
+  // Defer LittleFS flash write by 250ms so HTTP POST /api/control responds in <5ms without AP stall
+  markPersistPending();
 }
 
 void StateManager::syncDateTime(uint32_t epochSec, int32_t tzOffsetSec, const char* source) {
@@ -426,7 +458,8 @@ void StateManager::syncDateTime(uint32_t epochSec, int32_t tzOffsetSec, const ch
     recalculateScheduleOnTimeSync(hadStored && stored.valid, stored.targetEndEpoch, stored.savedLockoutEndEpoch);
   }
   // Always keep schedule deadline & note fresh if phone updates clock again
-  persistAllRelays();
+  // Defer LittleFS flash write by 250ms so HTTP POST /api/control responds in <5ms without AP stall
+  markPersistPending();
 }
 
 void StateManager::tryNtpTimeSync() {
@@ -765,7 +798,8 @@ void StateManager::transitionRelayTo(int index, SystemMode newMode) {
       break;
   }
 
-  persistAllRelays();
+  // Defer LittleFS flash write by 250ms so HTTP POST /api/control responds in <5ms without AP stall
+  markPersistPending();
 }
 
 void StateManager::handleTouchSensor() {
@@ -865,13 +899,14 @@ void StateManager::tickOneSecond() {
     }
   }
 
-  // Refresh RTOS telemetry during active load or every 3 seconds for MQTT live Voltage/Current/Watt updates
-  if ((_relays[0].mode == MODE_RELAY_ON) || ((_uptimeSeconds % 3) == 0)) {
+  // Refresh RTOS telemetry every 3 seconds (keeps SoftAP responsive alongside live Cloud MQTT)
+  if ((_uptimeSeconds % 3) == 0) {
     _telemetryDirty = true;
   }
 
   if (millis() - _lastPersistMillis >= PERSIST_INTERVAL_MS) {
     _lastPersistMillis = millis();
+    _persistPending = false;
     persistAllRelays();
   }
 }
@@ -1116,6 +1151,11 @@ bool StateManager::deleteRelay(uint8_t relayId, String& errorMsg) {
   persistAllRelays();
   Serial.printf("[CONFIG] Removed Relay Channel %d\n", relayId);
   return true;
+}
+
+void StateManager::markPersistPending() {
+  _persistPending = true;
+  _persistDueMs = millis() + 250UL;
 }
 
 void StateManager::persistAllRelays() {
@@ -1448,6 +1488,17 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
     pendingObj["requestId"] = req.requestId;
     pendingObj["username"] = req.username;
     pendingObj["action"] = req.requestedAction;
+  }
+
+  // Active cross-device salted OTP verification hashes (Admin Phone A -> ESP -> Any User Phone B)
+  JsonObject otpHashes = doc.createNestedObject("otpHashes");
+  for (int i = 0; i < storageDB.getOtpSlotCount(); i++) {
+    const OtpEntry* oe = storageDB.getOtpEntry(i);
+    if (oe && oe->valid) {
+      String k = String(oe->username);
+      k.toLowerCase();
+      otpHashes[k] = oe->hash;
+    }
   }
 
   // Users list

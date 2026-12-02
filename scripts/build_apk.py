@@ -6,17 +6,27 @@ import zlib
 import shutil
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-SDK_DIR = r"C:\Program Files (x86)\Android\android-sdk"
-BUILD_TOOLS = os.path.join(SDK_DIR, "build-tools", "35.0.0")
-PLATFORM_JAR = os.path.join(SDK_DIR, "platforms", "android-36", "android.jar")
-JAVA_BIN = r"C:\Users\Admin\scoop\apps\openjdk21\current\bin"
-JAVA_EXE = os.path.join(JAVA_BIN, "java.exe")
-JAVAC_EXE = os.path.join(JAVA_BIN, "javac.exe")
+LINUX_SDK = os.path.expanduser("~/.android-sdk")
+if os.path.exists(LINUX_SDK):
+    SDK_DIR = LINUX_SDK
+    BUILD_TOOLS = os.path.join(SDK_DIR, "build-tools", "35.0.0")
+    PLATFORM_JAR = os.path.join(SDK_DIR, "platforms", "android-34", "android.jar")
+    JAVA_EXE = os.path.join(SDK_DIR, "jdk", "bin", "java")
+    JAVAC_EXE = os.path.join(SDK_DIR, "jdk", "bin", "javac")
+    AAPT2_EXE = os.path.join(BUILD_TOOLS, "aapt2")
+    ZIPALIGN_EXE = os.path.join(BUILD_TOOLS, "zipalign")
+else:
+    SDK_DIR = r"C:\Program Files (x86)\Android\android-sdk"
+    BUILD_TOOLS = os.path.join(SDK_DIR, "build-tools", "35.0.0")
+    PLATFORM_JAR = os.path.join(SDK_DIR, "platforms", "android-36", "android.jar")
+    JAVA_BIN = r"C:\Users\Admin\scoop\apps\openjdk21\current\bin"
+    JAVA_EXE = os.path.join(JAVA_BIN, "java.exe")
+    JAVAC_EXE = os.path.join(JAVA_BIN, "javac.exe")
+    AAPT2_EXE = os.path.join(BUILD_TOOLS, "aapt2.exe")
+    ZIPALIGN_EXE = os.path.join(BUILD_TOOLS, "zipalign.exe")
 
 D8_JAR = os.path.join(BUILD_TOOLS, "lib", "d8.jar")
 APKSIGNER_JAR = os.path.join(BUILD_TOOLS, "lib", "apksigner.jar")
-AAPT2_EXE = os.path.join(BUILD_TOOLS, "aapt2.exe")
-ZIPALIGN_EXE = os.path.join(BUILD_TOOLS, "zipalign.exe")
 
 APP_DIR = os.path.join(ROOT, "android_app")
 APP_MODULE_DIR = os.path.join(APP_DIR, "app")
@@ -114,40 +124,15 @@ def main():
     os.makedirs(dex_out, exist_ok=True)
     os.makedirs(OUT_DIR, exist_ok=True)
 
-    # 1. Compile Java source code to Java 8 bytecode
-    print("[1/5] Compiling Java source files (Java 8 target for 100% Android compatibility)...")
-    java_files = [
-        os.path.join(APP_MODULE_DIR, "src", "main", "java", "com", "cyberrelay", "app", "MainActivity.java"),
-        os.path.join(APP_MODULE_DIR, "src", "main", "java", "com", "cyberrelay", "app", "WebAppInterface.java")
-    ]
-    run([
-        JAVAC_EXE,
-        "-source", "1.8",
-        "-target", "1.8",
-        "-cp", PLATFORM_JAR,
-        "-d", classes_out
-    ] + java_files)
-
-    # 2. D8 Dexing to Dalvik Executable with min-api 21
-    print("[2/5] Converting bytecode to Dalvik Executable (classes.dex, min-api 21)...")
-    classes_dir = os.path.join(classes_out, "com", "cyberrelay", "app")
-    class_files = [os.path.join(classes_dir, f) for f in os.listdir(classes_dir) if f.endswith(".class")]
-    run([
-        JAVA_EXE,
-        "-cp", D8_JAR,
-        "com.android.tools.r8.D8",
-        "--min-api", "21",
-        "--output", dex_out,
-        "--lib", PLATFORM_JAR
-    ] + class_files)
-
-    # 3. AAPT2 Compile Resources and Link Manifest + Assets
-    print("[3/5] Compiling resources and packaging manifest/assets with AAPT2...")
+    # 1. AAPT2 Compile Resources & Link Manifest/Assets/R.java FIRST (generates R.java for Widget & Notifications)
+    print("[1/5] Compiling resources and generating R.java with AAPT2...")
     res_dir = os.path.join(APP_MODULE_DIR, "src", "main", "res")
     compiled_flat_dir = os.path.join(INTERMEDIATE, "compiled_flat")
-    if os.path.exists(compiled_flat_dir):
-        shutil.rmtree(compiled_flat_dir)
-    os.makedirs(compiled_flat_dir, exist_ok=True)
+    gen_dir = os.path.join(INTERMEDIATE, "gen")
+    for d in (compiled_flat_dir, gen_dir):
+        if os.path.exists(d):
+            shutil.rmtree(d)
+        os.makedirs(d, exist_ok=True)
 
     run([
         AAPT2_EXE, "compile",
@@ -168,6 +153,7 @@ def main():
         "-I", PLATFORM_JAR,
         "--manifest", manifest,
         "-A", assets_dir,
+        "--java", gen_dir,
         "-o", unaligned_raw,
         "--auto-add-overlay"
     ] + flat_files
@@ -177,6 +163,34 @@ def main():
     if not os.path.exists(unaligned_raw) or os.path.getsize(unaligned_raw) == 0:
         print("[ERROR] AAPT2 failed to generate raw_stream.apk!")
         sys.exit(1)
+
+    # 2. Compile Java source code + generated R.java to Java 8 bytecode
+    print("[2/5] Compiling Java sources (MainActivity, WebAppInterface, CyberRelayWidgetProvider, CyberAlertJobService, R)...")
+    java_src_dir = os.path.join(APP_MODULE_DIR, "src", "main", "java", "com", "cyberrelay", "app")
+    java_files = [os.path.join(java_src_dir, f) for f in sorted(os.listdir(java_src_dir)) if f.endswith(".java")]
+    r_java = os.path.join(gen_dir, "com", "cyberrelay", "app", "R.java")
+    if os.path.exists(r_java):
+        java_files.append(r_java)
+    run([
+        JAVAC_EXE,
+        "-source", "1.8",
+        "-target", "1.8",
+        "-cp", PLATFORM_JAR,
+        "-d", classes_out
+    ] + java_files)
+
+    # 3. D8 Dexing to Dalvik Executable with min-api 21
+    print("[3/5] Converting bytecode to Dalvik Executable (classes.dex, min-api 21)...")
+    classes_dir = os.path.join(classes_out, "com", "cyberrelay", "app")
+    class_files = [os.path.join(classes_dir, f) for f in sorted(os.listdir(classes_dir)) if f.endswith(".class")]
+    run([
+        JAVA_EXE,
+        "-cp", D8_JAR,
+        "com.android.tools.r8.D8",
+        "--min-api", "21",
+        "--output", dex_out,
+        "--lib", PLATFORM_JAR
+    ] + class_files)
 
     # 4. Parse stream and inject classes.dex with 4-byte alignment
     print("[4/5] Building perfectly aligned 4-byte APK package with classes.dex...")

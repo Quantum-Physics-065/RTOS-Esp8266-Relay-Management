@@ -45,6 +45,7 @@ void WebServerAPI::setupRoutes() {
   _server.on("/api/relay/delete", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/login", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/otp", HTTP_OPTIONS, sendCORS);
+  _server.on("/api/auth/verify_otp", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/reset_password", HTTP_OPTIONS, sendCORS);
   _server.on("/api/reset-password", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/request_grant", HTTP_OPTIONS, sendCORS);
@@ -164,12 +165,29 @@ void WebServerAPI::setupRoutes() {
     const char* user = doc["username"] | "User";
     const char* role = doc["role"] | "user";
     const char* code = doc["otp"] | "";
-    stateManager.addSystemLog("AUTH_OTP", (String("TEST OTP for ") + user + " (" + role + "): " + code).c_str());
-    Serial.printf("[AUTH-OTP][TEST] User: %s | Role: %s | OTP: %s | Heap: %uB | Uptime: %us\n",
-      user, role, code, ESP.getFreeHeap(), stateManager.getUptime());
-    tone(PIN_BUZZER, 2200); delay(60); noTone(PIN_BUZZER); delay(40);
-    tone(PIN_BUZZER, 2600); delay(80); noTone(PIN_BUZZER); digitalWrite(PIN_BUZZER, LOW);
-    sendJsonResponse(200, "{\"success\":true,\"message\":\"OTP logged on ESP8266\"}");
+    bool stored = storageDB.issueOtpForUser(user, code);
+    stateManager.addSystemLog("AUTH_OTP", (String("OTP active for ") + user + " (" + role + "): " + code).c_str());
+    Serial.printf("[AUTH-OTP][TEST] User: %s | Role: %s | OTP: %s | Stored: %d | Uptime: %us\n",
+      user, role, code, stored ? 1 : 0, stateManager.getUptime());
+    sendJsonResponse(200, stored ? "{\"success\":true,\"message\":\"OTP stored on ESP8266 for cross-device login\"}" : "{\"success\":false,\"message\":\"Invalid OTP format\"}");
+    stateManager.soundAckBuzzer();
+  });
+
+  _server.on("/api/auth/verify_otp", HTTP_POST, [this]() {
+    if (!_server.hasArg("plain")) {
+      sendError(400, "Missing verify OTP payload");
+      return;
+    }
+    StaticJsonDocument<256> doc;
+    deserializeJson(doc, _server.arg("plain"));
+    const char* user = doc["username"] | "";
+    const char* code = doc["otp"] | "";
+    if (storageDB.verifyOtpForUser(user, code)) {
+      stateManager.addSystemLog("OTP_OK", (String("Cross-device OTP verified for ") + user).c_str());
+      sendJsonResponse(200, "{\"verified\":true,\"message\":\"OTP Verified on ESP8266\"}");
+    } else {
+      sendError(403, "Invalid or expired OTP on ESP8266");
+    }
   });
   _server.on("/api/auth/reset_password", HTTP_POST, std::bind(&WebServerAPI::handleAuthResetPassword, this));
   _server.on("/api/reset-password", HTTP_POST, std::bind(&WebServerAPI::handleAuthResetPassword, this));
@@ -241,6 +259,8 @@ void WebServerAPI::setupRoutes() {
 
 void WebServerAPI::sendJsonResponse(int code, const String& json) {
   _server.sendHeader("Access-Control-Allow-Origin", "*");
+  _server.sendHeader("Connection", "close");
+  _server.sendHeader("Cache-Control", "no-store");
   _server.sendHeader("Content-Type", "application/json");
   _server.send(code, "application/json", json);
 }

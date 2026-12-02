@@ -81,6 +81,14 @@ struct PersistentState {
   uint32_t totalLockoutSec;
 };
 
+struct OtpEntry {
+  char username[24];
+  char code[8];
+  char hash[12];
+  unsigned long expiresAtMs;
+  bool valid;
+};
+
 class StorageDB {
 public:
   StorageDB();
@@ -142,6 +150,12 @@ public:
   bool consumeOneTimeToken(const char* token);
   void rejectOneTimeRequest();
 
+  // Cross-device OTP Store (Admin Phone A -> ESP8266 -> User Phone B)
+  bool issueOtpForUser(const char* username, const char* code);
+  bool verifyOtpForUser(const char* username, const char* code);
+  int getOtpSlotCount() const { return MAX_USERS; }
+  const OtpEntry* getOtpEntry(int idx) const;
+
   // JSON Export helpers
   String getUsersJson();
   String getAnalyticsJson();
@@ -155,6 +169,7 @@ private:
   OneTimeAccessRequest _oneTimeReq;
   ExtraTimeLogEntry _extraLogs[MAX_EXTRA_TIME_LOGS];
   int _extraLogCount;
+  OtpEntry _otps[MAX_USERS];
 
   void seedPredefinedUsers();
   bool loadUsersFromFile();

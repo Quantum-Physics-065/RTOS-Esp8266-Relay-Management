@@ -41,7 +41,7 @@ bool CloudClient::connectMqtt() {
   _tcp.stop();
 
   const char* broker = _useFallback ? MQTT_BROKER_FALLBACK : MQTT_BROKER_PRIMARY;
-  _tcp.setTimeout(1000);
+  _tcp.setTimeout(600);
   if (!_tcp.connect(broker, MQTT_BROKER_PORT)) {
     Serial.printf("[CLOUD-MQTT] TCP connect failed to %s:%d\n", broker, MQTT_BROKER_PORT);
     _useFallback = !_useFallback;
@@ -177,7 +177,7 @@ void CloudClient::sendNtfyPushAlert(const char* msg) {
   // Use plain HTTP on port 80 (0 KB BearSSL RAM -> prevents ESP8266 OOM crash!)
   WiFiClient client;
   HTTPClient http;
-  http.setTimeout(2500);
+  http.setTimeout(1000);
   String url = String("http://") + NTFY_ALERT_HOST + "/" + NTFY_ALERT_TOPIC;
   if (http.begin(client, url)) {
     http.addHeader("Title", "ALERT: ESP8266 Suspicious Activity");
@@ -289,31 +289,42 @@ void CloudClient::handleIncoming() {
 }
 
 void CloudClient::processCommandPayload(const String& payload) {
-  DynamicJsonDocument doc(512);
+  DynamicJsonDocument doc(768);
   DeserializationError err = deserializeJson(doc, payload);
   if (err || !doc.containsKey("action")) return;
 
   const char* action = doc["action"] | "";
   const char* oneTimeToken = doc["oneTimeToken"] | "";
   const char* requestedBy = doc["requestedBy"] | "MQTT_CLOUD";
+  const char* cmdId = doc["cmdId"] | "";
   uint32_t cmdTs = doc["timestamp"] | 0;
   uint8_t relayId = doc["relayId"] | 1;
 
-  // Guard against stale/duplicate replayed EXTRA_TIME / TRIGGER commands on phone wakeup or broker redelivery
+  // Deduplicate by unique cmdId (allows rapid ON/OFF toggles within same 1s); ignore stale >300s EXTRA_TIME replays
+  static char lastCmdId[28] = "";
   static uint32_t lastCmdTs = 0;
   static char lastCmdAction[28] = "";
-  if (cmdTs > 1700000000UL) {
-    if (cmdTs == lastCmdTs && strcmp(action, lastCmdAction) == 0) {
-      Serial.printf("[CLOUD-MQTT] Ignored duplicate replayed command %s (ts=%u)\n", action, cmdTs);
+  if (cmdId && strlen(cmdId) > 0) {
+    if (strcmp(cmdId, lastCmdId) == 0) {
+      Serial.printf("[CLOUD-MQTT] Ignored duplicate cmdId %s (%s)\n", cmdId, action);
       return;
     }
-    if (stateManager.isTimeSynced() && (stateManager.getCurrentEpoch() > cmdTs + 90UL) && strcmp(action, "SYNC_TIME") != 0) {
-      Serial.printf("[CLOUD-MQTT] Ignored stale command %s (age=%us)\n", action, stateManager.getCurrentEpoch() - cmdTs);
+    strncpy(lastCmdId, cmdId, sizeof(lastCmdId) - 1);
+    lastCmdId[sizeof(lastCmdId) - 1] = '\0';
+  } else if (cmdTs > 1700000000UL && strcmp(action, "PING_ACK") != 0 && strcmp(action, "CHECK_ACK") != 0) {
+    if (cmdTs == lastCmdTs && strcmp(action, lastCmdAction) == 0) {
+      Serial.printf("[CLOUD-MQTT] Ignored duplicate command %s (ts=%u)\n", action, cmdTs);
       return;
     }
     lastCmdTs = cmdTs;
     strncpy(lastCmdAction, action, sizeof(lastCmdAction) - 1);
     lastCmdAction[sizeof(lastCmdAction) - 1] = '\0';
+  }
+  if (cmdTs > 1700000000UL && (strcmp(action, "EXTRA_TIME") == 0 || strcmp(action, "GRANT_EXTRA_TIME") == 0)) {
+    if (stateManager.isTimeSynced() && (stateManager.getCurrentEpoch() > cmdTs + 300UL)) {
+      Serial.printf("[CLOUD-MQTT] Ignored stale EXTRA_TIME (age=%us)\n", stateManager.getCurrentEpoch() - cmdTs);
+      return;
+    }
   }
 
   Serial.printf("[CLOUD-MQTT] Command RX: %s from %s\n", action, requestedBy);
@@ -373,6 +384,14 @@ void CloudClient::processCommandPayload(const String& payload) {
     const char* newPassword = doc["newPassword"] | "";
     String e;
     storageDB.resetUserPassword(target, authKey, newPassword, e);
+  } else if (strcmp(action, "ISSUE_OTP") == 0 || strcmp(action, "AUTH_OTP") == 0) {
+    const char* otpUser = doc["targetUser"] | (doc["username"] | "");
+    const char* otpCode = doc["otp"] | "";
+    if (storageDB.issueOtpForUser(otpUser, otpCode)) {
+      stateManager.addSystemLog("AUTH_OTP", (String("Cloud OTP active for ") + otpUser).c_str());
+    }
+  } else if (strcmp(action, "PING_ACK") == 0) {
+    stateManager.setAckVerified(true);
   } else if (strcmp(action, "CHECK_ACK") == 0 || strcmp(action, "SOUND_ACK") == 0) {
     stateManager.soundAckBuzzer();
     stateManager.setAckVerified(true);
@@ -417,19 +436,28 @@ void CloudClient::update() {
 
   if (!_mqttConnected || !_tcp.connected()) {
     _mqttConnected = false;
-    // Retry every 15s so SoftAP HTTP requests never get starved by MQTT TCP retries
-    if (now - _lastConnectAttemptMs >= 15000) {
+    // Back off retries when a SoftAP client is connected so AP never stalls
+    unsigned long retryInterval = (WiFi.softAPgetStationNum() > 0) ? 25000UL : 12000UL;
+    if (now - _lastConnectAttemptMs >= retryInterval) {
       _lastConnectAttemptMs = now;
       connectMqtt();
     }
     return;
   }
 
-  // Receive real-time cloud commands
+  // Receive real-time cloud commands / PINGRESP
   handleIncoming();
 
-  // Keepalive ping every 18 seconds
-  if (now - _lastPingMs >= 18000) {
+  // Half-open TCP / silent broker disconnect watchdog (>42s without any RX packet -> force clean reconnect!)
+  if (_mqttConnected && (now - _lastRxMs >= 42000UL)) {
+    Serial.println(F("[CLOUD-MQTT] Keepalive RX timeout (42s) -> Reconnecting to broker..."));
+    _mqttConnected = false;
+    _tcp.stop();
+    return;
+  }
+
+  // Keepalive ping every 15 seconds (well inside 45s broker keepalive)
+  if (now - _lastPingMs >= 15000UL) {
     _lastPingMs = now;
     sendPingReq();
   }

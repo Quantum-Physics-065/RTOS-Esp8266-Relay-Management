@@ -1,8 +1,19 @@
 package com.cyberrelay.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -42,6 +53,8 @@ public class MainActivity extends Activity {
         });
 
         setupWindowAppearance();
+        ensureNotificationPermission(this);
+        scheduleBackgroundAlertJob(this);
 
         try {
             webView = new WebView(this);
@@ -178,6 +191,86 @@ public class MainActivity extends Activity {
             webView.destroy();
             webView = null;
         }
+        bindProcessToWifi(this, false);
         super.onDestroy();
+    }
+
+    public static void ensureNotificationPermission(Activity activity) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationManager nm = (NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) {
+                    NotificationChannel ch = new NotificationChannel(
+                            "cyberrelay_alerts", "CyberRelay EV Alerts", NotificationManager.IMPORTANCE_HIGH);
+                    ch.enableVibration(true);
+                    ch.enableLights(true);
+                    nm.createNotificationChannel(ch);
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                if (activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1001);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static void scheduleBackgroundAlertJob(Context context) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                JobScheduler js = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+                if (js == null) return;
+                ComponentName comp = new ComponentName(context, CyberAlertJobService.class);
+                JobInfo.Builder b = new JobInfo.Builder(4242, comp)
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .setPersisted(true);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    b.setPeriodic(15 * 60 * 1000L, 5 * 60 * 1000L);
+                } else {
+                    b.setPeriodic(15 * 60 * 1000L);
+                }
+                js.schedule(b.build());
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static Network findWifiNetwork(Context context) {
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return null;
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return null;
+            Network[] nets = cm.getAllNetworks();
+            if (nets == null) return null;
+            for (Network n : nets) {
+                NetworkCapabilities caps = cm.getNetworkCapabilities(n);
+                if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    return n;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    public static boolean bindProcessToWifi(Context context, boolean bindLocal) {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (bindLocal) {
+                    Network wifiNet = findWifiNetwork(context);
+                    if (wifiNet != null) {
+                        return cm.bindProcessToNetwork(wifiNet);
+                    }
+                    return false;
+                } else {
+                    return cm.bindProcessToNetwork(null);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 }
