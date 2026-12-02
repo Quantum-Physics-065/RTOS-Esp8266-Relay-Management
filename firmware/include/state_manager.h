@@ -73,7 +73,7 @@ public:
   void soundHazardAlarm(bool starting); // Big 3-dual-tone high/low fire/hazard alarm on relay start or stop
   void soundAckBuzzer();                // 3-tone audio acknowledge confirmation
   void soundDroneStartupTune();         // FPV/Drone ESC + Flight Controller boot chime (Req 2)
-  void triggerSuspiciousAlarm();        // 30-second high/low pitch siren for unauthorized touch (Req 4)
+  void triggerSuspiciousAlarm();        // 10-second high/low pitch siren for disabled touch press in lockdown
   void triggerOneMinuteSiren() { triggerSuspiciousAlarm(); }
   void stopSiren();                     // Silence siren immediately
   void updateSiren();                   // Non-blocking pitch alternator and 30s timeout
@@ -134,6 +134,25 @@ public:
   float getOnHours() const { return _relays[0].onHours; }
   float getLockoutDays() const { return _relays[0].lockoutDays; }
   uint32_t getUptime() const { return _uptimeSeconds; }
+
+  // Live RTOS Power & Energy Snapshot (shared by /api/status, /api/ping, and MQTT telemetry)
+  struct LivePowerSnapshot {
+    float voltageV;
+    float currentA;
+    float wattsW;
+    float powerFactor;
+    float sessionWh;
+    float sessionKwh;
+    float chargerKw;
+    float activeElapsedHrs;
+    float espVinVolts;
+    float espCoreVolts;
+    float espMilliAmps;
+    float espAmps;
+    float espWatts;
+    float espVinWatts;
+  };
+  LivePowerSnapshot getLivePowerSnapshot() const;
 
   // JSON summary for API and Firebase
   String getStatusJson(const char* currentUsername = nullptr, const char* userRole = nullptr);

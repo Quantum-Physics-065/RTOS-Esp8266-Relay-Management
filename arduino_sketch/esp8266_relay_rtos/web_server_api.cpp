@@ -58,7 +58,7 @@ void WebServerAPI::setupRoutes() {
 
   // Live Wireless & Activity Logs endpoint
   _server.on("/api/logs", HTTP_GET, [this]() {
-    StaticJsonDocument<2048> doc;
+    DynamicJsonDocument doc(2048);
     doc["success"] = true;
     doc["uptime"] = stateManager.getUptime();
     doc["freeHeap"] = ESP.getFreeHeap();
@@ -78,11 +78,13 @@ void WebServerAPI::setupRoutes() {
     sendJsonResponse(200, out);
   });
 
-  // Fast Performance Ping & Live Timer route (~220 bytes for 0-stall SoftAP auto-sync)
+  // Fast Performance Ping & Live RTOS Power/Timer route (compact JSON for 0-stall 4s sync)
   _server.on("/api/ping", HTTP_GET, [this]() {
-    StaticJsonDocument<384> p;
+    StateManager::LivePowerSnapshot snap = stateManager.getLivePowerSnapshot();
+    StaticJsonDocument<512> p;
     p["pong"] = true;
     p["rssi"] = WiFi.RSSI();
+    p["softApStations"] = WiFi.softAPgetStationNum();
     p["millis"] = millis();
     p["uptimeSeconds"] = stateManager.getUptime();
     p["heap"] = ESP.getFreeHeap();
@@ -95,6 +97,15 @@ void WebServerAPI::setupRoutes() {
     p["currentEpoch"] = stateManager.getCurrentEpoch();
     p["currentDateStr"] = stateManager.getCurrentDateStr();
     p["dayOfWeek"] = stateManager.getDayOfWeekName();
+    p["v"] = serialized(String(snap.voltageV, 1));
+    p["a"] = serialized(String(snap.currentA, 2));
+    p["w"] = serialized(String(snap.wattsW, 1));
+    p["sWh"] = serialized(String(snap.sessionWh, 1));
+    p["sKwh"] = serialized(String(snap.sessionKwh, 3));
+    p["eV"] = serialized(String(snap.espCoreVolts, 2));
+    p["eVin"] = serialized(String(snap.espVinVolts, 2));
+    p["eMa"] = serialized(String(snap.espMilliAmps, 0));
+    p["eW"] = serialized(String(snap.espWatts, 2));
     String out;
     serializeJson(p, out);
     sendJsonResponse(200, out);
@@ -151,9 +162,11 @@ void WebServerAPI::setupRoutes() {
     StaticJsonDocument<256> doc;
     deserializeJson(doc, _server.arg("plain"));
     const char* user = doc["username"] | "User";
+    const char* role = doc["role"] | "user";
     const char* code = doc["otp"] | "";
-    stateManager.addSystemLog("AUTH_OTP", (String("Login OTP generated for ") + user + ": " + code).c_str());
-    Serial.printf("[AUTH-OTP] Verification OTP for %s => %s\n", user, code);
+    stateManager.addSystemLog("AUTH_OTP", (String("TEST OTP for ") + user + " (" + role + "): " + code).c_str());
+    Serial.printf("[AUTH-OTP][TEST] User: %s | Role: %s | OTP: %s | Heap: %uB | Uptime: %us\n",
+      user, role, code, ESP.getFreeHeap(), stateManager.getUptime());
     tone(PIN_BUZZER, 2200); delay(60); noTone(PIN_BUZZER); delay(40);
     tone(PIN_BUZZER, 2600); delay(80); noTone(PIN_BUZZER); digitalWrite(PIN_BUZZER, LOW);
     sendJsonResponse(200, "{\"success\":true,\"message\":\"OTP logged on ESP8266\"}");
@@ -247,8 +260,8 @@ void WebServerAPI::handleRoot() {
     _server.streamFile(f, "text/html");
     f.close();
   } else {
-    _server.sendHeader("Content-Type", "text/html; charset=utf-8");
-    _server.send_P(200, "text/html", PAGE_INDEX);
+    _server.sendHeader("Content-Encoding", "gzip");
+    _server.send_P(200, "text/html; charset=utf-8", (const char*)PAGE_INDEX_GZ, PAGE_INDEX_GZ_LEN);
   }
 }
 

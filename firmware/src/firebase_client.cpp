@@ -152,12 +152,28 @@ void FirebaseClient::pollFirebaseCommands() {
     if (httpCode == 200) {
       String resp = http.getString();
       if (resp != "null" && resp.length() > 5) {
-        StaticJsonDocument<512> doc;
+        DynamicJsonDocument doc(512);
         DeserializationError err = deserializeJson(doc, resp);
         if (!err && doc.containsKey("action")) {
           const char* action = doc["action"] | "";
           const char* oneTimeToken = doc["oneTimeToken"] | "";
           const char* requestedBy = doc["requestedBy"] | "FIREBASE_CLOUD";
+          uint32_t cmdTs = doc["timestamp"] | 0;
+
+          // Deduplicate & reject stale /commands.json payloads that were not yet overwritten by PUT null
+          static uint32_t lastFbCmdTs = 0;
+          static char lastFbCmdAction[28] = "";
+          if (cmdTs > 1700000000UL && cmdTs == lastFbCmdTs && strcmp(action, lastFbCmdAction) == 0) {
+            http.end();
+            if (http.begin(client, url)) http.PUT("null");
+            http.end();
+            return;
+          }
+          if (cmdTs > 1700000000UL) {
+            lastFbCmdTs = cmdTs;
+            strncpy(lastFbCmdAction, action, sizeof(lastFbCmdAction) - 1);
+            lastFbCmdAction[sizeof(lastFbCmdAction) - 1] = '\0';
+          }
 
           Serial.printf("[FIREBASE] Received Cloud Command: %s (from %s)\n", action, requestedBy);
 

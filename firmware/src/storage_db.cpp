@@ -94,7 +94,7 @@ bool StorageDB::loadUsersFromFile() {
   File f = LittleFS.open("/users.json", "r");
   if (!f) return false;
 
-  StaticJsonDocument<1536> doc;
+  DynamicJsonDocument doc(1536);
   DeserializationError error = deserializeJson(doc, f);
   f.close();
 
@@ -129,7 +129,7 @@ bool StorageDB::loadUsersFromFile() {
 bool StorageDB::saveUsersToFile() {
   if (!_fsMounted) return false;
 
-  StaticJsonDocument<1536> doc;
+  DynamicJsonDocument doc(1536);
   JsonArray arr = doc.createNestedArray("users");
 
   for (int i = 0; i < _userCount; i++) {
@@ -471,7 +471,7 @@ bool StorageDB::loadExtraTimeLogs() {
   File f = LittleFS.open("/extra_logs.json", "r");
   if (!f) return false;
 
-  StaticJsonDocument<2048> doc;
+  DynamicJsonDocument doc(2048);
   DeserializationError err = deserializeJson(doc, f);
   f.close();
   if (err) return false;
@@ -497,7 +497,7 @@ bool StorageDB::loadExtraTimeLogs() {
 
 bool StorageDB::saveExtraTimeLogs() {
   if (!_fsMounted) return false;
-  StaticJsonDocument<2048> doc;
+  DynamicJsonDocument doc(2048);
   JsonArray arr = doc.createNestedArray("logs");
   for (int i = 0; i < _extraLogCount; i++) {
     JsonObject obj = arr.createNestedObject();
@@ -685,7 +685,7 @@ bool StorageDB::deleteUser(uint8_t id, String& errorMsg) {
 }
 
 String StorageDB::getUsersJson() {
-  StaticJsonDocument<1536> doc;
+  DynamicJsonDocument doc(1536);
   JsonArray arr = doc.to<JsonArray>();
 
   for (int i = 0; i < _userCount; i++) {

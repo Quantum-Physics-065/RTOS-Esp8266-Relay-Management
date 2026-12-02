@@ -44,6 +44,11 @@
   display: none !important;
 }
 
+html,
+body {
+  overflow-anchor: none;
+}
+
 body {
   background-color: var(--bg-deep);
   color: var(--text-primary);
@@ -627,7 +632,7 @@ body {
 }
 
 .glass-button:disabled {
-  opacity: 0.35;
+  opacity: 0.62;
   cursor: not-allowed;
   pointer-events: none;
 }
@@ -2255,6 +2260,7 @@ body {
   flex-direction: column;
   min-width: 0;
   min-height: 100vh;
+  overflow-anchor: none;
 }
 
 .main-top-bar {
@@ -2389,11 +2395,13 @@ body {
   max-width: 1240px;
   width: 100%;
   margin: 0 auto;
+  overflow-anchor: none;
 }
 
 .view-page {
   display: none;
   animation: pageViewFadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow-anchor: none;
 }
 
 .view-page.active {
@@ -3569,9 +3577,19 @@ textarea,
 }
 
 .btn-locked {
-  opacity: 0.55 !important;
-  cursor: not-allowed !important;
-  filter: grayscale(0.6);
+  background: rgba(59, 130, 246, 0.14) !important;
+  border: 1px solid rgba(96, 165, 250, 0.45) !important;
+  color: #93c5fd !important;
+  opacity: 0.92 !important;
+  cursor: pointer !important;
+}
+
+.btn-cooldown-info {
+  background: rgba(30, 58, 138, 0.28) !important;
+  border: 1px solid rgba(59, 130, 246, 0.52) !important;
+  color: #bfdbfe !important;
+  opacity: 0.96 !important;
+  cursor: pointer !important;
 }
 
 /* User Flow: Vibrant Green Start Button when Cooldown ends */
@@ -4029,9 +4047,19 @@ textarea,
 }
 
 .btn-locked {
-  opacity: 0.55 !important;
-  cursor: not-allowed !important;
-  filter: grayscale(0.6);
+  background: rgba(59, 130, 246, 0.14) !important;
+  border: 1px solid rgba(96, 165, 250, 0.45) !important;
+  color: #93c5fd !important;
+  opacity: 0.92 !important;
+  cursor: pointer !important;
+}
+
+.btn-cooldown-info {
+  background: rgba(30, 58, 138, 0.28) !important;
+  border: 1px solid rgba(59, 130, 246, 0.52) !important;
+  color: #bfdbfe !important;
+  opacity: 0.96 !important;
+  cursor: pointer !important;
 }
 
 /* User Flow: Vibrant Green Start Button when Cooldown ends */
@@ -4807,6 +4835,154 @@ body.theme-hacker .w4-val {
 body.theme-hacker .glass-button:not(.btn-danger):not(.btn-warning):not(.state-connecting):not(.state-connected) {
   border-color: rgba(0, 255, 65, 0.48) !important;
   color: #dcfce7 !important;
+}
+
+/* ========================================================================= */
+/* QUICK DARK / WHITE (LIGHT) MODE SWITCHER (Same Animations & Cooldown UI)  */
+/* ========================================================================= */
+.btn-dark-white-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  white-space: nowrap;
+}
+
+body.theme-light {
+  background: #f4f7fb !important;
+  --bg-deep: #f4f7fb;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f8fafc;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --border-subtle: rgba(15, 23, 42, 0.12);
+}
+
+body.theme-light .ambient-glow {
+  opacity: 0.06;
+}
+
+body.theme-light .glass-card,
+body.theme-light .login-card,
+body.theme-light .app-sidebar,
+body.theme-light .modal-card {
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08) !important;
+  color: #0f172a !important;
+}
+
+body.theme-light .main-top-bar {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.10) !important;
+}
+
+body.theme-light .hw-tile,
+body.theme-light .metric-box,
+body.theme-light .clock-schedule-bar,
+body.theme-light .w4-cell,
+body.theme-light .auth-conn-bar,
+body.theme-light .conn-mode-switcher,
+body.theme-light .sidebar-theme-box,
+body.theme-light .sidebar-user-box,
+body.theme-light .relay-card-item,
+body.theme-light .extend-timer-panel,
+body.theme-light .dual-start-banner,
+body.theme-light .ola-formula-banner {
+  background: #f1f5f9 !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #0f172a !important;
+}
+
+body.theme-light .radial-bg {
+  stroke: rgba(15, 23, 42, 0.10);
+}
+
+body.theme-light .digital-clock {
+  color: #0f172a;
+}
+
+/* Keep Blue Cooldown & Green Start identical in meaning & hue on white */
+body.theme-light .digital-clock.clock-blue {
+  color: #2563eb !important;
+  text-shadow: 0 0 12px rgba(59, 130, 246, 0.25) !important;
+}
+
+body.theme-light .badge-blue-cooldown {
+  background: rgba(59, 130, 246, 0.14) !important;
+  color: #1d4ed8 !important;
+  border-color: rgba(59, 130, 246, 0.45) !important;
+}
+
+body.theme-light .btn-cooldown-info,
+body.theme-light .btn-locked {
+  background: rgba(59, 130, 246, 0.12) !important;
+  border-color: rgba(37, 99, 235, 0.42) !important;
+  color: #1d4ed8 !important;
+}
+
+body.theme-light input,
+body.theme-light select,
+body.theme-light textarea,
+body.theme-light .custom-select,
+body.theme-light .extend-custom-row input,
+body.theme-light .extend-custom-row select {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.22) !important;
+}
+
+body.theme-light .btn-preset,
+body.theme-light .btn-extend-chip,
+body.theme-light .btn-toggle-sidebar,
+body.theme-light .nav-item,
+body.theme-light .relay-tab-btn,
+body.theme-light .btn-dark-white-toggle {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+body.theme-light .mode-btn:not(.active):not(.state-connected):not(.state-connecting) {
+  color: #475569 !important;
+}
+
+body.theme-light .glass-button.btn-secondary {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+body.theme-light .glass-button.btn-warning {
+  background: rgba(245, 158, 11, 0.16) !important;
+  color: #92400e !important;
+  border-color: rgba(217, 119, 6, 0.45) !important;
+}
+
+body.theme-light .glass-button.btn-danger {
+  background: rgba(244, 63, 94, 0.12) !important;
+  color: #be123c !important;
+  border-color: rgba(244, 63, 94, 0.35) !important;
+}
+
+body.theme-light .data-table th {
+  color: #475569 !important;
+  background: #f1f5f9 !important;
+}
+
+body.theme-light .data-table td {
+  color: #0f172a !important;
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
 }
 
 

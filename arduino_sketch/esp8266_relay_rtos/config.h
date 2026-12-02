@@ -53,7 +53,7 @@
 #define MIN_LOCKOUT_DAYS          0.01f    // Minimum (~15 mins for fast testing)
 #define MAX_LOCKOUT_DAYS          30.0f    // Maximum 30 days
 
-#define SIREN_DURATION_MS         30000    // 30 seconds suspicious touch alarm (Req 4)
+#define SIREN_DURATION_MS         10000    // 10 seconds alarm if disabled D2 touch pressed in lockdown
 #define PERSIST_INTERVAL_MS       30000    // Commit state to Flash every 30s
 
 // -------------------------------------------------------------------------
@@ -110,4 +110,4 @@
 #define USER3_ROLE                "guest_analytics"
 
 #define MAX_USERS                 5
-#define FIRMWARE_VERSION          "3.0.0-FIREBASE-RTOS"
+#define FIRMWARE_VERSION          "3.1.0-LTS-RTOS"

@@ -189,21 +189,34 @@ void CloudClient::sendNtfyPushAlert(const char* msg) {
   }
 }
 
+static bool waitForTcpData(WiFiClient& tcp, uint16_t timeoutMs) {
+  unsigned long startMs = millis();
+  while (tcp.available() == 0) {
+    if (!tcp.connected()) return false;
+    if ((millis() - startMs) >= timeoutMs) return false;
+    webServerAPI.handleClient();
+    delay(1);
+  }
+  return true;
+}
+
 void CloudClient::handleIncoming() {
   while (_tcp.available() > 0) {
     int firstByte = _tcp.read();
     if (firstByte < 0) break;
     _lastRxMs = millis();
 
-    // Decode variable-byte remaining length
+    // Decode variable-byte remaining length (timeout-guarded against deadlock)
     uint32_t remLen = 0;
     uint32_t mult = 1;
     uint8_t encoded = 0;
     int guard = 0;
     do {
-      unsigned long waitT = millis();
-      while (!_tcp.available() && (millis() - waitT) < 500) delay(1);
-      if (!_tcp.available()) return;
+      if (!waitForTcpData(_tcp, 400)) {
+        _mqttConnected = false;
+        _tcp.stop();
+        return;
+      }
       encoded = (uint8_t)_tcp.read();
       remLen += (encoded & 0x7F) * mult;
       mult *= 128;
@@ -213,53 +226,95 @@ void CloudClient::handleIncoming() {
     uint8_t pktType = (uint8_t)(firstByte & 0xF0);
     if (pktType == 0x30) { // PUBLISH
       if (remLen < 2 || remLen > 2048) {
-        while (remLen-- > 0 && _tcp.available()) _tcp.read();
+        while (remLen-- > 0 && _tcp.available()) {
+          _tcp.read();
+          if ((remLen & 0x3F) == 0) yield();
+        }
         continue;
       }
       uint8_t tLenB[2];
-      if (_tcp.readBytes(tLenB, 2) < 2) return;
+      for (int k = 0; k < 2; k++) {
+        if (!waitForTcpData(_tcp, 400)) {
+          _mqttConnected = false;
+          _tcp.stop();
+          return;
+        }
+        tLenB[k] = (uint8_t)_tcp.read();
+      }
       uint16_t tLen = ((uint16_t)tLenB[0] << 8) | tLenB[1];
       uint32_t consumed = 2;
       String topic;
+      topic.reserve(tLen + 2);
       for (uint16_t i = 0; i < tLen && consumed < remLen; i++) {
-        while (!_tcp.available()) delay(1);
+        if (!waitForTcpData(_tcp, 400)) {
+          _mqttConnected = false;
+          _tcp.stop();
+          return;
+        }
         topic += (char)_tcp.read();
         consumed++;
       }
       uint8_t qos = (firstByte >> 1) & 0x03;
       if (qos > 0 && consumed + 2 <= remLen) {
-        _tcp.read(); _tcp.read();
+        if (!waitForTcpData(_tcp, 400)) { _mqttConnected = false; _tcp.stop(); return; }
+        _tcp.read();
+        if (!waitForTcpData(_tcp, 400)) { _mqttConnected = false; _tcp.stop(); return; }
+        _tcp.read();
         consumed += 2;
       }
       String payload;
-      payload.reserve(remLen - consumed + 4);
+      payload.reserve((remLen > consumed ? remLen - consumed : 0) + 4);
       while (consumed < remLen) {
-        unsigned long waitT = millis();
-        while (!_tcp.available() && (millis() - waitT) < 500) delay(1);
-        if (!_tcp.available()) break;
+        if (!waitForTcpData(_tcp, 400)) {
+          _mqttConnected = false;
+          _tcp.stop();
+          return;
+        }
         payload += (char)_tcp.read();
         consumed++;
       }
       processCommandPayload(payload);
     } else {
-      // Discard remaining bytes of PINGRESP / SUBACK / etc.
-      for (uint32_t i = 0; i < remLen; i++) {
-        if (!_tcp.available()) delay(1);
-        if (_tcp.available()) _tcp.read();
+      // Discard remaining bytes of PINGRESP / SUBACK / etc. (strictly timeout-guarded)
+      for (uint32_t i = 0; i < remLen && i < 2048; i++) {
+        if (!waitForTcpData(_tcp, 250)) {
+          _mqttConnected = false;
+          _tcp.stop();
+          return;
+        }
+        _tcp.read();
       }
     }
   }
 }
 
 void CloudClient::processCommandPayload(const String& payload) {
-  StaticJsonDocument<512> doc;
+  DynamicJsonDocument doc(512);
   DeserializationError err = deserializeJson(doc, payload);
   if (err || !doc.containsKey("action")) return;
 
   const char* action = doc["action"] | "";
   const char* oneTimeToken = doc["oneTimeToken"] | "";
   const char* requestedBy = doc["requestedBy"] | "MQTT_CLOUD";
+  uint32_t cmdTs = doc["timestamp"] | 0;
   uint8_t relayId = doc["relayId"] | 1;
+
+  // Guard against stale/duplicate replayed EXTRA_TIME / TRIGGER commands on phone wakeup or broker redelivery
+  static uint32_t lastCmdTs = 0;
+  static char lastCmdAction[28] = "";
+  if (cmdTs > 1700000000UL) {
+    if (cmdTs == lastCmdTs && strcmp(action, lastCmdAction) == 0) {
+      Serial.printf("[CLOUD-MQTT] Ignored duplicate replayed command %s (ts=%u)\n", action, cmdTs);
+      return;
+    }
+    if (stateManager.isTimeSynced() && (stateManager.getCurrentEpoch() > cmdTs + 90UL) && strcmp(action, "SYNC_TIME") != 0) {
+      Serial.printf("[CLOUD-MQTT] Ignored stale command %s (age=%us)\n", action, stateManager.getCurrentEpoch() - cmdTs);
+      return;
+    }
+    lastCmdTs = cmdTs;
+    strncpy(lastCmdAction, action, sizeof(lastCmdAction) - 1);
+    lastCmdAction[sizeof(lastCmdAction) - 1] = '\0';
+  }
 
   Serial.printf("[CLOUD-MQTT] Command RX: %s from %s\n", action, requestedBy);
 

@@ -22,6 +22,8 @@ const App = (() => {
   const state = {
     connected: false,
     connectionMode: 'local', // 'local' or 'cloud'
+    _connSwitchSeq: 0,
+    _lastModeClickMs: 0,
     activeView: 'control',   // 'control', 'timers', 'analytics', 'users', 'cloud', 'settings'
     pollInterval: null,
     uptimeTimer: null,
@@ -220,6 +222,16 @@ const App = (() => {
   // INITIALIZATION & LIFECYCLE
   // ---------------------------------------------------------------------------
   function init() {
+    if (!window._cyberCrashShieldAttached) {
+      window._cyberCrashShieldAttached = true;
+      window.addEventListener('unhandledrejection', (ev) => {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        console.warn('[SHIELD] Async rejection safely handled:', ev && ev.reason);
+      });
+      window.addEventListener('error', (ev) => {
+        console.warn('[SHIELD] Runtime error intercepted:', ev && ev.message);
+      });
+    }
     loadSavedSettings();
     loadCustomUsers();
     setupEventListeners();
@@ -315,14 +327,32 @@ const App = (() => {
       if (state.system.mode === 'RELAY_ON' && state.system.isExtraTimeSession && state.extraBank && state.extraBank.remainingSec > 0) {
         state.extraBank.remainingSec = Math.max(0, state.extraBank.remainingSec - elapsedSec);
         try {
-          localStorage.setItem('cyberrelay_extra_bank', JSON.stringify(state.extraBank));
+          if (state.extraBank.remainingSec === 0) {
+            state.extraBank.totalSec = 0;
+            state._extraExpiredAtMs = Date.now();
+            localStorage.removeItem('cyberrelay_extra_bank');
+          } else {
+            localStorage.setItem('cyberrelay_extra_bank', JSON.stringify(state.extraBank));
+          }
         } catch (e) {}
         changed = true;
+      }
+
+      // Tick live session Wh / kWh smoothly while relay is active
+      if (state.system.mode === 'RELAY_ON' && state.system.relayActive && state.powerMetrics) {
+        const w = parseFloat(state.powerMetrics.wattsW || 0);
+        if (w > 0) {
+          state.powerMetrics.sessionWh = (parseFloat(state.powerMetrics.sessionWh || 0) + (w * elapsedSec) / 3600.0);
+          state.powerMetrics.sessionKwh = state.powerMetrics.sessionWh / 1000.0;
+          if (state.evEnergy) state.evEnergy.liveSessionKwh = state.powerMetrics.sessionKwh;
+          changed = true;
+        }
       }
 
       if (changed || state.system.mode === 'IDLE') {
         updateRadialGauge();
         if (typeof updateExtraTimeBankUI === 'function') updateExtraTimeBankUI();
+        if (typeof updateOlaEnergyUI === 'function') updateOlaEnergyUI();
         if (typeof update4x4WidgetUI === 'function') update4x4WidgetUI();
       }
     }, 1000);
@@ -573,11 +603,11 @@ const App = (() => {
   }
 
   function applyTheme(themeName) {
-    const allowed = ['default', 'liquid-glass', 'ola-neon', 'midnight-violet', 'hacker'];
+    const allowed = ['default', 'light', 'liquid-glass', 'ola-neon', 'midnight-violet', 'hacker'];
     const target = allowed.includes(themeName) ? themeName : 'default';
     state.theme = target;
 
-    document.body.classList.remove('theme-default', 'theme-liquid-glass', 'theme-ola-neon', 'theme-midnight-violet', 'theme-hacker');
+    document.body.classList.remove('theme-default', 'theme-light', 'theme-liquid-glass', 'theme-ola-neon', 'theme-midnight-violet', 'theme-hacker');
     if (target !== 'default') {
       document.body.classList.add(`theme-${target}`);
     }
@@ -586,6 +616,12 @@ const App = (() => {
     const s2 = document.getElementById('sidebarThemeSelect');
     if (s1) s1.value = target;
     if (s2) s2.value = target;
+
+    const btnText = (target === 'light') ? '🌙 Dark' : '☀️ White';
+    const b1 = document.getElementById('authThemeQuickBtn');
+    const b2 = document.getElementById('sidebarThemeQuickBtn');
+    if (b1) b1.textContent = btnText;
+    if (b2) b2.textContent = btnText;
   }
 
   function setTheme(themeName) {
@@ -594,13 +630,18 @@ const App = (() => {
       localStorage.setItem('cyberrelay_theme', state.theme);
     } catch (e) { }
     const labelMap = {
-      'default': 'Obsidian Amber (Classic)',
+      'default': 'Dark Mode (Obsidian)',
+      'light': 'White Light Mode',
       'liquid-glass': 'Full Transparent Glass',
       'ola-neon': 'Ola EV Hyper-Mint',
       'midnight-violet': 'Midnight Prism',
       'hacker': 'Hacker Terminal (Matrix)'
     };
     toast(`Theme switched to ${labelMap[state.theme] || state.theme}`, 'info');
+  }
+
+  function toggleDarkLightMode() {
+    setTheme(state.theme === 'light' ? 'default' : 'light');
   }
 
   function loadCustomUsers() {
@@ -1021,11 +1062,21 @@ const App = (() => {
       } catch (e) { }
     }
 
-    logConsole('AUTH', `6-digit OTP ${code} generated for ${user.username} (${user.role})`);
+    const otpTestSummary = {
+      username: user.username,
+      role: user.role,
+      otp: code,
+      validSeconds: 300,
+      connectionMode: state.connectionMode,
+      espHost: state.espHost,
+      channels
+    };
+    console.log('[OTP-TEST] 6-digit OTP Data:', JSON.stringify(otpTestSummary));
+    logConsole('OTP', `[TEST OTP] user=${user.username} role=${user.role} otp=${code} mode=${state.connectionMode}`);
     if (infoEl) {
       infoEl.textContent = channels.length > 0
-        ? `Dispatched via ${channels.join(' + ')}. Check Admin phone notification or ESP8266 Logs.`
-        : `Offline mode: ESP unreachable. Click "Show Local/Admin OTP" below to view your local OTP.`;
+        ? `Dispatched via ${channels.join(' + ')}. Check Admin phone notification, Console, or ESP8266 Logs.`
+        : `Offline mode: ESP unreachable. OTP printed to Console — or click "Admin Recovery OTP" below.`;
     }
   }
 
@@ -1131,6 +1182,8 @@ const App = (() => {
     }
 
     const { user, remember, isNewReg } = state.otpPending;
+    console.log('[OTP-TEST] Verified OTP OK:', JSON.stringify({ username: user.username, role: user.role, entered }));
+    logConsole('OTP', `[TEST OTP VERIFIED] user=${user.username} code=${entered}`);
     try { localStorage.removeItem(`cyberrelay_admin_otp_${user.username.toLowerCase()}`); } catch (e) {}
     cancelOtpLogin(true);
     finalizeLoginSession(user, remember, isNewReg);
@@ -1178,33 +1231,52 @@ const App = (() => {
   // CONNECTION MODE & DATA POLLING
   // ---------------------------------------------------------------------------
   function setConnectionMode(mode) {
+    const now = Date.now();
+    if (mode === state.connectionMode && (now - (state._lastModeClickMs || 0)) < 300) {
+      return;
+    }
+    state._lastModeClickMs = now;
+    state._connSwitchSeq = (state._connSwitchSeq || 0) + 1;
     state.connectionMode = mode;
+    state.connected = false;
+    state.consecutiveErrors = 0;
+    state._forceNextSnap = true;
+    if (state._pollTimerId) {
+      clearTimeout(state._pollTimerId);
+      state._pollTimerId = null;
+    }
+
     try {
       localStorage.setItem('cyberrelay_conn_mode', mode);
     } catch (ignored) { }
 
-    updateConnectionModeButtons();
-
     if (mode === 'cloud') {
+      state.espConnected = false;
       toast('Switched to Worldwide Cloud (MQTT + Firebase)', 'info');
       const ft = document.getElementById('ftCloudStatus');
       if (ft) ft.textContent = 'Worldwide Cloud Active';
+      updateConnectionModeButtons();
       connectMqttCloud();
     } else {
+      state.cloudConnected = false;
       disconnectMqttCloud();
       toast(`Switched to Local AP Mode (${state.espHost})`, 'info');
       const ft = document.getElementById('ftCloudStatus');
       if (ft) ft.textContent = 'Local AP Active';
+      updateConnectionModeButtons();
     }
 
-    // Refresh instantly
-    fetchStatus();
+    updateConnectionStatus();
+    Promise.resolve(fetchStatus()).catch(() => {}).finally(() => {
+      scheduleNextPoll();
+    });
   }
 
   function updateConnectionModeButtons() {
     const isLocal = state.connectionMode === 'local';
-    const localConnected = isLocal && state.connected;
-    const cloudConnected = (!isLocal && state.connected) || mqttState.connected;
+    // Strictly only the active selected mode can ever display green connected state
+    const localConnected = isLocal && !!state.connected;
+    const cloudConnected = !isLocal && (!!state.connected || !!mqttState.connected);
 
     ['btnModeLocal', 'authBtnLocal'].forEach(id => {
       const el = document.getElementById(id);
@@ -1212,7 +1284,7 @@ const App = (() => {
       if (isLocal) {
         el.className = localConnected ? 'mode-btn active state-connected' : 'mode-btn active state-connecting';
       } else {
-        el.className = localConnected ? 'mode-btn state-connected' : 'mode-btn';
+        el.className = 'mode-btn';
       }
     });
     ['btnModeCloud', 'authBtnCloud'].forEach(id => {
@@ -1221,7 +1293,7 @@ const App = (() => {
       if (!isLocal) {
         el.className = cloudConnected ? 'mode-btn active state-connected' : 'mode-btn active state-connecting';
       } else {
-        el.className = cloudConnected ? 'mode-btn state-connected' : 'mode-btn';
+        el.className = 'mode-btn';
       }
     });
   }
@@ -1293,6 +1365,7 @@ const App = (() => {
   }
 
   async function tryFastPingRecovery() {
+    const reqSeq = state._connSwitchSeq || 0;
     const t0 = performance.now();
     const controller = new AbortController();
     const tid = setTimeout(() => controller.abort(), 1600);
@@ -1300,8 +1373,10 @@ const App = (() => {
       const host = (state.espHost || 'http://192.168.4.1').replace(/\/+$/, '');
       const res = await fetch(`${host}/api/ping`, { method: 'GET', cache: 'no-store', signal: controller.signal });
       clearTimeout(tid);
+      if (state.connectionMode !== 'local' || (state._connSwitchSeq || 0) !== reqSeq) return;
       if (res.ok) {
         const p = await res.json();
+        if (state.connectionMode !== 'local' || (state._connSwitchSeq || 0) !== reqSeq) return;
         state.pingMs = Math.round(performance.now() - t0);
         const prevMode = state.system.mode;
         const prevSync = state.system.timeSynced;
@@ -1320,7 +1395,47 @@ const App = (() => {
         if (p.dayOfWeek) state.system.dayOfWeek = p.dayOfWeek;
         if (p.onRemainingSec !== undefined && state.system.mode === 'RELAY_ON') state.system.onRemainingSec = parseInt(p.onRemainingSec, 10);
         if (p.lockoutRemainingSec !== undefined && state.system.mode === 'LOCKOUT') state.system.lockoutRemainingSec = parseInt(p.lockoutRemainingSec, 10);
-        if (p.extraTimeRemainingSec !== undefined) state.extraBank.remainingSec = parseInt(p.extraTimeRemainingSec, 10);
+        if (p.extraTimeRemainingSec !== undefined) {
+          const pingExtra = parseInt(p.extraTimeRemainingSec, 10);
+          if (pingExtra === 0) {
+            if (prevMode === 'RELAY_ON' && state.system.mode !== 'RELAY_ON') state._extraExpiredAtMs = Date.now();
+            state.extraBank.remainingSec = 0;
+            state.extraBank.totalSec = 0;
+            try { localStorage.removeItem('cyberrelay_extra_bank'); } catch (e) {}
+          } else {
+            const expiredRecently = state._extraExpiredAtMs && ((Date.now() - state._extraExpiredAtMs) < 12000);
+            if (!(expiredRecently && state.system.mode !== 'RELAY_ON')) {
+              state.extraBank.remainingSec = pingExtra;
+            }
+          }
+        }
+
+        // Apply real-time RTOS AC Load & ESP Board Voltage/Current/Watts on every 4s pulse
+        if (p.v !== undefined && p.a !== undefined && p.w !== undefined) {
+          state.powerMetrics = {
+            ...(state.powerMetrics || {}),
+            voltageV: parseFloat(p.v),
+            currentA: parseFloat(p.a),
+            wattsW: parseFloat(p.w),
+            sessionWh: parseFloat(p.sWh || 0),
+            sessionKwh: parseFloat(p.sKwh || 0),
+            powerFactor: state.system.relayActive ? 0.99 : 0.0
+          };
+          if (state.evEnergy && p.sKwh !== undefined) {
+            state.evEnergy.liveSessionKwh = parseFloat(p.sKwh || 0);
+          }
+        }
+        if (p.eV !== undefined && p.eMa !== undefined && p.eW !== undefined) {
+          const ma = parseFloat(p.eMa);
+          state.espPower = {
+            vinVolts: parseFloat(p.eVin || 5.0),
+            coreVolts: parseFloat(p.eV || 3.3),
+            espMilliAmps: ma,
+            espAmps: ma / 1000.0,
+            espWatts: parseFloat(p.eW),
+            vinWatts: parseFloat(p.eVin || 5.0) * (ma / 1000.0)
+          };
+        }
 
         const r0 = getSelectedRelay();
         if (r0 && r0.id === 1) {
@@ -1660,10 +1775,12 @@ const App = (() => {
   }
 
   async function fetchLocalEspStatus() {
+    if (state.connectionMode !== 'local') return;
     if (state._isFetchingLocal) {
       state._pendingRefetchAfterSync = true;
       return;
     }
+    const reqSeq = state._connSwitchSeq || 0;
     state._isFetchingLocal = true;
     state._pendingRefetchAfterSync = false;
     const t0 = performance.now();
@@ -1684,6 +1801,7 @@ const App = (() => {
       let lastErr = null;
 
       for (const candidate of candidates) {
+        if (state.connectionMode !== 'local' || (state._connSwitchSeq || 0) !== reqSeq) return;
         try {
           data = await tryFetchEspHost(candidate, candidates.length > 1 ? 2400 : 3800);
           usedHost = candidate;
@@ -1692,6 +1810,8 @@ const App = (() => {
           lastErr = err;
         }
       }
+
+      if (state.connectionMode !== 'local' || (state._connSwitchSeq || 0) !== reqSeq) return;
 
       const rtt = Math.round(performance.now() - t0);
       state.pingMs = rtt;
@@ -1724,10 +1844,14 @@ const App = (() => {
       logCloudEvent('POLL', `GET ${usedHost}/api/status HTTP/200 (${rtt}ms) - Mode: ${state.system.mode}, Relay: ${state.system.relayActive ? 'ON' : 'OFF'}`);
     } finally {
       state._isFetchingLocal = false;
-      if (state._pendingRefetchAfterSync) {
+      if (state._pendingRefetchAfterSync && state.connectionMode === 'local') {
         state._pendingRefetchAfterSync = false;
         state._forceNextSnap = true;
-        setTimeout(() => fetchLocalEspStatus(), 80);
+        setTimeout(() => {
+          if (state.connectionMode === 'local') fetchLocalEspStatus();
+        }, 80);
+      } else {
+        state._pendingRefetchAfterSync = false;
       }
     }
   }
@@ -1826,25 +1950,47 @@ const App = (() => {
       clearInterval(mqttState.pingTimer);
       mqttState.pingTimer = null;
     }
-    if (mqttState.ws) {
-      try { mqttState.ws.close(); } catch (ignored) { }
-      mqttState.ws = null;
-    }
+    const oldWs = mqttState.ws;
+    mqttState.ws = null;
     mqttState.connected = false;
     mqttState.connecting = false;
+    mqttState.rxBuffer = new Uint8Array(0);
+    mqttState.pendingCmdQueue = [];
+    if (oldWs) {
+      try {
+        oldWs.onopen = null;
+        oldWs.onmessage = null;
+        oldWs.onerror = null;
+        oldWs.onclose = null;
+        if (oldWs.readyState === WebSocket.OPEN || oldWs.readyState === WebSocket.CONNECTING) {
+          oldWs.close();
+        }
+      } catch (ignored) { }
+    }
+  }
+
+  function safeMqttSend(ws, pkt) {
+    try {
+      if (ws && ws === mqttState.ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(pkt);
+        return true;
+      }
+    } catch (e) { }
+    return false;
   }
 
   function connectMqttCloud() {
     if (state.connectionMode !== 'cloud') return;
     if (state.cloudProvider === 'firebase') return;
     const now = Date.now();
-    if (mqttState.connecting || (now - mqttState.lastConnectAttempt < 3500)) return;
+    if (mqttState.connecting || (now - mqttState.lastConnectAttempt < 1200)) return;
     if (mqttState.ws && (mqttState.ws.readyState === WebSocket.OPEN || mqttState.ws.readyState === WebSocket.CONNECTING)) return;
 
     mqttState.lastConnectAttempt = now;
     mqttState.connecting = true;
     mqttState.rxBuffer = new Uint8Array(0);
 
+    const reqSeq = state._connSwitchSeq || 0;
     const url = MQTT_WS_ENDPOINTS[mqttState.brokerIdx % MQTT_WS_ENDPOINTS.length];
     const clientId = 'cyberrelay_app_' + Math.random().toString(36).substring(2, 10);
     logConsole('FIREBASE', `Connecting Worldwide MQTT Cloud: ${url}...`);
@@ -1855,33 +2001,46 @@ const App = (() => {
       mqttState.ws = ws;
 
       ws.onopen = () => {
+        if (ws !== mqttState.ws || state.connectionMode !== 'cloud' || (state._connSwitchSeq || 0) !== reqSeq) {
+          try { ws.close(); } catch (ignored) {}
+          return;
+        }
         mqttState.connecting = false;
-        ws.send(mqttBuildConnectPkt(clientId));
+        safeMqttSend(ws, mqttBuildConnectPkt(clientId));
       };
 
       ws.onmessage = (evt) => {
+        if (ws !== mqttState.ws || state.connectionMode !== 'cloud') return;
         if (!(evt.data instanceof ArrayBuffer)) return;
         const incoming = new Uint8Array(evt.data);
         const merged = new Uint8Array(mqttState.rxBuffer.length + incoming.length);
         merged.set(mqttState.rxBuffer);
         merged.set(incoming, mqttState.rxBuffer.length);
         mqttState.rxBuffer = merged;
-        parseMqttBuffer();
+        parseMqttBuffer(ws);
       };
 
       ws.onerror = () => {
+        if (ws !== mqttState.ws) return;
         mqttState.connecting = false;
         mqttState.connected = false;
         mqttState.brokerIdx++;
-        handleConnectionFailure(new Error('MQTT socket error'), 'Worldwide Cloud');
+        if (state.connectionMode === 'cloud') {
+          handleConnectionFailure(new Error('MQTT socket error'), 'Worldwide Cloud');
+        }
       };
 
       ws.onclose = () => {
+        if (ws !== mqttState.ws) return;
+        mqttState.ws = null;
         mqttState.connecting = false;
         mqttState.connected = false;
         if (mqttState.pingTimer) {
           clearInterval(mqttState.pingTimer);
           mqttState.pingTimer = null;
+        }
+        if (state.connectionMode === 'cloud') {
+          updateConnectionModeButtons();
         }
       };
     } catch (e) {
@@ -1891,7 +2050,9 @@ const App = (() => {
     }
   }
 
-  function parseMqttBuffer() {
+  function parseMqttBuffer(targetWs) {
+    const ws = targetWs || mqttState.ws;
+    if (!ws || ws !== mqttState.ws || state.connectionMode !== 'cloud') return;
     let buf = mqttState.rxBuffer;
     while (buf.length >= 2) {
       let mult = 1, remLen = 0, idx = 1, hasMore = true;
@@ -1912,26 +2073,28 @@ const App = (() => {
 
       if (pktType === 0x20 && body.length >= 2 && body[1] === 0) {
         // CONNACK OK!
+        if (ws !== mqttState.ws || state.connectionMode !== 'cloud') return;
         mqttState.connected = true;
         state.connected = true;
         state.cloudConnected = true;
         state.consecutiveErrors = 0;
         hideConnNotice();
         const prefix = state.mqttTopicPrefix || 'cyberrelay/yash_gajjar_8266';
-        mqttState.ws.send(mqttBuildSubscribePkt(1, [`${prefix}/telemetry`, `${prefix}/alerts`]));
+        safeMqttSend(ws, mqttBuildSubscribePkt(1, [`${prefix}/telemetry`, `${prefix}/alerts`]));
         if (mqttState.pingTimer) clearInterval(mqttState.pingTimer);
         mqttState.pingTimer = setInterval(() => {
-          if (mqttState.ws && mqttState.ws.readyState === WebSocket.OPEN) {
-            mqttState.ws.send(new Uint8Array([0xC0, 0x00]));
-          }
+          safeMqttSend(mqttState.ws, new Uint8Array([0xC0, 0x00]));
         }, 20000);
         logConsole('FIREBASE', `MQTT Worldwide Cloud ONLINE (${MQTT_WS_ENDPOINTS[mqttState.brokerIdx % MQTT_WS_ENDPOINTS.length]})`);
         // Auto-sync Phone Date & Time over Cloud upon connect (Req 1)
         syncPhoneTimeToEsp(false);
-        while (mqttState.pendingCmdQueue.length > 0) {
-          const item = mqttState.pendingCmdQueue.shift();
-          mqttPublishCommand(item.actionName, item.extraParams);
-        }
+        const nowMs = Date.now();
+        const queueCopy = mqttState.pendingCmdQueue.splice(0, mqttState.pendingCmdQueue.length);
+        queueCopy.forEach(item => {
+          if (item && (nowMs - (item.queuedAt || 0)) <= 6000) {
+            mqttPublishCommand(item.actionName, item.extraParams);
+          }
+        });
         updateUI();
       } else if (pktType === 0x30 && body.length >= 2) {
         const tLen = (body[0] << 8) | body[1];
@@ -1970,7 +2133,10 @@ const App = (() => {
 
   function mqttPublishCommand(actionName, extraParams) {
     if (!mqttState.ws || mqttState.ws.readyState !== WebSocket.OPEN || !mqttState.connected) {
-      mqttState.pendingCmdQueue.push({ actionName, extraParams });
+      // Only queue non-mutating clock sync; NEVER queue EXTRA_TIME/TRIGGER for delayed ghost execution on wakeup!
+      if (actionName === 'SYNC_TIME') {
+        mqttState.pendingCmdQueue = [{ actionName, extraParams, queuedAt: Date.now() }];
+      }
       connectMqttCloud();
       return false;
     }
@@ -1983,20 +2149,22 @@ const App = (() => {
       timestamp: Math.floor(Date.now() / 1000),
       ...(extraParams || {})
     };
-    mqttState.ws.send(mqttBuildPublishPkt(`${prefix}/cmd`, JSON.stringify(commandPayload), false));
-    logCloudEvent('CMD', `MQTT PUB ${prefix}/cmd -> ${actionName}`);
-    return true;
+    const sent = safeMqttSend(mqttState.ws, mqttBuildPublishPkt(`${prefix}/cmd`, JSON.stringify(commandPayload), false));
+    if (sent) {
+      logCloudEvent('CMD', `MQTT PUB ${prefix}/cmd -> ${actionName}`);
+    }
+    return sent;
   }
 
   function handleSuspiciousTouchAlert(alertData) {
     const epoch = alertData.epoch || Date.now();
     if (epoch === mqttState.lastAlertEpoch) return;
     mqttState.lastAlertEpoch = epoch;
-    const msg = alertData.message || 'SUSPICIOUS ACTIVITY: Unauthorized D2 Touch during Cooldown! 30s Siren activated!';
+    const msg = alertData.message || 'LOCKDOWN D2 TOUCH: Disabled button pressed! 10s Alarm activated!';
     state.system.sirenActive = true;
     state.system.tamperAlert = true;
-    state.system.sirenRemainingSec = alertData.sirenRemainingSec || 30;
-    pushNotification('🚨', 'SUSPICIOUS TOUCH ALERT (30s Siren)', msg);
+    state.system.sirenRemainingSec = alertData.sirenRemainingSec || 10;
+    pushNotification('🚨', 'LOCKDOWN TOUCH ALARM (10s Siren)', msg);
     toast('🚨 ' + msg, 'error');
     vibrate([250, 100, 250, 100, 250]);
     playBrowserAlertTone();
@@ -2025,6 +2193,8 @@ const App = (() => {
 
   // 2B. Fetch from Firebase Realtime Cloud Database (Backup/Optional)
   async function fetchFirebaseTelemetry() {
+    if (state.connectionMode !== 'cloud') return;
+    const reqSeq = state._connSwitchSeq || 0;
     let host = state.firebaseHost.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
     let url = `https://${host}/esp8266_relay/telemetry.json`;
     if (state.firebaseAuth && state.firebaseAuth.trim().length > 0) {
@@ -2042,6 +2212,8 @@ const App = (() => {
       });
       clearTimeout(timeoutId);
 
+      if (state.connectionMode !== 'cloud' || (state._connSwitchSeq || 0) !== reqSeq) return;
+
       const rtt = Math.round(performance.now() - t0);
       state.pingMs = rtt;
 
@@ -2049,6 +2221,7 @@ const App = (() => {
 
       const data = await response.json();
       if (!data) throw new Error('Empty Firebase telemetry document');
+      if (state.connectionMode !== 'cloud' || (state._connSwitchSeq || 0) !== reqSeq) return;
 
       if (data.wifiRssi !== undefined && data.wifiRssi !== 0) {
         state.wifiRssi = data.wifiRssi;
@@ -2061,6 +2234,7 @@ const App = (() => {
       updateUI();
       logCloudEvent('SYNC', `GET /telemetry.json HTTP/200 (${rtt}ms) - Mode: ${state.system.mode}, Relay: ${state.system.relayActive ? 'ON' : 'OFF'}`);
     } catch (err) {
+      if (state.connectionMode !== 'cloud' || (state._connSwitchSeq || 0) !== reqSeq) return;
       const rtt = Math.round(performance.now() - t0);
       state.pingMs = rtt;
       handleConnectionFailure(err, 'Firebase Cloud');
@@ -2191,20 +2365,33 @@ const App = (() => {
     state.system.uptimeSeconds = parseInt(data.uptimeSeconds || 0, 10);
     state.system.freeHeap = data.freeHeap || state.system.freeHeap;
 
-    // Extra Time Bank (Req 2, 3, 4): bank persisted across pause/stop & network outages
+    // Extra Time Bank (Req 2, 3, 4): bank persisted across pause/stop & strictly cleared on expiry (no ghost re-add!)
     if (data.extraTimeRemainingSec !== undefined || data.extraTimeTotalSec !== undefined) {
       const nextExtraRem = parseInt(data.extraTimeRemainingSec || 0, 10);
       const nextExtraTot = parseInt(data.extraTimeTotalSec || 0, 10);
-      if (forceSnap || state.system.mode !== 'RELAY_ON' || nextExtraRem === 0 || state.extraBank.remainingSec === 0 || Math.abs(nextExtraRem - state.extraBank.remainingSec) >= 2) {
-        state.extraBank.remainingSec = nextExtraRem;
+      const expiredRecently = state._extraExpiredAtMs && ((Date.now() - state._extraExpiredAtMs) < 12000);
+      const isStalePacket = (data.currentEpoch && state.system.currentEpoch && parseInt(data.currentEpoch, 10) < (state.system.currentEpoch - 4));
+
+      if (nextExtraRem === 0) {
+        if (prevMode === 'RELAY_ON' && nextMode !== 'RELAY_ON') {
+          state._extraExpiredAtMs = Date.now();
+        }
+        state.extraBank.remainingSec = 0;
+        state.extraBank.totalSec = 0;
+        state.extraBank.offlineCached = false;
+        try { localStorage.removeItem('cyberrelay_extra_bank'); } catch (e) {}
+      } else if (!(expiredRecently && nextMode !== 'RELAY_ON') && !isStalePacket) {
+        if (forceSnap || state.system.mode !== 'RELAY_ON' || state.extraBank.remainingSec === 0 || Math.abs(nextExtraRem - state.extraBank.remainingSec) >= 2) {
+          state.extraBank.remainingSec = nextExtraRem;
+        }
+        state.extraBank.totalSec = nextExtraTot;
+        if (data.extraGrantedBy) state.extraBank.grantedBy = data.extraGrantedBy;
+        if (data.extraReason) state.extraBank.reason = data.extraReason;
+        state.extraBank.offlineCached = false;
+        try {
+          localStorage.setItem('cyberrelay_extra_bank', JSON.stringify(state.extraBank));
+        } catch (e) {}
       }
-      state.extraBank.totalSec = nextExtraTot;
-      if (data.extraGrantedBy) state.extraBank.grantedBy = data.extraGrantedBy;
-      if (data.extraReason) state.extraBank.reason = data.extraReason;
-      state.extraBank.offlineCached = false;
-      try {
-        localStorage.setItem('cyberrelay_extra_bank', JSON.stringify(state.extraBank));
-      } catch (e) {}
     }
 
     // Ola EV 4.0 kWh Battery & Weekly Hours Backend Calculation (Req 9)
@@ -2345,10 +2532,49 @@ const App = (() => {
         return nr;
       });
       checkRelayStateTransitions(state.relays);
+    } else if (state.relays && state.relays.length > 0) {
+      // Keep primary channel aligned with system state when compact telemetry lacks relays[]
+      state.relays[0].mode = state.system.mode;
+      state.relays[0].relayActive = state.system.relayActive;
+      state.relays[0].onRemainingSec = state.system.onRemainingSec;
+      state.relays[0].lockoutRemainingSec = state.system.lockoutRemainingSec;
+      state.relays[0].totalOnSec = state.system.totalOnSec;
+      state.relays[0].totalLockoutSec = state.system.totalLockoutSec;
+      checkRelayStateTransitions(state.relays);
     }
 
     if (data.ack) {
       state.ack = { ...state.ack, ...data.ack };
+    }
+
+    // Sync database user list & active session username/role with ESP8266 flash DB (Req 1)
+    if (data.users && Array.isArray(data.users)) {
+      data.users.forEach(dbU => {
+        if (!dbU || !dbU.username) return;
+        const existing = state.users.find(u => u.username.toLowerCase() === String(dbU.username).toLowerCase());
+        if (existing) {
+          existing.username = dbU.username;
+          existing.role = dbU.role || existing.role;
+          existing.status = dbU.status || 'active';
+          existing.created = dbU.created || existing.created;
+        } else {
+          state.users.push({
+            id: dbU.id || state.users.length + 1,
+            username: dbU.username,
+            role: dbU.role || 'guest_analytics',
+            status: dbU.status || 'active',
+            created: dbU.created || ''
+          });
+        }
+      });
+      if (state.currentUser) {
+        const dbMatch = data.users.find(u => u.username && u.username.toLowerCase() === state.currentUser.username.toLowerCase());
+        if (dbMatch) {
+          state.currentUser.username = dbMatch.username;
+          if (dbMatch.role) state.currentUser.role = dbMatch.role;
+          state.currentUser.status = dbMatch.status || 'active';
+        }
+      }
     }
 
     if (data.systemLogs && Array.isArray(data.systemLogs)) {
@@ -2752,9 +2978,24 @@ const App = (() => {
       return;
     }
 
+    const hasExtraBank = !!(state.extraBank && (state.extraBank.remainingSec || 0) > 0);
+    if (r.mode === 'LOCKOUT') {
+      if (hasExtraBank) {
+        await startExtraTimeBank();
+        return;
+      }
+      vibrate(120);
+      const remStr = formatDuration(r.lockoutRemainingSec || state.system.lockoutRemainingSec || 0);
+      const hint = state.currentUser.role === 'admin'
+        ? `Cooldown active (${remStr} left) — Use 'Bypass Lockout' or grant Extra Time.`
+        : `Cooldown active (${remStr} left) — Ask Admin Yash_Gajjar for Extra Time.`;
+      toast(hint, 'info');
+      return;
+    }
+
     // Req 4: If IDLE (cooldown finished) or Extra Bank > 0, BOTH D2 touch sensor OR App button start relay for any authorized user!
     if (state.currentUser.role === 'guarded_operator') {
-      if (r.mode === 'IDLE' || (state.extraBank && state.extraBank.remainingSec > 0)) {
+      if (r.mode === 'IDLE' || hasExtraBank) {
         await triggerVirtualTouch();
         return;
       }
@@ -2813,8 +3054,22 @@ const App = (() => {
       return;
     }
     const r = getSelectedRelay();
+    const hasExtraBank = !!(state.extraBank && (state.extraBank.remainingSec || 0) > 0);
+    if (!r.relayActive && r.mode === 'LOCKOUT') {
+      if (hasExtraBank) {
+        await startExtraTimeBank();
+        return;
+      }
+      if (state.currentUser.role === 'admin') {
+        await resetLockout();
+        return;
+      }
+      const remStr = formatDuration(r.lockoutRemainingSec || state.system.lockoutRemainingSec || 0);
+      toast(`Cooldown Active (${remStr} left) — Ask Admin Yash_Gajjar to bypass or grant Extra Time.`, 'info');
+      return;
+    }
     if (!r.relayActive && r.mode !== 'RELAY_ON' && state.currentUser.role === 'guarded_operator') {
-      if (r.mode === 'IDLE' || (state.extraBank && state.extraBank.remainingSec > 0)) {
+      if (r.mode === 'IDLE' || hasExtraBank) {
         await triggerVirtualTouch();
         return;
       }
@@ -3015,6 +3270,7 @@ const App = (() => {
     const hoursStr = (clampedMins / 60).toFixed(clampedMins % 60 === 0 ? 1 : 2);
 
     const bankSeconds = clampedMins * 60;
+    state._extraExpiredAtMs = 0;
     const cacheBankLocally = (offlineFlag) => {
       state.extraBank = {
         remainingSec: (state.extraBank.remainingSec || 0) + bankSeconds,
@@ -4125,14 +4381,14 @@ const App = (() => {
       schedNote.textContent = state.system.scheduleNote || (state.system.targetEndDateStr ? `Target: ${state.system.targetEndDateStr}` : '--');
     }
 
-    // Suspicious Activity 30s Siren Warning Banner (Req 4)
+    // Lockdown Disabled D2 Touch 10s Alarm Banner (Req 1)
     const sirenBanner = document.getElementById('sirenAlertBanner');
     const sirenText = document.getElementById('sirenAlertText');
     if (sirenBanner) {
       if (state.system.sirenActive || state.system.tamperAlert) {
         sirenBanner.style.display = 'flex';
         if (sirenText && state.system.sirenRemainingSec !== undefined) {
-          sirenText.textContent = `Suspicious touch detected on D2 during cooldown! 30-second siren active & alert sent to all phones (${state.system.sirenRemainingSec}s left).`;
+          sirenText.textContent = `Someone pressed the disabled D2 touch button during lockdown! 10-second alarm active & alert sent to all phones (${state.system.sirenRemainingSec}s left).`;
         }
       } else {
         sirenBanner.style.display = 'none';
@@ -4140,14 +4396,34 @@ const App = (() => {
     }
   }
 
+  function formatRoleDisplay(role) {
+    if (role === 'admin') return 'SUPER ADMIN';
+    if (role === 'guarded_operator') return 'GUARDED OPERATOR';
+    if (role === 'guest_analytics') return 'GUEST ANALYTICS';
+    return String(role || 'USER').replace(/_/g, ' ').toUpperCase();
+  }
+
   function updateUserProfile() {
+    if (!state.currentUser) return;
+    const dbMatch = state.users.find(u => u.username && u.username.toLowerCase() === state.currentUser.username.toLowerCase());
+    const uname = (dbMatch && dbMatch.username) || state.currentUser.username;
+    const urole = (dbMatch && dbMatch.role) || state.currentUser.role;
+    const initial = (uname || 'U').trim().charAt(0).toUpperCase() || 'U';
+    const roleLabel = formatRoleDisplay(urole);
+
+    const sbName = document.getElementById('sidebarUserName');
+    const sbRole = document.getElementById('sidebarUserRole');
+    const sbInit = document.getElementById('sidebarUserInitial');
+    if (sbName) sbName.textContent = uname;
+    if (sbRole) sbRole.textContent = roleLabel;
+    if (sbInit) sbInit.textContent = initial;
+
     const nameEl = document.getElementById('profileUsername');
     const roleEl = document.getElementById('profileRole');
     const avatarEl = document.getElementById('profileAvatar');
-    if (!state.currentUser) return;
-    if (nameEl) nameEl.textContent = state.currentUser.username;
-    if (roleEl) roleEl.textContent = state.currentUser.role;
-    if (avatarEl) avatarEl.textContent = (state.currentUser.username || 'U')[0].toUpperCase();
+    if (nameEl) nameEl.textContent = uname;
+    if (roleEl) roleEl.textContent = urole;
+    if (avatarEl) avatarEl.textContent = initial;
     renderUserTable();
   }
 
@@ -4212,6 +4488,9 @@ const App = (() => {
     const meta = document.getElementById('adminIssuedOtpMeta');
     if (disp) disp.textContent = code;
     if (meta) meta.textContent = `Issued for ${targetUser} (valid 5 min) — User enters this code back in OTP popup.`;
+
+    console.log('[OTP-TEST] Admin Issued OTP:', JSON.stringify({ issuedBy: state.currentUser.username, targetUser, otp: code, expiresAt }));
+    logConsole('OTP', `[ADMIN ISSUED OTP] user=${targetUser} otp=${code}`);
 
     const matched = findUser(targetUser) || { username: targetUser, role: 'guarded_operator' };
     dispatchOtpToChannels(matched, code);
@@ -4408,7 +4687,7 @@ const App = (() => {
       rem = r.lockoutRemainingSec !== undefined ? r.lockoutRemainingSec : state.system.lockoutRemainingSec;
       strokeColor = 'url(#blueGlow)';
       if (countLabel) countLabel.textContent = `DAYS COOLDOWN TIMER (BLUE)`;
-      if (countSub) countSub.textContent = 'Schedule locked until Sunday. (Unauthorized D2 touch triggers 30s alarm & alerts all phones).';
+      if (countSub) countSub.textContent = 'Schedule locked until Sunday. Wi-Fi AP stays active; disabled D2 touch triggers 10s alarm.';
       if (bulbEl) bulbEl.classList.add('bulb-cooldown');
       if (clockEl) clockEl.classList.add('clock-blue');
     } else {
@@ -4524,9 +4803,9 @@ const App = (() => {
         btnVirtual.className = 'glass-button btn-green-start';
         if (virtualText) virtualText.textContent = '👆 App Touch: Start Banked Extra Time';
       } else if (isLockout) {
-        btnVirtual.disabled = true;
-        btnVirtual.className = 'glass-button btn-locked';
-        if (virtualText) virtualText.textContent = '🔒 Locked Until Cooldown Ends';
+        btnVirtual.disabled = false;
+        btnVirtual.className = 'glass-button btn-cooldown-info';
+        if (virtualText) virtualText.textContent = '🔵 Cooldown Active (Tap for Status)';
       } else {
         btnVirtual.disabled = false;
         btnVirtual.className = 'glass-button btn-green-start';
@@ -4545,15 +4824,14 @@ const App = (() => {
         btnTrigger.disabled = false;
         btnTrigger.className = 'glass-button btn-danger';
         if (trgText) trgText.textContent = '🛑 TURN OFF RELAY (Touch D2 / Click)';
-      } else if (isLockout) {
-        // Days cooldown running: button is strictly DISABLED
-        btnTrigger.disabled = true;
-        btnTrigger.className = 'glass-button btn-accent btn-locked';
-        if (trgText) trgText.textContent = '🔒 Locked (Days Cooldown in Progress)';
-      } else if (role === 'guarded_operator' && hasExtraBank) {
+      } else if (isLockout && hasExtraBank) {
         btnTrigger.disabled = false;
         btnTrigger.className = 'glass-button btn-green-start';
         if (trgText) trgText.textContent = '⚡ Start Extra Time Bank';
+      } else if (isLockout) {
+        btnTrigger.disabled = false;
+        btnTrigger.className = 'glass-button btn-cooldown-info';
+        if (trgText) trgText.textContent = '🔵 Cooldown Timer Active (Sunday Unlock)';
       } else if (role === 'guarded_operator') {
         btnTrigger.disabled = false;
         btnTrigger.className = 'glass-button btn-green-start';
@@ -4572,6 +4850,7 @@ const App = (() => {
 
     if (btnReset) {
       btnReset.disabled = (role !== 'admin') || !isLockout;
+      btnReset.className = (role === 'admin' && isLockout) ? 'glass-button btn-warning' : 'glass-button btn-warning';
       btnReset.title = isLockout ? "Admin: Skip Days Cooldown" : "Lockout not active";
     }
 
@@ -4580,20 +4859,24 @@ const App = (() => {
         btnToggle.className = 'glass-button btn-power-toggle is-active btn-danger';
         toggleText.textContent = '🛑 Turn Relay OFF';
         btnToggle.disabled = (role === 'guest_analytics');
+      } else if (isLockout && hasExtraBank) {
+        btnToggle.className = 'glass-button btn-power-toggle btn-green-start';
+        toggleText.textContent = '⚡ Start Extra Time Bank';
+        btnToggle.disabled = (role === 'guest_analytics');
       } else if (isLockout) {
-        btnToggle.className = 'glass-button btn-power-toggle btn-locked';
-        toggleText.textContent = '🔒 Locked (Days Cooldown)';
-        btnToggle.disabled = (role !== 'admin');
+        btnToggle.className = (role === 'admin') ? 'glass-button btn-power-toggle btn-warning' : 'glass-button btn-power-toggle btn-cooldown-info';
+        toggleText.textContent = (role === 'admin') ? '🔓 Cooldown Active (Tap to Bypass)' : '🔵 Locked (Sunday Cooldown)';
+        btnToggle.disabled = (role === 'guest_analytics');
       } else {
         btnToggle.className = 'glass-button btn-power-toggle btn-green-start';
-        toggleText.textContent = `⚡ Start Relay (${(r.onHours || 8.0).toFixed(0)}h)`;
+        toggleText.textContent = `⚡ Start Relay (${(r.onHours || 7.0).toFixed(0)}h)`;
         btnToggle.disabled = (role === 'guest_analytics');
       }
     }
   }
 
   async function silenceSiren() {
-    toast('Silencing 30-second suspicious activity siren...', 'info');
+    toast('Silencing 10-second lockdown touch alarm...', 'info');
     if (state.connectionMode === 'cloud') {
       await sendFirebaseCommand('SILENCE_SIREN', { requestedBy: state.currentUser ? state.currentUser.username : 'USER_APP' });
     } else {
@@ -4801,6 +5084,7 @@ const App = (() => {
     silenceSiren,
     // Themes, OTP, Dual Touch, Unified Time, Extra Time Bank Edit & 4x4 Widget
     setTheme,
+    toggleDarkLightMode,
     triggerVirtualTouch,
     grantUnifiedTime,
     grantUnifiedTimeCustom,

@@ -105,6 +105,7 @@ void StateManager::soundAckBuzzer() {
   delay(130);
   noTone(PIN_BUZZER);
   digitalWrite(PIN_BUZZER, LOW);
+  ESP.wdtFeed();
 }
 
 void StateManager::soundDroneStartupTune() {
@@ -128,6 +129,7 @@ void StateManager::soundDroneStartupTune() {
   tone(PIN_BUZZER, 2093); delay(180);
   noTone(PIN_BUZZER);
   digitalWrite(PIN_BUZZER, LOW);
+  ESP.wdtFeed();
 }
 
 void StateManager::triggerSuspiciousAlarm() {
@@ -141,9 +143,9 @@ void StateManager::triggerSuspiciousAlarm() {
   _hasPendingAlert = true;
   _telemetryDirty = true;
   storageDB.recordSuspiciousTouch();
-  snprintf(_alertMsg, sizeof(_alertMsg), "SUSPICIOUS TOUCH on D2 during Cooldown! 30s Siren Alert (%s)", getCurrentDateStr().c_str());
+  snprintf(_alertMsg, sizeof(_alertMsg), "LOCKDOWN D2 TOUCH PRESSED! 10s Siren Alert (%s)", getCurrentDateStr().c_str());
   addSystemLog("SUSPICIOUS_TOUCH", _alertMsg);
-  Serial.println(F("[SIREN] 30-Second Suspicious Activity High/Low Siren ACTIVATED!"));
+  Serial.println(F("[SIREN] 10-Second Lockdown Touch Alarm ACTIVATED! (SoftAP remains online)"));
 }
 
 void StateManager::stopSiren() {
@@ -153,7 +155,7 @@ void StateManager::stopSiren() {
     noTone(PIN_BUZZER);
     digitalWrite(PIN_BUZZER, LOW);
     Serial.println(F("[SIREN] Siren stopped."));
-    addSystemLog("SIREN", "30s Suspicious Activity Siren silenced.");
+    addSystemLog("SIREN", "10s Lockdown Touch Siren silenced.");
   }
 }
 
@@ -707,9 +709,11 @@ void StateManager::transitionRelayTo(int index, SystemMode newMode) {
 
     case MODE_LOCKOUT:
       if (index == 0 && wasExtraSession) {
-        // Req 3: If user stops 4h extra time early (e.g. at 2h), SAVE the remaining extra seconds!
-        _extraTimeRemainingSec = _relays[0].onRemainingSec;
-        if (_extraTimeRemainingSec == 0) {
+        // Req 3: If user stops extra time early (onRemainingSec > 0), save remaining; if expired (0), wipe clean!
+        if (_relays[0].onRemainingSec > 0) {
+          _extraTimeRemainingSec = _relays[0].onRemainingSec;
+        } else {
+          _extraTimeRemainingSec = 0;
           _extraTimeTotalSec = 0;
         }
         _isExtraTimeSession = false;
@@ -792,8 +796,8 @@ void StateManager::handleTouchSensor() {
           Serial.printf("[TOUCH-EXTRA] User pressed D2 with %u sec Extra Time remaining -> Starting Relay ON locally!\n", _extraTimeRemainingSec);
           triggerExtraTime("TOUCH_D2");
         } else {
-          // Req 4 & 6: No extra time available -> 30s suspicious alarm + alert all phones!
-          Serial.printf("[TOUCH-TAMPER] Suspicious touch on D2 during Cooldown (%u s left)! 30s Siren + Multi-Phone Alert!\n", 
+          // Req 4: Touch input disabled in lockdown -> 10s alarm + multi-phone alert while AP stays ON
+          Serial.printf("[TOUCH-TAMPER] Disabled D2 button pressed in Lockdown (%u s left)! 10s Alarm + Alert!\n", 
             _relays[0].lockoutRemainingSec);
           triggerSuspiciousAlarm();
         }
@@ -842,6 +846,10 @@ void StateManager::tickOneSecond() {
           _relays[i].id, _relays[i].name);
         addSystemLog("TIMER", _isExtraTimeSession ? "Extra Time Bank finished (0s left) -> Cooldown" : "7h Charge ON expired -> Cooldown countdown");
         transitionRelayTo(i, MODE_LOCKOUT);
+        // Immediately broadcast cleared extra-time telemetry to MQTT Cloud if connected
+        if (cloudClient.isConnected()) {
+          cloudClient.publishTelemetryNow();
+        }
       }
     } 
     else if (_relays[i].mode == MODE_LOCKOUT) {
@@ -855,6 +863,11 @@ void StateManager::tickOneSecond() {
         transitionRelayTo(i, MODE_IDLE);
       }
     }
+  }
+
+  // Refresh RTOS telemetry during active load or every 3 seconds for MQTT live Voltage/Current/Watt updates
+  if ((_relays[0].mode == MODE_RELAY_ON) || ((_uptimeSeconds % 3) == 0)) {
+    _telemetryDirty = true;
   }
 
   if (millis() - _lastPersistMillis >= PERSIST_INTERVAL_MS) {
@@ -1106,7 +1119,7 @@ bool StateManager::deleteRelay(uint8_t relayId, String& errorMsg) {
 }
 
 void StateManager::persistAllRelays() {
-  StaticJsonDocument<2048> doc;
+  DynamicJsonDocument doc(2048);
   JsonArray arr = doc.createNestedArray("relays");
 
   for (int i = 0; i < _relayCount; i++) {
@@ -1172,7 +1185,7 @@ bool StateManager::loadAllRelays() {
   File f = LittleFS.open("/relays.json", "r");
   if (!f) return false;
 
-  StaticJsonDocument<2048> doc;
+  DynamicJsonDocument doc(2048);
   DeserializationError err = deserializeJson(doc, f);
   f.close();
   if (err) return false;
@@ -1205,8 +1218,66 @@ bool StateManager::loadAllRelays() {
   return (_relayCount > 0);
 }
 
+StateManager::LivePowerSnapshot StateManager::getLivePowerSnapshot() const {
+  LivePowerSnapshot snap;
+  float baseHrs = (_relays[0].onHours > 0.1f) ? _relays[0].onHours : OLA_BASE_CHARGE_HOURS;
+  snap.chargerKw = OLA_BATTERY_KWH / baseHrs;
+  snap.activeElapsedHrs = (_relays[0].mode == MODE_RELAY_ON && _relays[0].totalOnSec >= _relays[0].onRemainingSec)
+    ? ((float)(_relays[0].totalOnSec - _relays[0].onRemainingSec) / 3600.0f) : 0.0f;
+
+  // Live RTOS AC Charger Voltage, Current & Watts
+  snap.currentA = 0.0f;
+  snap.voltageV = MAINS_VOLTAGE_NOMINAL;
+  if (_relays[0].relayActive) {
+    #if ACS712_ADC_ENABLED
+      int minVal = 1024, maxVal = 0;
+      unsigned long startMs = millis();
+      while (millis() - startMs < 20) {
+        int val = analogRead(A0);
+        if (val < minVal) minVal = val;
+        if (val > maxVal) maxVal = val;
+      }
+      float vpp = ((maxVal - minVal) * 3.3f) / 1024.0f;
+      float vrms = (vpp / 2.0f) * 0.7071f;
+      snap.currentA = (vrms * 1000.0f) / ACS712_MV_PER_AMP;
+      if (snap.currentA < 0.05f) snap.currentA = OLA_CHARGER_NOMINAL_AMPS;
+    #else
+      // Dynamic CC/CV taper curve around nominal charger power based on charge progress
+      float progress = (_relays[0].totalOnSec > 0)
+        ? (float)(_relays[0].totalOnSec - _relays[0].onRemainingSec) / (float)_relays[0].totalOnSec
+        : 0.0f;
+      float ccCvFactor = (progress > 0.85f) ? (1.0f - ((progress - 0.85f) * 1.4f)) : 1.0f;
+      if (ccCvFactor < 0.72f) ccCvFactor = 0.72f;
+      snap.voltageV = MAINS_VOLTAGE_NOMINAL - (0.9f * ccCvFactor);
+      snap.currentA = ((snap.chargerKw * 1000.0f) * ccCvFactor) / snap.voltageV;
+    #endif
+  }
+  snap.powerFactor = _relays[0].relayActive ? 0.99f : 0.00f;
+  snap.wattsW = snap.voltageV * snap.currentA * snap.powerFactor;
+  snap.sessionWh = snap.wattsW * snap.activeElapsedHrs;
+  snap.sessionKwh = snap.sessionWh / 1000.0f;
+
+  // Live RTOS ESP8266 Board Supply Volts, Milliamps & Watts (derived from live HW activity)
+  int rssi = WiFi.RSSI();
+  uint8_t apClients = WiFi.softAPgetStationNum();
+  uint32_t heapUsedDelta = (ESP.getFreeHeap() < 40000UL) ? (40000UL - ESP.getFreeHeap()) : 0UL;
+  float rssiTxBoost = (rssi < -65 && rssi > -110) ? ((float)(-65 - rssi) * 0.35f) : 0.0f;
+  float espMa = 78.0f + ((float)apClients * 14.0f) + ((float)heapUsedDelta / 1200.0f);
+  if (WiFi.status() == WL_CONNECTED) espMa += 64.0f + rssiTxBoost;
+  if (_relays[0].relayActive) espMa += 46.0f;
+  if (_sirenActive) espMa += 28.0f;
+
+  snap.espMilliAmps = espMa;
+  snap.espAmps = espMa / 1000.0f;
+  snap.espVinVolts = 5.00f - (espMa * 0.00045f);
+  snap.espCoreVolts = (espMa > 155.0f) ? 3.29f : 3.30f;
+  snap.espWatts = snap.espCoreVolts * snap.espAmps;
+  snap.espVinWatts = snap.espVinVolts * snap.espAmps;
+  return snap;
+}
+
 String StateManager::getStatusJson(const char* currentUsername, const char* userRole) {
-  StaticJsonDocument<3584> doc;
+  DynamicJsonDocument doc(3584);
 
   // Primary Channel 1 telemetry for legacy UI & cloud compatibility
   doc["mode"] = getRelayModeString(1);
@@ -1245,17 +1316,17 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   doc["extraReason"] = _extraReason;
   doc["scheduleNote"] = _scheduleNote;
 
+  LivePowerSnapshot snap = getLivePowerSnapshot();
+
   // Backend Ola EV 4.0 kWh Battery & Weekly Hours Calculation (Req 9: 4kWh in 7h + extra 3h = 10h/wk)
   JsonObject evObj = doc.createNestedObject("evEnergy");
   float baseHrs = (_relays[0].onHours > 0.1f) ? _relays[0].onHours : OLA_BASE_CHARGE_HOURS;
-  float chargerKw = OLA_BATTERY_KWH / baseHrs; // 4.0 / 7.0 = 0.5714 kW
+  float chargerKw = snap.chargerKw;
   float extraHrsWeek = (float)_weeklyExtraMinutes / 60.0f;
   float totalWeekHrs = baseHrs + extraHrsWeek;
   float baseKwh = OLA_BATTERY_KWH;
   float extraKwh = extraHrsWeek * chargerKw;
   float totalWeekKwh = baseKwh + extraKwh;
-  float activeElapsedHrs = (_relays[0].mode == MODE_RELAY_ON && _relays[0].totalOnSec >= _relays[0].onRemainingSec)
-    ? ((float)(_relays[0].totalOnSec - _relays[0].onRemainingSec) / 3600.0f) : 0.0f;
   evObj["batteryKwh"] = serialized(String(OLA_BATTERY_KWH, 1));
   evObj["baseChargeHours"] = serialized(String(baseHrs, 1));
   evObj["chargerKw"] = serialized(String(chargerKw, 3));
@@ -1264,56 +1335,26 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   evObj["baseKwh"] = serialized(String(baseKwh, 2));
   evObj["extraKwhWeek"] = serialized(String(extraKwh, 2));
   evObj["totalWeekKwh"] = serialized(String(totalWeekKwh, 2));
-  evObj["liveSessionKwh"] = serialized(String(activeElapsedHrs * chargerKw, 2));
+  evObj["liveSessionKwh"] = serialized(String(snap.sessionKwh, 3));
 
-  // Real-time Electrical Telemetry: Voltage (V), Current (Amps), Watts (W = V * A) (Req 6)
-  float voltageV = MAINS_VOLTAGE_NOMINAL;
-  float currentA = 0.0f;
-  if (_relays[0].relayActive) {
-    #if ACS712_ADC_ENABLED
-      // Sample analog A0 RMS current across 1 cycle (~20ms)
-      int minVal = 1024, maxVal = 0;
-      unsigned long startMs = millis();
-      while (millis() - startMs < 20) {
-        int val = analogRead(A0);
-        if (val < minVal) minVal = val;
-        if (val > maxVal) maxVal = val;
-      }
-      float vpp = ((maxVal - minVal) * 3.3f) / 1024.0f;
-      float vrms = (vpp / 2.0f) * 0.7071f;
-      currentA = (vrms * 1000.0f) / ACS712_MV_PER_AMP;
-      if (currentA < 0.05f) currentA = OLA_CHARGER_NOMINAL_AMPS;
-    #else
-      // Calibrated from Ola EV charger power (571.4 W @ 230V = 2.48 A)
-      currentA = (chargerKw * 1000.0f) / voltageV;
-    #endif
-  }
-  float wattsW = voltageV * currentA;
-  float sessionWh = wattsW * activeElapsedHrs;
+  // Real-time Electrical Telemetry: Voltage (V), Current (Amps), Watts (W = V * A * PF)
   JsonObject pwrObj = doc.createNestedObject("powerMetrics");
-  pwrObj["voltageV"] = serialized(String(voltageV, 1));
-  pwrObj["currentA"] = serialized(String(currentA, 2));
-  pwrObj["wattsW"] = serialized(String(wattsW, 1));
-  pwrObj["powerFactor"] = serialized(String(_relays[0].relayActive ? 0.99f : 0.00f, 2));
-  pwrObj["sessionWh"] = serialized(String(sessionWh, 1));
-  pwrObj["sessionKwh"] = serialized(String(sessionWh / 1000.0f, 3));
-  pwrObj["sensorMode"] = ACS712_ADC_ENABLED ? "ACS712_A0_RMS" : "CALIBRATED_EV_LOAD";
+  pwrObj["voltageV"] = serialized(String(snap.voltageV, 1));
+  pwrObj["currentA"] = serialized(String(snap.currentA, 2));
+  pwrObj["wattsW"] = serialized(String(snap.wattsW, 1));
+  pwrObj["powerFactor"] = serialized(String(snap.powerFactor, 2));
+  pwrObj["sessionWh"] = serialized(String(snap.sessionWh, 1));
+  pwrObj["sessionKwh"] = serialized(String(snap.sessionKwh, 3));
+  pwrObj["sensorMode"] = ACS712_ADC_ENABLED ? "ACS712_A0_RMS" : "RTOS_DYNAMIC_EV_LOAD";
 
-  // ESP8266 NodeMCU Board Supply Volts & Amps (separate from Relay Load! Req 6)
-  float espCoreV = 3.30f;
-  float espVinV = 5.00f;
-  float espMa = 80.0f; // Base CPU + SoftAP RF
-  if (WiFi.status() == WL_CONNECTED) espMa += 70.0f; // STA Modem Active
-  if (_relays[0].relayActive) espMa += 45.0f;        // Relay optocoupler/driver pin drive
-  if (_sirenActive) espMa += 25.0f;                  // Buzzer PWM pin drive
-  float espAmps = espMa / 1000.0f;
+  // ESP8266 NodeMCU Board Supply Volts & Amps (separate from Relay Load!)
   JsonObject espPwr = doc.createNestedObject("espPower");
-  espPwr["vinVolts"] = serialized(String(espVinV, 2));
-  espPwr["coreVolts"] = serialized(String(espCoreV, 2));
-  espPwr["espMilliAmps"] = serialized(String(espMa, 0));
-  espPwr["espAmps"] = serialized(String(espAmps, 3));
-  espPwr["espWatts"] = serialized(String(espCoreV * espAmps, 2));
-  espPwr["vinWatts"] = serialized(String(espVinV * espAmps, 2));
+  espPwr["vinVolts"] = serialized(String(snap.espVinVolts, 2));
+  espPwr["coreVolts"] = serialized(String(snap.espCoreVolts, 2));
+  espPwr["espMilliAmps"] = serialized(String(snap.espMilliAmps, 0));
+  espPwr["espAmps"] = serialized(String(snap.espAmps, 3));
+  espPwr["espWatts"] = serialized(String(snap.espWatts, 2));
+  espPwr["vinWatts"] = serialized(String(snap.espVinWatts, 2));
   if (_timeSynced && _targetEndEpoch > 1700000000UL) {
     char targetBuf[28];
     formatLocalDateTime(_targetEndEpoch, _tzOffsetSec, targetBuf, sizeof(targetBuf));

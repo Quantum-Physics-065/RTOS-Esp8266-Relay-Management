@@ -55,12 +55,14 @@
           <button id="authBtnCloud" class="mode-btn" type="button" onclick="App.setConnectionMode('cloud')"><span class="mode-dot"></span>Cloud</button>
         </div>
         <select id="loginThemeSelect" class="custom-select theme-mini-select" onchange="App.setTheme(this.value)" title="Select App Theme">
-          <option value="default">Obsidian Amber (Default)</option>
+          <option value="default">Dark (Obsidian Default)</option>
+          <option value="light">White (Light Mode)</option>
           <option value="liquid-glass">Full Transparent Glass</option>
           <option value="ola-neon">Ola EV Hyper-Mint</option>
           <option value="midnight-violet">Midnight Prism</option>
           <option value="hacker">Hacker Terminal (Matrix)</option>
         </select>
+        <button id="authThemeQuickBtn" type="button" class="btn-dark-white-toggle" onclick="App.toggleDarkLightMode()" title="Switch Dark / White Light Mode">☀️ White</button>
       </div>
 
       <!-- Tabs: Sign In / Register / QR Pass (Req 2) -->
@@ -417,9 +419,13 @@
       <!-- Sidebar Theme Switcher & User Profile Footer -->
       <div class="sidebar-footer">
         <div class="sidebar-theme-box">
-          <label for="sidebarThemeSelect" class="theme-picker-label">🎨 App Theme</label>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+            <label for="sidebarThemeSelect" class="theme-picker-label" style="margin-bottom:0;">🎨 Appearance</label>
+            <button id="sidebarThemeQuickBtn" type="button" class="btn-dark-white-toggle" onclick="App.toggleDarkLightMode()" title="Switch Dark / White Light Mode">☀️ White</button>
+          </div>
           <select id="sidebarThemeSelect" class="custom-select theme-mini-select" onchange="App.setTheme(this.value)">
-            <option value="default">Obsidian Amber (Default)</option>
+            <option value="default">Dark (Obsidian Default)</option>
+            <option value="light">White (Light Mode)</option>
             <option value="liquid-glass">Full Transparent Glass</option>
             <option value="ola-neon">Ola EV Hyper-Mint</option>
             <option value="midnight-violet">Midnight Prism</option>
@@ -575,12 +581,12 @@
             <button type="button" class="glass-button btn-primary" onclick="App.syncPhoneTimeToEsp(true)">Sync Date &amp; Time Now</button>
           </div>
 
-          <!-- Cooldown Suspicious Touch 30s Siren Warning Banner (Req 4) -->
+          <!-- Cooldown Disabled Touch 10s Siren Warning Banner (Req 1) -->
           <div id="sirenAlertBanner" class="siren-alert-banner" style="display: none;">
             <div class="siren-alert-icon">🚨</div>
             <div class="siren-alert-info">
-              <strong id="sirenAlertTitle">SUSPICIOUS ACTIVITY: 30s SIREN ACTIVE!</strong>
-              <p id="sirenAlertText">Unauthorized touch detected on D2 during cooldown! 30-second alarm active &amp; broadcast to all connected phones.</p>
+              <strong id="sirenAlertTitle">LOCKDOWN TOUCH ALARM: 10s SIREN ACTIVE!</strong>
+              <p id="sirenAlertText">Someone pressed the disabled D2 touch button during lockdown! 10-second alarm active &amp; broadcast to all connected phones.</p>
             </div>
             <button type="button" class="glass-button btn-silence" onclick="App.silenceSiren()">Silence Siren</button>
           </div>
@@ -1681,7 +1687,7 @@
         <form onsubmit="event.preventDefault(); App.submitAdminApproval();">
           <div class="form-group" style="margin-top: 14px;">
             <label class="text-gold">Enter Yash_Gajjar Admin Password to Grant Access:</label>
-            <input type="password" id="popupAdminPassword" placeholder="Enter password to approve" required autofocus>
+            <input type="password" id="popupAdminPassword" placeholder="Enter password to approve" required>
           </div>
 
           <div class="modal-actions">
@@ -2163,7 +2169,7 @@
           <div class="form-group">
             <label for="inputLoginOtp">Enter 6-Digit OTP</label>
             <input type="text" id="inputLoginOtp" inputmode="numeric" maxlength="6" placeholder="e.g. 482910"
-              style="text-align: center; font-size: 1.35rem; letter-spacing: 0.3em; font-weight: 800;" required autofocus>
+              style="text-align: center; font-size: 1.35rem; letter-spacing: 0.3em; font-weight: 800;" required>
           </div>
 
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
