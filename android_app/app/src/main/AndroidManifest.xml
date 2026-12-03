@@ -50,6 +50,20 @@
                 android:resource="@xml/widget_cyber_4x4_info" />
         </receiver>
 
+        <!-- Compact 1x2 Timer Pill Home Screen Widget -->
+        <receiver
+            android:name=".CyberRelayCompactWidgetProvider"
+            android:exported="true"
+            android:label="CyberRelay 1x2 Timer">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.cyberrelay.app.ACTION_COMPACT_SYNC" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cyber_1x2_info" />
+        </receiver>
+
         <!-- Background Push Alert & Widget Refresh Job (runs even when app closed) -->
         <service
             android:name=".CyberAlertJobService"

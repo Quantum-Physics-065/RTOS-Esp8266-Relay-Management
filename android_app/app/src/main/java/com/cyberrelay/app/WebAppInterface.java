@@ -28,9 +28,9 @@ public class WebAppInterface {
     }
 
     @JavascriptInterface
-    public void showToast(String message) {
+    public void showToast(final String message) {
         if (message != null && !message.isEmpty()) {
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
+            CyberNetHelper.runMain(() -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show());
         }
     }
 
@@ -189,24 +189,37 @@ public class WebAppInterface {
     }
 
     /**
-     * Sync live telemetry & selected metric to Android 4x4 Home Screen Widget (Req 7)
+     * Sync live telemetry & selected metric to Android 1x2 + 4x4/4x6 Home Screen Widgets (offloads IPC to BG thread!)
      */
     @JavascriptInterface
-    public void syncWidgetData(String metric, String primaryLabel, String primaryValue,
-                               String primarySub, String extraBank, String olaEnergy, String hwStatus) {
-        try {
-            prefs.edit()
-                .putString("widget_metric", metric != null ? metric : "all_4x4")
-                .putString("widget_primary_label", primaryLabel != null ? primaryLabel : "COUNTDOWN")
-                .putString("widget_primary_value", primaryValue != null ? primaryValue : "00:00:00")
-                .putString("widget_primary_sub", primarySub != null ? primarySub : "Ready")
-                .putString("widget_extra_bank", extraBank != null ? extraBank : "0.0 hrs")
-                .putString("widget_ola_energy", olaEnergy != null ? olaEnergy : "7.0 hrs/wk")
-                .putString("widget_hw_status", hwStatus != null ? hwStatus : "READY")
-                .apply();
-            CyberRelayWidgetProvider.refreshAllWidgets(context);
-        } catch (Exception ignored) {
-        }
+    public void syncWidgetData(final String metric, final String primaryLabel, final String primaryValue,
+                               final String primarySub, final String extraBank, final String olaEnergy, final String hwStatus) {
+        syncWidgetDataFull(metric, primaryLabel, primaryValue, primarySub, extraBank, olaEnergy, hwStatus, "", false, "");
+    }
+
+    @JavascriptInterface
+    public void syncWidgetDataFull(final String metric, final String primaryLabel, final String primaryValue,
+                                   final String primarySub, final String extraBank, final String olaEnergy, final String hwStatus,
+                                   final String mode, final boolean sirenActive, final String connSource) {
+        CyberNetHelper.runBg(() -> {
+            try {
+                prefs.edit()
+                    .putString("widget_metric", metric != null ? metric : "all_4x4")
+                    .putString("widget_primary_label", primaryLabel != null ? primaryLabel : "COUNTDOWN")
+                    .putString("widget_primary_value", primaryValue != null ? primaryValue : "00:00:00")
+                    .putString("widget_primary_sub", primarySub != null ? primarySub : "Ready")
+                    .putString("widget_extra_bank", extraBank != null ? extraBank : "0.0 hrs")
+                    .putString("widget_ola_energy", olaEnergy != null ? olaEnergy : "7.0 hrs/wk")
+                    .putString("widget_hw_status", hwStatus != null ? hwStatus : "0.0 W")
+                    .putString("widget_mode", mode != null ? mode : "LOCKOUT")
+                    .putBoolean("widget_siren", sirenActive)
+                    .putString("widget_conn_source", connSource != null ? connSource : "OFFLINE")
+                    .apply();
+                CyberRelayWidgetProvider.refreshAllWidgets(context);
+                CyberRelayCompactWidgetProvider.refreshAllWidgets(context);
+            } catch (Exception ignored) {
+            }
+        });
     }
 
     /**

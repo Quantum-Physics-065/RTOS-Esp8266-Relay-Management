@@ -145,7 +145,7 @@ bool CloudClient::mqttPublish(const char* topic, const String& payload, bool ret
   _tcp.write(tLenBuf, 2);
   _tcp.write((const uint8_t*)topic, tLen);
 
-  // Stream payload in chunks for ESP8266 TCP stability
+  // Stream payload in chunks for ESP8266 TCP stability while pumping SoftAP HTTP
   const uint8_t* ptr = (const uint8_t*)payload.c_str();
   size_t sent = 0;
   while (sent < pLen) {
@@ -153,6 +153,7 @@ bool CloudClient::mqttPublish(const char* topic, const String& payload, bool ret
     size_t written = _tcp.write(ptr + sent, chunk);
     if (written == 0) break;
     sent += written;
+    webServerAPI.handleClient();
     yield();
   }
   return (sent == pLen);
@@ -212,7 +213,7 @@ void CloudClient::handleIncoming() {
     uint8_t encoded = 0;
     int guard = 0;
     do {
-      if (!waitForTcpData(_tcp, 400)) {
+      if (!waitForTcpData(_tcp, 150)) {
         _mqttConnected = false;
         _tcp.stop();
         return;
@@ -228,13 +229,13 @@ void CloudClient::handleIncoming() {
       if (remLen < 2 || remLen > 2048) {
         while (remLen-- > 0 && _tcp.available()) {
           _tcp.read();
-          if ((remLen & 0x3F) == 0) yield();
+          if ((remLen & 0x3F) == 0) { webServerAPI.handleClient(); yield(); }
         }
         continue;
       }
       uint8_t tLenB[2];
       for (int k = 0; k < 2; k++) {
-        if (!waitForTcpData(_tcp, 400)) {
+        if (!waitForTcpData(_tcp, 150)) {
           _mqttConnected = false;
           _tcp.stop();
           return;
@@ -246,7 +247,7 @@ void CloudClient::handleIncoming() {
       String topic;
       topic.reserve(tLen + 2);
       for (uint16_t i = 0; i < tLen && consumed < remLen; i++) {
-        if (!waitForTcpData(_tcp, 400)) {
+        if (!waitForTcpData(_tcp, 150)) {
           _mqttConnected = false;
           _tcp.stop();
           return;
@@ -256,16 +257,16 @@ void CloudClient::handleIncoming() {
       }
       uint8_t qos = (firstByte >> 1) & 0x03;
       if (qos > 0 && consumed + 2 <= remLen) {
-        if (!waitForTcpData(_tcp, 400)) { _mqttConnected = false; _tcp.stop(); return; }
+        if (!waitForTcpData(_tcp, 150)) { _mqttConnected = false; _tcp.stop(); return; }
         _tcp.read();
-        if (!waitForTcpData(_tcp, 400)) { _mqttConnected = false; _tcp.stop(); return; }
+        if (!waitForTcpData(_tcp, 150)) { _mqttConnected = false; _tcp.stop(); return; }
         _tcp.read();
         consumed += 2;
       }
       String payload;
       payload.reserve((remLen > consumed ? remLen - consumed : 0) + 4);
       while (consumed < remLen) {
-        if (!waitForTcpData(_tcp, 400)) {
+        if (!waitForTcpData(_tcp, 150)) {
           _mqttConnected = false;
           _tcp.stop();
           return;
@@ -277,7 +278,7 @@ void CloudClient::handleIncoming() {
     } else {
       // Discard remaining bytes of PINGRESP / SUBACK / etc. (strictly timeout-guarded)
       for (uint32_t i = 0; i < remLen && i < 2048; i++) {
-        if (!waitForTcpData(_tcp, 250)) {
+        if (!waitForTcpData(_tcp, 120)) {
           _mqttConnected = false;
           _tcp.stop();
           return;

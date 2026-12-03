@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.net.Network;
 import android.os.Build;
 import android.widget.RemoteViews;
@@ -19,13 +20,14 @@ import java.net.URL;
 import java.util.Locale;
 
 /**
- * Native Android 4x4 Home Screen Extension Widget with Background Options (Req 3)
- * Supports tapping to open app, syncing live ESP telemetry in background, or toggling relay.
+ * Native Android 4x4 / 4x6 Home Screen EV Control Widget.
+ * Executes all network I/O on background worker threads via goAsync() + CyberNetHelper.
  */
 public class CyberRelayWidgetProvider extends AppWidgetProvider {
     private static final String PREF_NAME = "cyberrelay_app_prefs";
     public static final String ACTION_WIDGET_SYNC = "com.cyberrelay.app.ACTION_WIDGET_SYNC";
     public static final String ACTION_WIDGET_TOUCH = "com.cyberrelay.app.ACTION_WIDGET_TOUCH";
+    public static final String ACTION_WIDGET_SILENCE = "com.cyberrelay.app.ACTION_WIDGET_SILENCE";
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -39,62 +41,93 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
     public void onReceive(final Context context, Intent intent) {
         super.onReceive(context, intent);
         final String act = intent != null ? intent.getAction() : "";
-        if (ACTION_WIDGET_SYNC.equals(act) || ACTION_WIDGET_TOUCH.equals(act)) {
-            new Thread(() -> {
+        if (ACTION_WIDGET_SYNC.equals(act) || ACTION_WIDGET_TOUCH.equals(act) || ACTION_WIDGET_SILENCE.equals(act)) {
+            final PendingResult pending = goAsync();
+            CyberNetHelper.runBg(() -> {
                 try {
                     SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
                     String host = prefs.getString("esp_host", "http://192.168.4.1").replaceAll("/+$", "");
-                    Network wifiNet = MainActivity.findWifiNetwork(context);
-                    if (ACTION_WIDGET_TOUCH.equals(act)) {
-                        URL url = new URL(host + "/api/control");
-                        HttpURLConnection conn = (wifiNet != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP)
-                                ? (HttpURLConnection) wifiNet.openConnection(url)
-                                : (HttpURLConnection) url.openConnection();
-                        conn.setRequestMethod("POST");
-                        conn.setConnectTimeout(2500);
-                        conn.setReadTimeout(2500);
-                        conn.setDoOutput(true);
-                        conn.setRequestProperty("Content-Type", "application/json");
-                        String payload = "{\"action\":\"virtual_touch\",\"userRole\":\"admin\",\"requestedBy\":\"WIDGET_4x4\"}";
-                        try (OutputStream os = conn.getOutputStream()) {
-                            os.write(payload.getBytes("UTF-8"));
-                        }
-                        conn.getResponseCode();
-                        conn.disconnect();
-                        Thread.sleep(160);
+                    Network wifiNet = CyberNetHelper.findWifiNetwork(context);
+
+                    if (ACTION_WIDGET_TOUCH.equals(act) || ACTION_WIDGET_SILENCE.equals(act)) {
+                        String payload = ACTION_WIDGET_SILENCE.equals(act)
+                                ? "{\"action\":\"silence_siren\",\"userRole\":\"admin\",\"requestedBy\":\"WIDGET_4x4\"}"
+                                : "{\"action\":\"virtual_touch\",\"userRole\":\"admin\",\"requestedBy\":\"WIDGET_4x4\"}";
+                        postEspControl(host, wifiNet, payload);
+                        Thread.sleep(150);
                     }
-                    fetchStatusAndSave(context, prefs, host, wifiNet);
+                    syncAnyChannelAndSave(context, prefs);
                 } catch (Exception ignored) {
+                } finally {
+                    refreshAllWidgets(context);
+                    CyberRelayCompactWidgetProvider.refreshAllWidgets(context);
+                    pending.finish();
                 }
-                refreshAllWidgets(context);
-            }).start();
+            });
+        }
+    }
+
+    private static void postEspControl(String host, Network wifiNet, String payload) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(host + "/api/control");
+            conn = (wifiNet != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP)
+                    ? (HttpURLConnection) wifiNet.openConnection(url)
+                    : (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(2000);
+            conn.setReadTimeout(2000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json");
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(payload.getBytes("UTF-8"));
+            }
+            conn.getResponseCode();
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
         }
     }
 
     public static void syncFromEspInBackground(final Context context) {
-        new Thread(() -> {
+        CyberNetHelper.runBg(() -> {
             try {
                 SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-                String host = prefs.getString("esp_host", "http://192.168.4.1").replaceAll("/+$", "");
-                Network wifiNet = MainActivity.findWifiNetwork(context);
-                if (fetchStatusAndSave(context, prefs, host, wifiNet)) {
+                if (syncAnyChannelAndSave(context, prefs)) {
                     refreshAllWidgets(context);
+                    CyberRelayCompactWidgetProvider.refreshAllWidgets(context);
                 }
             } catch (Exception ignored) {
             }
-        }).start();
+        });
     }
 
-    public static boolean fetchStatusAndSave(Context context, SharedPreferences prefs, String host, Network wifiNet) {
+    public static boolean syncAnyChannelAndSave(Context context, SharedPreferences prefs) {
+        String host = prefs.getString("esp_host", "http://192.168.4.1").replaceAll("/+$", "");
+        Network wifiNet = CyberNetHelper.findWifiNetwork(context);
+        if (fetchStatusAndSave(prefs, host + "/api/status", wifiNet, "AP LIVE")) {
+            return true;
+        }
+        String fbHost = prefs.getString("firebase_host", "cyber-relay-rtos-default-rtdb.firebaseio.com").trim();
+        String fbAuth = prefs.getString("firebase_auth", "").trim();
+        if (!fbHost.isEmpty()) {
+            String fbUrl = "https://" + fbHost + "/esp8266_relay/telemetry.json" + (fbAuth.isEmpty() ? "" : ("?auth=" + fbAuth));
+            Network net = CyberNetHelper.findInternetNetwork(context);
+            return fetchStatusAndSave(prefs, fbUrl, net, "CLOUD");
+        }
+        return false;
+    }
+
+    public static boolean fetchStatusAndSave(SharedPreferences prefs, String fullUrl, Network net, String connLabel) {
         HttpURLConnection conn = null;
         try {
-            URL url = new URL(host + "/api/status");
-            conn = (wifiNet != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP)
-                    ? (HttpURLConnection) wifiNet.openConnection(url)
+            URL url = new URL(fullUrl);
+            conn = (net != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP)
+                    ? (HttpURLConnection) net.openConnection(url)
                     : (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
-            conn.setConnectTimeout(2500);
-            conn.setReadTimeout(2500);
+            conn.setConnectTimeout(1800);
+            conn.setReadTimeout(1800);
             if (conn.getResponseCode() != 200) return false;
 
             BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
@@ -103,9 +136,13 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
             while ((line = br.readLine()) != null) sb.append(line);
             br.close();
 
-            JSONObject data = new JSONObject(sb.toString());
+            String raw = sb.toString();
+            if (raw.isEmpty() || "null".equals(raw)) return false;
+
+            JSONObject data = new JSONObject(raw);
             String mode = data.optString("mode", "LOCKOUT");
             boolean relayActive = data.optBoolean("relayActive", false);
+            boolean siren = data.optBoolean("sirenActive", false);
             long remSec = "RELAY_ON".equals(mode)
                     ? data.optLong("onRemainingSec", 0)
                     : data.optLong("lockoutRemainingSec", 0);
@@ -113,14 +150,17 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
 
             JSONObject pwr = data.optJSONObject("powerMetrics");
             double watts = pwr != null ? pwr.optDouble("wattsW", 0.0) : 0.0;
+            double amps = pwr != null ? pwr.optDouble("currentA", 0.0) : 0.0;
             JSONObject ev = data.optJSONObject("evEnergy");
             double weekHrs = ev != null ? ev.optDouble("totalWeekHours", 7.0) : 7.0;
 
             String clock = formatHMS(remSec);
-            String label = "RELAY_ON".equals(mode) ? "RELAY ON TIMER"
-                    : ("LOCKOUT".equals(mode) ? "DAYS COOLDOWN" : "READY (IDLE)");
-            String sub = relayActive ? "Relay ON • Tap to toggle"
-                    : data.optString("scheduleNote", "ESP AP Live Synced");
+            String label = siren ? "TOUCH ALARM"
+                    : ("RELAY_ON".equals(mode) ? "CHARGING ON"
+                    : ("IDLE".equals(mode) ? "READY TO CHARGE" : "COOLDOWN"));
+            String sub = siren ? "10s Siren Active!"
+                    : (relayActive ? String.format(Locale.US, "%.0fW • %.2fA active", watts, amps)
+                    : data.optString("scheduleNote", connLabel + " Synced"));
 
             prefs.edit()
                     .putString("widget_primary_label", label)
@@ -129,6 +169,9 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
                     .putString("widget_extra_bank", String.format(Locale.US, "%.1f hrs", extraSec / 3600.0))
                     .putString("widget_ola_energy", String.format(Locale.US, "%.1f hrs/wk", weekHrs))
                     .putString("widget_hw_status", String.format(Locale.US, "%.1f W", watts))
+                    .putString("widget_mode", mode)
+                    .putBoolean("widget_siren", siren)
+                    .putString("widget_conn_source", connLabel)
                     .apply();
             return true;
         } catch (Exception ignored) {
@@ -149,24 +192,37 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
     }
 
     public static void refreshAllWidgets(Context context) {
-        AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        int[] ids = manager.getAppWidgetIds(new ComponentName(context, CyberRelayWidgetProvider.class));
-        for (int id : ids) {
-            updateWidgetView(context, manager, id);
+        try {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, CyberRelayWidgetProvider.class));
+            for (int id : ids) {
+                updateWidgetView(context, manager, id);
+            }
+        } catch (Exception ignored) {
         }
     }
 
     static void updateWidgetView(Context context, AppWidgetManager manager, int widgetId) {
         SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-        String primaryLabel = prefs.getString("widget_primary_label", "COUNTDOWN");
+        String primaryLabel = prefs.getString("widget_primary_label", "COOLDOWN");
         String primaryValue = prefs.getString("widget_primary_value", "00:00:00");
         String primarySub = prefs.getString("widget_primary_sub", "Tap to open EV RTOS");
         String extraBank = prefs.getString("widget_extra_bank", "0.0 hrs");
         String olaEnergy = prefs.getString("widget_ola_energy", "7.0 hrs/wk");
         String hwStatus = prefs.getString("widget_hw_status", "0.0 W");
+        String mode = prefs.getString("widget_mode", "LOCKOUT");
+        boolean siren = prefs.getBoolean("widget_siren", false);
+        String connSource = prefs.getString("widget_conn_source", "AP / CLOUD");
+
+        int modeColor = Color.parseColor("#38BDF8");
+        if (siren) modeColor = Color.parseColor("#F43F5E");
+        else if ("RELAY_ON".equals(mode)) modeColor = Color.parseColor("#FBBF24");
+        else if ("IDLE".equals(mode)) modeColor = Color.parseColor("#10B981");
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_cyber_4x4);
+        views.setTextViewText(R.id.widgetConnBadge, connSource);
         views.setTextViewText(R.id.widgetPrimaryLabel, primaryLabel);
+        views.setTextColor(R.id.widgetPrimaryLabel, modeColor);
         views.setTextViewText(R.id.widgetPrimaryValue, primaryValue);
         views.setTextViewText(R.id.widgetPrimarySub, primarySub);
         views.setTextViewText(R.id.widgetExtraVal, extraBank);
@@ -189,6 +245,10 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
         Intent syncIntent = new Intent(context, CyberRelayWidgetProvider.class);
         syncIntent.setAction(ACTION_WIDGET_SYNC);
         views.setOnClickPendingIntent(R.id.widgetBtnSync, PendingIntent.getBroadcast(context, 2, syncIntent, flags));
+
+        Intent silenceIntent = new Intent(context, CyberRelayWidgetProvider.class);
+        silenceIntent.setAction(ACTION_WIDGET_SILENCE);
+        views.setOnClickPendingIntent(R.id.widgetBtnSilence, PendingIntent.getBroadcast(context, 3, silenceIntent, flags));
 
         manager.updateAppWidget(widgetId, views);
     }

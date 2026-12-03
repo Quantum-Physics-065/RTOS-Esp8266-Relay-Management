@@ -30,12 +30,10 @@ public class CyberAlertJobService extends JobService {
         new Thread(() -> {
             try {
                 SharedPreferences prefs = getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-                String host = prefs.getString("esp_host", "http://192.168.4.1").replaceAll("/+$", "");
-                Network wifiNet = MainActivity.findWifiNetwork(this);
-
-                // 1. Refresh widget if connected to ESP Local AP
-                if (CyberRelayWidgetProvider.fetchStatusAndSave(this, prefs, host, wifiNet)) {
+                // 1. Refresh both 4x4 & 1x2 widgets from ESP AP or Cloud
+                if (CyberRelayWidgetProvider.syncAnyChannelAndSave(this, prefs)) {
                     CyberRelayWidgetProvider.refreshAllWidgets(this);
+                    CyberRelayCompactWidgetProvider.refreshAllWidgets(this);
                 }
 
                 // 2. Poll ntfy.sh channel for remote OTP / Siren / Relay Push Alerts

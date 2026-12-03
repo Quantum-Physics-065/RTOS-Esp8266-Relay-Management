@@ -984,12 +984,13 @@
           <div id="extension4x4Card" class="grid-card glass-card widget-4x4-card" style="margin-top: 18px;">
             <div class="card-header">
               <div class="card-title-group">
-                <span class="eyebrow">4x4 / 4x6 APP EXTENSION WIDGET &amp; BACKGROUND CONTROLS</span>
-                <h2>🧩 Smart Widget Dock (4x4 / 4x6)</h2>
+                <span class="eyebrow">1x2 / 4x4 / 4x6 APP EXTENSION WIDGET &amp; BACKGROUND CONTROLS</span>
+                <h2>🧩 Smart Widget Dock (1x2 / 4x4 / 4x6)</h2>
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
                 <select id="widgetSizeSelect" class="custom-select theme-mini-select"
                   onchange="App.setWidgetSize(this.value)" title="Select Widget Grid Size">
+                  <option value="1x2">Size: 1x2 Compact Timer</option>
                   <option value="4x4">Size: 4x4 Grid</option>
                   <option value="4x6">Size: 4x6 Expanded</option>
                 </select>
@@ -1047,10 +1048,10 @@
             </div>
 
             <p class="card-subtext" style="margin-top: 8px; font-size: 0.71rem; line-height: 1.45;">
-              <strong>Note on Android Home Screen Widget:</strong> Prebuilt APKs patched without Android SDK contain
-              in-app <strong>4x4 / 4x6 Dock</strong> &amp; Browser <em>"Add to Home screen"</em> shortcut. To pin the
-              native OS Home Widget from Android's Widget Drawer (resizable 4x4 &amp; 4x6), compile
-              <code>android_app/</code> once in Android Studio / Gradle.
+              <strong>Android Home Screen Widgets Ready:</strong> Long-press your phone Home Screen →
+              <strong>Widgets → CyberRelay RTOS</strong> to pin either the compact
+              <strong>CyberRelay 1x2 Timer</strong> (cooldown/charging timer pill) or the full
+              <strong>CyberRelay 4x4 Widget</strong> (live watts, extra bank, Start/Stop, Sync &amp; Silence).
             </p>
           </div>
         </section>

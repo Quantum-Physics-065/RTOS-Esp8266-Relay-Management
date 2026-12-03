@@ -4734,6 +4734,17 @@ select.custom-select {
   cursor: pointer;
 }
 
+.widget-4x4-board.size-1x2 {
+  grid-template-columns: 1fr;
+}
+
+.widget-4x4-board.size-1x2 #w4Cell1 {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+}
+
 .w4-cell {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.12);

@@ -263,6 +263,7 @@ const App = (() => {
     if (hasActiveSession) {
       showDashboardView();
       startPolling();
+      requestEspAckNow(true);
     } else {
       showLoginView();
     }
@@ -428,6 +429,12 @@ const App = (() => {
     _lastResumeFetchMs = now;
     state._lastHiddenAt = 0;
     state._forceNextSnap = true;
+    // Always clear potentially frozen async fetch/command locks across Android pause/resume cycles
+    state._isFetchingLocal = false;
+    state._fetchingLocalAt = 0;
+    state._cmdInFlight = false;
+    state._cmdInFlightAt = 0;
+    state._pendingRefetchAfterSync = false;
     startLocalUptime();
 
     // Returning after >10s background pause: always open cleanly at top of Relay Control (Cooldown / Timer), never scrolled down onto Extra Time Grant!
@@ -443,6 +450,9 @@ const App = (() => {
       bindNativeLocalWifi(state.connectionMode === 'local');
       startPolling();
       if (state.connectionMode === 'cloud') {
+        if (mqttState.ws && mqttState.ws.readyState !== WebSocket.OPEN) {
+          disconnectMqttCloud();
+        }
         connectMqttCloud();
       }
       if (!isEspAckReady()) {
@@ -758,6 +768,12 @@ const App = (() => {
 
     if (viewKey === 'cloud') {
       renderCloudLogs();
+    } else if (viewKey === 'console') {
+      renderLiveConsole();
+    } else if (viewKey === 'settings') {
+      renderSettingsRelayCards();
+    } else if (viewKey === 'acknowledge') {
+      renderAcknowledgeView();
     } else if (viewKey === 'users' || viewKey === 'otp') {
       renderUserTable();
     }
@@ -1041,6 +1057,7 @@ const App = (() => {
 
     showDashboardView();
     startPolling();
+    requestEspAckNow(true);
   }
 
   function computeSaltedOtpHash(username, code) {
@@ -1413,6 +1430,11 @@ const App = (() => {
     }
     state._lastModeClickMs = now;
     state._connSwitchSeq = (state._connSwitchSeq || 0) + 1;
+    state._isFetchingLocal = false;
+    state._fetchingLocalAt = 0;
+    state._cmdInFlight = false;
+    state._cmdInFlightAt = 0;
+    state._pendingRefetchAfterSync = false;
     state.connectionMode = mode;
     state.connected = false;
     state.espHandshakeAck = false;
@@ -1705,8 +1727,8 @@ const App = (() => {
     state.cloudLogs.push(entry);
     if (state.cloudLogs.length > 80) state.cloudLogs.shift();
 
-    renderLiveConsole();
-    renderCloudLogs();
+    if (state.activeView === 'console') renderLiveConsole();
+    if (state.activeView === 'cloud') renderCloudLogs();
   }
 
   function logCloudEvent(tag, message, details) {
@@ -1714,6 +1736,7 @@ const App = (() => {
   }
 
   function renderLiveConsole() {
+    if (state.activeView !== 'console') return;
     const liveTerm = document.getElementById('liveConsoleTerminal');
     if (!liveTerm) return;
 
@@ -1978,12 +2001,20 @@ const App = (() => {
 
   async function fetchLocalEspStatus() {
     if (state.connectionMode !== 'local') return;
+    const nowMs = Date.now();
+    if (state._isFetchingLocal && (nowMs - (state._fetchingLocalAt || 0)) > 5500) {
+      state._isFetchingLocal = false;
+    }
+    if (state._cmdInFlight && (nowMs - (state._cmdInFlightAt || 0)) > 6500) {
+      state._cmdInFlight = false;
+    }
     if (state._isFetchingLocal || state._cmdInFlight) {
       state._pendingRefetchAfterSync = true;
       return;
     }
     const reqSeq = state._connSwitchSeq || 0;
     state._isFetchingLocal = true;
+    state._fetchingLocalAt = nowMs;
     state._pendingRefetchAfterSync = false;
     const t0 = performance.now();
     try {
@@ -2076,6 +2107,8 @@ const App = (() => {
     connected: false,
     connecting: false,
     _awaitingLiveAck: false,
+    _connectWatchdog: null,
+    _liveAckWatchdog: null,
     brokerIdx: 0,
     rxBuffer: new Uint8Array(0),
     pingTimer: null,
@@ -2158,6 +2191,14 @@ const App = (() => {
       clearInterval(mqttState.pingTimer);
       mqttState.pingTimer = null;
     }
+    if (mqttState._connectWatchdog) {
+      clearTimeout(mqttState._connectWatchdog);
+      mqttState._connectWatchdog = null;
+    }
+    if (mqttState._liveAckWatchdog) {
+      clearTimeout(mqttState._liveAckWatchdog);
+      mqttState._liveAckWatchdog = null;
+    }
     const oldWs = mqttState.ws;
     mqttState.ws = null;
     mqttState.connected = false;
@@ -2209,7 +2250,21 @@ const App = (() => {
       ws.binaryType = 'arraybuffer';
       mqttState.ws = ws;
 
+      if (mqttState._connectWatchdog) clearTimeout(mqttState._connectWatchdog);
+      mqttState._connectWatchdog = setTimeout(() => {
+        if (ws === mqttState.ws && ws.readyState === WebSocket.CONNECTING && state.connectionMode === 'cloud') {
+          logConsole('ERR', `MQTT connect timeout (${url}) -> Rotating broker...`);
+          mqttState.brokerIdx++;
+          disconnectMqttCloud();
+          connectMqttCloud();
+        }
+      }, 5000);
+
       ws.onopen = () => {
+        if (mqttState._connectWatchdog) {
+          clearTimeout(mqttState._connectWatchdog);
+          mqttState._connectWatchdog = null;
+        }
         if (ws !== mqttState.ws || state.connectionMode !== 'cloud' || (state._connSwitchSeq || 0) !== reqSeq) {
           try { ws.close(); } catch (ignored) {}
           return;
@@ -2325,6 +2380,15 @@ const App = (() => {
             }), false));
           }
         }, 1500);
+        if (mqttState._liveAckWatchdog) clearTimeout(mqttState._liveAckWatchdog);
+        mqttState._liveAckWatchdog = setTimeout(() => {
+          if (ws === mqttState.ws && state.connectionMode === 'cloud' && mqttState._awaitingLiveAck) {
+            logConsole('FIREBASE', 'No live ESP reply on current broker within 4s -> Trying alternate MQTT broker...');
+            mqttState.brokerIdx++;
+            disconnectMqttCloud();
+            connectMqttCloud();
+          }
+        }, 4000);
         if (mqttState.pingTimer) clearInterval(mqttState.pingTimer);
         mqttState.pingTimer = setInterval(() => {
           safeMqttSend(mqttState.ws, new Uint8Array([0xC0, 0x00]));
@@ -2366,6 +2430,10 @@ const App = (() => {
         applyTelemetryData(data);
         if (!isRetained) {
           mqttState._awaitingLiveAck = false;
+          if (mqttState._liveAckWatchdog) {
+            clearTimeout(mqttState._liveAckWatchdog);
+            mqttState._liveAckWatchdog = null;
+          }
           state.connected = true;
           state.cloudConnected = true;
           state.espHandshakeAck = true;
@@ -2755,9 +2823,9 @@ const App = (() => {
       });
     }
 
-    // Automatically push Phone Date/Time in Local AP & Cloud if unsynced or clock drifted >25s!
+    // Automatically push Phone Date/Time only when unsynced or >60s drifted (30s cooldown prevents Cloud SYNC_TIME loop!)
     const phoneEpoch = Math.floor(Date.now() / 1000);
-    if (!state.system.timeSynced || (state.system.currentEpoch > 1700000000 && Math.abs(phoneEpoch - state.system.currentEpoch) > 25)) {
+    if (!state.system.timeSynced || (state.system.currentEpoch > 1700000000 && Math.abs(phoneEpoch - state.system.currentEpoch) > 60 && (Date.now() - lastAutoTimeSyncMs) > 30000)) {
       syncPhoneTimeToEsp(false);
     }
 
@@ -3396,6 +3464,7 @@ const App = (() => {
     });
 
     state._cmdInFlight = true;
+    state._cmdInFlightAt = Date.now();
     let lastErr = null;
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -4282,10 +4351,10 @@ const App = (() => {
     updateSidebarBadges();
     updateDiagnosticsDisplay();
     renderRelayTabs();
-    renderSettingsRelayCards();
+    if (state.activeView === 'settings') renderSettingsRelayCards();
     updateRelayChannelHeader();
-    renderAcknowledgeView();
-    renderLiveConsole();
+    if (state.activeView === 'acknowledge') renderAcknowledgeView();
+    if (state.activeView === 'console') renderLiveConsole();
     updateConsoleBadges();
   }
 
@@ -4368,14 +4437,19 @@ const App = (() => {
   }
 
   function setWidgetSize(size, silent) {
-    const target = (size === '4x6') ? '4x6' : '4x4';
+    const allowed = ['1x2', '4x4', '4x6'];
+    const target = allowed.includes(size) ? size : '4x4';
     state.widgetSize = target;
     try { localStorage.setItem('cyberrelay_widget_size', target); } catch (e) {}
     const sel = document.getElementById('widgetSizeSelect');
     if (sel) sel.value = target;
+    const board = document.getElementById('widget4x4Board');
+    if (board && board.classList) {
+      board.classList.toggle('size-1x2', target === '1x2');
+    }
     update4x4WidgetUI();
     if (!silent) {
-      toast(`Widget layout switched to ${target.toUpperCase()} Grid`, 'info');
+      toast(`Widget layout switched to ${target.toUpperCase()}`, 'info');
     }
   }
 
@@ -4470,14 +4544,31 @@ const App = (() => {
       if (melS) melS.textContent = c.s;
     });
 
-    if (window.AndroidNative && typeof window.AndroidNative.syncWidgetData === 'function') {
+    // Push to Android Home Screen Widgets (throttled & deduplicated so UI/Main thread stays silky smooth)
+    const connSource = isEspAckReady() ? (state.connectionMode === 'cloud' ? 'CLOUD' : 'AP LIVE') : 'OFFLINE';
+    const widgetSig = `${m}|${mode}|${cells[0].l}|${cells[0].v}|${extraStr}|${olaStr}|${pwrStr}|${!!state.system.sirenActive}|${connSource}`;
+    const nowW = Date.now();
+    if (window.AndroidNative && (widgetSig !== state._lastWidgetSyncSig || (nowW - (state._lastWidgetSyncAt || 0)) >= 4000)) {
+      state._lastWidgetSyncSig = widgetSig;
+      state._lastWidgetSyncAt = nowW;
       try {
-        window.AndroidNative.syncWidgetData(m, cells[0].l, cells[0].v, cells[0].s, extraStr, olaStr, pwrStr);
+        if (typeof window.AndroidNative.syncWidgetDataFull === 'function') {
+          window.AndroidNative.syncWidgetDataFull(m, cells[0].l, cells[0].v, cells[0].s, extraStr, olaStr, pwrStr, mode, !!state.system.sirenActive, connSource);
+        } else if (typeof window.AndroidNative.syncWidgetData === 'function') {
+          window.AndroidNative.syncWidgetData(m, cells[0].l, cells[0].v, cells[0].s, extraStr, olaStr, pwrStr);
+        }
       } catch (e) {}
     }
 
-    // Show/update 4x6 Extended Cells (#w4Cell5 & #w4Cell6)
+    // Show/update 1x2, 4x4 & 4x6 in-app dock cells cleanly
+    const is1x2 = (state.widgetSize === '1x2');
     const is4x6 = (state.widgetSize === '4x6');
+    const board = document.getElementById('widget4x4Board');
+    if (board && board.classList) board.classList.toggle('size-1x2', is1x2);
+    ['w4Cell2', 'w4Cell3', 'w4Cell4'].forEach(cid => {
+      const cel = document.getElementById(cid);
+      if (cel) cel.style.display = is1x2 ? 'none' : 'flex';
+    });
     const c5 = document.getElementById('w4Cell5');
     const c6 = document.getElementById('w4Cell6');
     if (c5) {

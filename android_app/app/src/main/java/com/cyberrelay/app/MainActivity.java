@@ -11,9 +11,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.net.ConnectivityManager;
 import android.net.Network;
-import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -53,6 +51,7 @@ public class MainActivity extends Activity {
         });
 
         setupWindowAppearance();
+        CyberNetHelper.registerNetworkCallback(this);
         ensureNotificationPermission(this);
         scheduleBackgroundAlertJob(this);
 
@@ -182,6 +181,8 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.onPause();
         }
+        // Release Wi-Fi process bind when backgrounded so stale Network handles never persist across restarts
+        CyberNetHelper.bindToLocalWifi(this, false);
         super.onPause();
     }
 
@@ -237,40 +238,10 @@ public class MainActivity extends Activity {
     }
 
     public static Network findWifiNetwork(Context context) {
-        try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return null;
-            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
-            if (cm == null) return null;
-            Network[] nets = cm.getAllNetworks();
-            if (nets == null) return null;
-            for (Network n : nets) {
-                NetworkCapabilities caps = cm.getNetworkCapabilities(n);
-                if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                    return n;
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return null;
+        return CyberNetHelper.findWifiNetwork(context);
     }
 
     public static boolean bindProcessToWifi(Context context, boolean bindLocal) {
-        try {
-            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
-            if (cm == null) return false;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                if (bindLocal) {
-                    Network wifiNet = findWifiNetwork(context);
-                    if (wifiNet != null) {
-                        return cm.bindProcessToNetwork(wifiNet);
-                    }
-                    return false;
-                } else {
-                    return cm.bindProcessToNetwork(null);
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return false;
+        return CyberNetHelper.bindToLocalWifi(context, bindLocal);
     }
 }
