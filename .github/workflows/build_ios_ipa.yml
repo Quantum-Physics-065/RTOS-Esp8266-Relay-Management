@@ -40,6 +40,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
           mkdir -p Payload
           cp -R build/CyberRelay.xcarchive/Products/Applications/CyberRelay.app Payload/
+          test -f Payload/CyberRelay.app/web/index.html
+          test -f Payload/CyberRelay.app/web/app.js
           zip -r ../CyberRelay-RTOS.ipa Payload
 
       - name: Upload CyberRelay-RTOS.ipa artifact

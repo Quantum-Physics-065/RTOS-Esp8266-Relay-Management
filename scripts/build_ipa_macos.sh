@@ -27,6 +27,7 @@ xcodebuild -project CyberRelay.xcodeproj \
 
 mkdir -p Payload
 cp -R build/CyberRelay.xcarchive/Products/Applications/CyberRelay.app Payload/
+test -f Payload/CyberRelay.app/web/index.html
 zip -r "$ROOT_DIR/CyberRelay-RTOS.ipa" Payload
 rm -rf Payload
 echo "[OK] Built sideloadable CyberRelay-RTOS.ipa at: $ROOT_DIR/CyberRelay-RTOS.ipa"

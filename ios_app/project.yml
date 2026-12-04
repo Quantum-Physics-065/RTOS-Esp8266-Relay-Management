@@ -14,9 +14,9 @@ targets:
           - "web/**"
           - "Info.plist"
           - "*.entitlements"
-    resources:
       - path: CyberRelayApp/web
         type: folder
+        buildPhase: resources
     entitlements:
       path: CyberRelayApp/CyberRelay.entitlements
     info:
