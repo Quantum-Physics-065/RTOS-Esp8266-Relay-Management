@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <ESP8266WiFi.h>
+#include <ArduinoOTA.h>
 #include "config.h"
 #include "storage_db.h"
 #include "state_manager.h"
@@ -18,9 +19,10 @@ void taskCountdownTick() {
   stateManager.tickOneSecond();
 }
 
-// Task 3: Network Web Server & Captive Portal requests (10 ms)
+// Task 3: Network Web Server & Wireless ArduinoOTA requests (4 ms high priority)
 void taskNetworkServer() {
   webServerAPI.handleClient();
+  ArduinoOTA.handle();
 }
 
 // Task 4: Firebase Realtime Cloud Synchronization (100 ms loop check)
@@ -74,28 +76,45 @@ void setup() {
   if (apStarted) {
     Serial.printf("[WIFI] Access Point '%s' initialized.\n", WIFI_AP_SSID);
     Serial.printf("[WIFI] Connect to Wi-Fi and browse to: http://%s\n", WiFi.softAPIP().toString().c_str());
+    stateManager.addSystemLog("AP_START", (String("SoftAP '") + WIFI_AP_SSID + "' up on " + WiFi.softAPIP().toString()).c_str());
   }
 
   #if ENABLE_INTERNET_WIFI
     if (strlen(WIFI_STA_SSID) > 0 && strcmp(WIFI_STA_SSID, "Home_WiFi_Name") != 0) {
       WiFi.begin(WIFI_STA_SSID, WIFI_STA_PASSWORD);
       Serial.printf("[WIFI] Connecting to Internet Router: %s\n", WIFI_STA_SSID);
+      stateManager.addSystemLog("WIFI_STA", (String("Connecting to ") + WIFI_STA_SSID).c_str());
     }
   #endif
 
-  // 4. Start Web Server & Captive Portal
+  // 4. Start Web Server & Wireless ArduinoOTA (3 beeps = OK, 2 long beeps = FAIL)
   webServerAPI.begin();
+  ArduinoOTA.setHostname(OTA_HOSTNAME);
+  if (strlen(OTA_PASSWORD) > 0) ArduinoOTA.setPassword(OTA_PASSWORD);
+  ArduinoOTA.onStart([]() {
+    stateManager.addSystemLog("OTA", "Wireless OTA firmware update started");
+  });
+  ArduinoOTA.onEnd([]() {
+    Serial.println(F("\n[OTA] Update OK -> 3 Beeps!"));
+    stateManager.soundOtaOkBeeps(true);
+  });
+  ArduinoOTA.onError([](ota_error_t err) {
+    Serial.printf("\n[OTA] Error[%u] -> 2 Long Beeps!\n", (unsigned)err);
+    stateManager.addSystemLog("OTA_ERR", "Wireless OTA update failed");
+    stateManager.soundOtaFailBeeps(true);
+  });
+  ArduinoOTA.begin();
 
   // 5. Initialize Cloud Clients (Firebase + Alternate Worldwide MQTT)
   firebaseClient.begin();
   cloudClient.begin();
 
   // 6. Register RTOS Priority Tasks
+  rtosScheduler.registerTask("NetworkServer", 4, taskNetworkServer);
   rtosScheduler.registerTask("TouchSensor", 15, taskTouchSensor);
-  rtosScheduler.registerTask("NetworkServer", 10, taskNetworkServer);
   rtosScheduler.registerTask("CountdownTick", 1000, taskCountdownTick);
-  rtosScheduler.registerTask("FirebaseCloud", 100, taskFirebaseCloud);
-  rtosScheduler.registerTask("MqttCloud", 50, taskMqttCloud);
+  rtosScheduler.registerTask("FirebaseCloud", 120, taskFirebaseCloud);
+  rtosScheduler.registerTask("MqttCloud", 45, taskMqttCloud);
   rtosScheduler.registerTask("Diagnostics", 60000, taskDiagnosticLog);
   rtosScheduler.begin();
 

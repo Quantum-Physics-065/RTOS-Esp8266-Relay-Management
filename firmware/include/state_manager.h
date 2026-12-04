@@ -36,7 +36,7 @@ struct SystemLogEntry {
   char msg[64];
 };
 
-#define MAX_SYSTEM_LOGS 48
+#define MAX_SYSTEM_LOGS 20
 
 class StateManager {
 public:
@@ -72,6 +72,8 @@ public:
   void soundBuzzer(bool turningOn);
   void soundHazardAlarm(bool starting); // Big 3-dual-tone high/low fire/hazard alarm on relay start or stop
   void soundAckBuzzer();                // 3-tone audio acknowledge confirmation
+  void soundOtaOkBeeps(bool blocking = false);   // 3 crisp beeps for Wireless OTA Success
+  void soundOtaFailBeeps(bool blocking = false); // 2 long beeps for Wireless OTA Fail
   void soundDroneStartupTune();         // FPV/Drone ESC + Flight Controller boot chime (Req 2)
   void triggerSuspiciousAlarm();        // 10-second high/low pitch siren for disabled touch press in lockdown
   void triggerOneMinuteSiren() { triggerSuspiciousAlarm(); }
@@ -90,6 +92,8 @@ public:
   String getDayOfWeekName() const;
   bool isSundayScheduleEnabled() const { return _sundayScheduleEnabled; }
   void setSundayScheduleEnabled(bool enabled);
+  void setAutoSchedule(bool enabled, int8_t day, uint8_t hour, uint8_t minute);
+  bool isAutoScheduleEnabled() const { return _autoSchedEnabled; }
 
   // Admin Emergency Extra Time Bank (3-5 hours Out-of-Battery Override, Req 2, 3, 4, 5)
   bool grantExtraTime(uint16_t minutes, const char* grantedBy = "Yash_Gajjar", const char* reason = "Out of Battery Emergency");
@@ -196,6 +200,11 @@ private:
   char _extraReason[32];
   bool _telemetryDirty;
   char _scheduleNote[72];
+  bool _autoSchedEnabled;
+  int8_t _autoSchedDay;
+  uint8_t _autoSchedHour;
+  uint8_t _autoSchedMin;
+  uint32_t _lastAutoTrigMinute;
 
   // System & Wireless Event Logs
   SystemLogEntry _systemLogs[MAX_SYSTEM_LOGS];

@@ -28,11 +28,9 @@ void RTOSTaskScheduler::run() {
       if (currentMillis - _tasks[i].lastRunMillis >= _tasks[i].intervalMs) {
         _tasks[i].lastRunMillis = currentMillis;
         _tasks[i].taskFunction();
+        yield(); // Keep Wi-Fi SoftAP & OTA responsive between cooperative tasks
       }
     }
   }
-
-  // Yield to allow ESP8266 background WiFi stack to execute without WDT triggers
-  yield();
 }
 

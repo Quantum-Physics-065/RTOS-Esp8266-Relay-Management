@@ -17,7 +17,8 @@ import java.util.concurrent.Executors;
  * across repeated close/open/resume cycles.
  */
 public final class CyberNetHelper {
-    private static final ExecutorService BG_EXECUTOR = Executors.newFixedThreadPool(2);
+    private static final ExecutorService BG_EXECUTOR = Executors.newFixedThreadPool(3);
+    private static final ExecutorService WIDGET_EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
     private static volatile Network liveWifiNetwork = null;
@@ -29,6 +30,14 @@ public final class CyberNetHelper {
 
     public static void runBg(Runnable r) {
         if (r != null) BG_EXECUTOR.execute(r);
+    }
+
+    /**
+     * Serializes RemoteViews widget IPC sequentially on a dedicated thread
+     * so Launcher/AppWidgetManager never suffers lock contention or frame drops.
+     */
+    public static void runWidget(Runnable r) {
+        if (r != null) WIDGET_EXECUTOR.execute(r);
     }
 
     public static void runMain(Runnable r) {

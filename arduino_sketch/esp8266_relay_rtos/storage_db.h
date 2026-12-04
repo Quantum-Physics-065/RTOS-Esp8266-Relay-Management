@@ -41,6 +41,8 @@ struct MonthlyAnalytics {
   uint16_t lastMonthExtraCount;
   uint32_t lastMonthExtraMinutes;
   uint32_t lastMonthCycles;
+  float espTotalWh;           // Cumulative ESP8266 board consumption stored in Watt-hours (Wh)
+  float espWattSecAcc;        // Sub-hour Watt-seconds accumulator
 };
 
 #define MAX_EXTRA_TIME_LOGS 12
@@ -65,6 +67,10 @@ struct ScheduleTimeStore {
   uint32_t weeklyExtraMinutes;   // Accumulated extra time minutes this week (7h + 3h = 10h)
   char extraGrantedBy[20];
   char extraReason[32];
+  bool autoSchedEnabled;         // Daily/weekly timer start schedule
+  int8_t autoSchedDay;           // -1=Daily, 0..6=Sun..Sat
+  uint8_t autoSchedHour;         // 0..23
+  uint8_t autoSchedMin;          // 0..59
   bool valid;
 };
 
@@ -106,6 +112,7 @@ public:
   bool loadAnalytics(MonthlyAnalytics& analytics);
   bool saveAnalytics(const MonthlyAnalytics& analytics);
   void recordStateSecond(bool relayOn);
+  void recordEspWattSecond(float espWatts);
   void recordCycleTriggered();
   void recordSuspiciousTouch();
   bool checkMonthRollover(const char* currentMonthYear);
@@ -132,8 +139,9 @@ public:
   bool verifyCredentials(const char* username, const char* password, UserRecord& matchedUser);
   bool verifyAdminPassword(const char* adminPassword);
   
-  // Registration & User Management
+  // Registration & User Management (Local + Cloud sync)
   bool registerUserWithAdminApproval(const char* username, const char* password, const char* role, const char* adminPassword, String& errorMsg);
+  bool upsertSyncedUser(const char* username, const char* password, const char* role, const char* status, String& errorMsg);
   bool setUserStatus(const char* targetUsername, const char* newStatus, const char* adminPassword, String& errorMsg);
   bool resetUserPassword(const char* targetUsername, const char* recoveryKey, const char* newPassword, String& errorMsg);
   inline bool resetUserPassword(const char* targetUsername, const char* recoveryKey, const char* newPassword) {

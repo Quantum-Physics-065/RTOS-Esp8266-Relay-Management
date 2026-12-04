@@ -215,11 +215,78 @@ public class WebAppInterface {
                     .putBoolean("widget_siren", sirenActive)
                     .putString("widget_conn_source", connSource != null ? connSource : "OFFLINE")
                     .apply();
-                CyberRelayWidgetProvider.refreshAllWidgets(context);
-                CyberRelayCompactWidgetProvider.refreshAllWidgets(context);
+                CyberRelayWidgetProvider.refreshAllWidgetTypes(context);
             } catch (Exception ignored) {
             }
         });
+    }
+
+    @JavascriptInterface
+    public void syncWidgetDataV2(final String metric, final String primaryLabel, final String primaryValue,
+                                 final String primarySub, final String extraBank, final String olaEnergy,
+                                 final String hwStatus, final String espTotalWh, final String mode,
+                                 final boolean sirenActive, final String connSource) {
+        CyberNetHelper.runBg(() -> {
+            try {
+                prefs.edit()
+                    .putString("widget_metric", metric != null ? metric : "all_4x4")
+                    .putString("widget_primary_label", primaryLabel != null ? primaryLabel : "COUNTDOWN")
+                    .putString("widget_primary_value", primaryValue != null ? primaryValue : "00:00:00")
+                    .putString("widget_primary_sub", primarySub != null ? primarySub : "Ready")
+                    .putString("widget_extra_bank", extraBank != null ? extraBank : "0.0 hrs")
+                    .putString("widget_ola_energy", olaEnergy != null ? olaEnergy : "7.0 hrs/wk")
+                    .putString("widget_hw_status", hwStatus != null ? hwStatus : "0.0 W")
+                    .putString("widget_esp_total_wh", espTotalWh != null ? espTotalWh : "0.000 Wh")
+                    .putString("widget_mode", mode != null ? mode : "IDLE")
+                    .putBoolean("widget_siren", sirenActive)
+                    .putString("widget_conn_source", connSource != null ? connSource : "OFFLINE")
+                    .apply();
+                CyberRelayWidgetProvider.refreshAllWidgetTypes(context);
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public boolean saveWidgetConfig(final String jsonStr) {
+        try {
+            org.json.JSONObject obj = new org.json.JSONObject(jsonStr != null ? jsonStr : "{}");
+            prefs.edit()
+                .putString("wcfg_title", obj.optString("title", "CYBER-RELAY EV RTOS"))
+                .putBoolean("wcfg_show_start", obj.optBoolean("showStart", true))
+                .putBoolean("wcfg_show_sync", obj.optBoolean("showSync", true))
+                .putBoolean("wcfg_show_silence", obj.optBoolean("showSilence", true))
+                .putString("wcfg_preferred_type", obj.optString("preferredType", "4x4"))
+                .apply();
+            CyberRelayWidgetProvider.refreshAllWidgetTypes(context);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean requestPinWidget(final String widgetType) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
+        try {
+            android.appwidget.AppWidgetManager mgr = android.appwidget.AppWidgetManager.getInstance(context);
+            if (mgr == null || !mgr.isRequestPinAppWidgetSupported()) return false;
+            Class<?> cls = CyberRelayWidgetProvider.class;
+            if ("1x1".equals(widgetType)) cls = CyberRelayPowerWidgetProvider.class;
+            else if ("1x2".equals(widgetType)) cls = CyberRelayCompactWidgetProvider.class;
+            else if ("2x2".equals(widgetType)) cls = CyberRelayMeterWidgetProvider.class;
+            android.content.ComponentName provider = new android.content.ComponentName(context, cls);
+            return mgr.requestPinAppWidget(provider, null, null);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public void saveVercelUrl(String url) {
+        if (url != null) {
+            prefs.edit().putString("vercel_url", url.trim().replaceAll("/+$", "")).apply();
+        }
     }
 
     /**

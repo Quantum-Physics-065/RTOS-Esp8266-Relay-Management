@@ -38,6 +38,11 @@ StateManager::StateManager() :
   _extraTimeTotalSec(0),
   _weeklyExtraMinutes(0),
   _telemetryDirty(false),
+  _autoSchedEnabled(false),
+  _autoSchedDay(-1),
+  _autoSchedHour(22),
+  _autoSchedMin(0),
+  _lastAutoTrigMinute(0),
   _logCount(0),
   _ackVerified(false)
 {
@@ -47,10 +52,10 @@ StateManager::StateManager() :
   _extraGrantedBy[sizeof(_extraGrantedBy) - 1] = '\0';
   strncpy(_extraReason, "Out of Battery Emergency", sizeof(_extraReason) - 1);
   _extraReason[sizeof(_extraReason) - 1] = '\0';
-  strncpy(_scheduleNote, "Waiting for Phone Date & Time Sync", sizeof(_scheduleNote) - 1);
+  strncpy(_scheduleNote, ENABLE_LOCKDOWN_COOLDOWN ? "Waiting for Phone Date & Time Sync" : "Ready (Lockdown Disabled - ON/OFF Allowed)", sizeof(_scheduleNote) - 1);
   _scheduleNote[sizeof(_scheduleNote) - 1] = '\0';
 
-  // Initialize Primary Relay 1 in Cooldown / Lockout sequence mode
+  // Initialize Primary Relay 1 (LOCKDOWN is commented/disabled by default so user can test/toggle freely)
   _relays[0].id = 1;
   strncpy(_relays[0].name, "Relay 1 (Main)", sizeof(_relays[0].name) - 1);
   _relays[0].pin = PIN_RELAY;
@@ -58,11 +63,17 @@ StateManager::StateManager() :
   _relays[0].onHours = DEFAULT_ON_HOURS;
   _relays[0].lockoutDays = DEFAULT_LOCKOUT_DAYS;
   _relays[0].enabled = true;
+#if ENABLE_LOCKDOWN_COOLDOWN
   _relays[0].mode = MODE_LOCKOUT;
-  _relays[0].onRemainingSec = 0;
-  _relays[0].totalOnSec = (uint32_t)(DEFAULT_ON_HOURS * 3600.0f);
   _relays[0].totalLockoutSec = (uint32_t)(DEFAULT_LOCKOUT_DAYS * 86400.0f);
   _relays[0].lockoutRemainingSec = _relays[0].totalLockoutSec;
+#else
+  _relays[0].mode = MODE_IDLE;
+  _relays[0].totalLockoutSec = 0;
+  _relays[0].lockoutRemainingSec = 0;
+#endif
+  _relays[0].onRemainingSec = 0;
+  _relays[0].totalOnSec = (uint32_t)(DEFAULT_ON_HOURS * 3600.0f);
   _relays[0].relayActive = false;
 
   for (int i = 1; i < MAX_RELAYS; i++) {
@@ -92,6 +103,47 @@ void StateManager::soundAckBuzzer() {
   _chimeStep = 0;
   _chimeNextMs = millis();
   tone(PIN_BUZZER, 2000);
+}
+
+void StateManager::soundOtaOkBeeps(bool blocking) {
+  pinMode(PIN_BUZZER, OUTPUT);
+  if (blocking) {
+    // 3 crisp OK beeps before reboot
+    const int freqs[] = {2200, 2500, 2800};
+    for (int i = 0; i < 3; i++) {
+      tone(PIN_BUZZER, freqs[i]);
+      delay(110);
+      noTone(PIN_BUZZER);
+      delay(70);
+    }
+    digitalWrite(PIN_BUZZER, LOW);
+    return;
+  }
+  _sirenActive = false;
+  _chimeMode = 3;
+  _chimeStep = 0;
+  _chimeNextMs = millis();
+  tone(PIN_BUZZER, 2200);
+}
+
+void StateManager::soundOtaFailBeeps(bool blocking) {
+  pinMode(PIN_BUZZER, OUTPUT);
+  if (blocking) {
+    // 2 long low beeps for OTA fail
+    for (int i = 0; i < 2; i++) {
+      tone(PIN_BUZZER, 900);
+      delay(550);
+      noTone(PIN_BUZZER);
+      delay(220);
+    }
+    digitalWrite(PIN_BUZZER, LOW);
+    return;
+  }
+  _sirenActive = false;
+  _chimeMode = 4;
+  _chimeStep = 0;
+  _chimeNextMs = millis();
+  tone(PIN_BUZZER, 900);
 }
 
 void StateManager::soundDroneStartupTune() {
@@ -211,27 +263,52 @@ void StateManager::updateSiren() {
     else { noTone(PIN_BUZZER); digitalWrite(PIN_BUZZER, LOW); }
     _chimeNextMs = currentMillis + ackDur[_chimeStep];
     _chimeStep++;
+  } else if (_chimeMode == 4) {
+    // 2 long low beeps for OTA failure / error
+    static const int failFreqs[] = {900, 0, 900};
+    static const uint16_t failDur[] = {550, 220, 550};
+    if (_chimeStep >= 3) {
+      noTone(PIN_BUZZER);
+      digitalWrite(PIN_BUZZER, LOW);
+      _chimeMode = 0;
+      return;
+    }
+    if (failFreqs[_chimeStep] > 0) tone(PIN_BUZZER, failFreqs[_chimeStep]);
+    else { noTone(PIN_BUZZER); digitalWrite(PIN_BUZZER, LOW); }
+    _chimeNextMs = currentMillis + failDur[_chimeStep];
+    _chimeStep++;
   }
+}
+
+static void sanitizeLogText(const char* src, char* dst, size_t maxLen) {
+  if (!dst || maxLen == 0) return;
+  if (!src) { dst[0] = '\0'; return; }
+  size_t j = 0;
+  for (size_t i = 0; src[i] != '\0' && j + 1 < maxLen; i++) {
+    unsigned char c = (unsigned char)src[i];
+    if (c >= 32 && c <= 126 && c != '"' && c != '\\') {
+      dst[j++] = (char)c;
+    } else if (c == '"' || c == '\\') {
+      dst[j++] = '\'';
+    }
+  }
+  dst[j] = '\0';
 }
 
 void StateManager::addSystemLog(const char* tag, const char* msg) {
   if (!tag || !msg) return;
   if (_logCount < MAX_SYSTEM_LOGS) {
     _systemLogs[_logCount].uptime = _uptimeSeconds;
-    strncpy(_systemLogs[_logCount].tag, tag, sizeof(_systemLogs[_logCount].tag) - 1);
-    _systemLogs[_logCount].tag[sizeof(_systemLogs[_logCount].tag) - 1] = '\0';
-    strncpy(_systemLogs[_logCount].msg, msg, sizeof(_systemLogs[_logCount].msg) - 1);
-    _systemLogs[_logCount].msg[sizeof(_systemLogs[_logCount].msg) - 1] = '\0';
+    sanitizeLogText(tag, _systemLogs[_logCount].tag, sizeof(_systemLogs[_logCount].tag));
+    sanitizeLogText(msg, _systemLogs[_logCount].msg, sizeof(_systemLogs[_logCount].msg));
     _logCount++;
   } else {
     for (int i = 0; i < MAX_SYSTEM_LOGS - 1; i++) {
       _systemLogs[i] = _systemLogs[i + 1];
     }
     _systemLogs[MAX_SYSTEM_LOGS - 1].uptime = _uptimeSeconds;
-    strncpy(_systemLogs[MAX_SYSTEM_LOGS - 1].tag, tag, sizeof(_systemLogs[MAX_SYSTEM_LOGS - 1].tag) - 1);
-    _systemLogs[MAX_SYSTEM_LOGS - 1].tag[sizeof(_systemLogs[MAX_SYSTEM_LOGS - 1].tag) - 1] = '\0';
-    strncpy(_systemLogs[MAX_SYSTEM_LOGS - 1].msg, msg, sizeof(_systemLogs[MAX_SYSTEM_LOGS - 1].msg) - 1);
-    _systemLogs[MAX_SYSTEM_LOGS - 1].msg[sizeof(_systemLogs[MAX_SYSTEM_LOGS - 1].msg) - 1] = '\0';
+    sanitizeLogText(tag, _systemLogs[MAX_SYSTEM_LOGS - 1].tag, sizeof(_systemLogs[MAX_SYSTEM_LOGS - 1].tag));
+    sanitizeLogText(msg, _systemLogs[MAX_SYSTEM_LOGS - 1].msg, sizeof(_systemLogs[MAX_SYSTEM_LOGS - 1].msg));
   }
   Serial.printf("[SYSLOG][%s] %s\n", tag, msg);
 }
@@ -262,6 +339,10 @@ void StateManager::begin() {
     _extraGrantedBy[sizeof(_extraGrantedBy) - 1] = '\0';
     strncpy(_extraReason, sched.extraReason, sizeof(_extraReason) - 1);
     _extraReason[sizeof(_extraReason) - 1] = '\0';
+    _autoSchedEnabled = sched.autoSchedEnabled;
+    _autoSchedDay = sched.autoSchedDay;
+    _autoSchedHour = sched.autoSchedHour;
+    _autoSchedMin = sched.autoSchedMin;
     if (sched.lastKnownEpoch > 1700000000UL) {
       addSystemLog("CLOCK_WAIT", "Restored flash schedule. Waiting for Phone/NTP Date & Time sync...");
     }
@@ -298,17 +379,29 @@ void StateManager::begin() {
         }
       } else if (_relays[0].mode == MODE_LOCKOUT) {
         applyRelayHardware(0, false);
+#if ENABLE_LOCKDOWN_COOLDOWN
         if (_relays[0].lockoutRemainingSec == 0) {
           transitionRelayTo(0, MODE_IDLE);
         }
+#else
+        /* Lockdown Mode commented out by default; restore READY state on boot */
+        transitionRelayTo(0, MODE_IDLE);
+#endif
       } else {
         applyRelayHardware(0, false);
       }
     } else {
+#if ENABLE_LOCKDOWN_COOLDOWN
       // First-ever boot: start with relay OFF in Sunday-to-Sunday schedule wait until phone syncs Date/Time
       _relays[0].mode = MODE_LOCKOUT;
       _relays[0].totalLockoutSec = (uint32_t)(_relays[0].lockoutDays * 86400.0f);
       _relays[0].lockoutRemainingSec = _relays[0].totalLockoutSec;
+#else
+      /* Lockdown Mode commented out: first boot starts cleanly in IDLE (ON/OFF allowed) */
+      _relays[0].mode = MODE_IDLE;
+      _relays[0].totalLockoutSec = 0;
+      _relays[0].lockoutRemainingSec = 0;
+#endif
       applyRelayHardware(0, false);
     }
   } else {
@@ -423,6 +516,7 @@ uint32_t StateManager::computeNextSundayEpoch(uint32_t nowEpoch, int32_t tzOffse
 void StateManager::setSundayScheduleEnabled(bool enabled) {
   _sundayScheduleEnabled = enabled;
   _telemetryDirty = true;
+#if ENABLE_LOCKDOWN_COOLDOWN
   if (_timeSynced && _relays[0].mode == MODE_LOCKOUT) {
     if (enabled) {
       uint32_t nextSun = computeNextSundayEpoch(_currentEpoch, _tzOffsetSec, true);
@@ -432,7 +526,23 @@ void StateManager::setSundayScheduleEnabled(bool enabled) {
       snprintf(_scheduleNote, sizeof(_scheduleNote), "Fixed Sunday-to-Sunday rule active");
     }
   }
-  // Defer LittleFS flash write by 250ms so HTTP POST /api/control responds in <5ms without AP stall
+#endif
+  markPersistPending();
+}
+
+void StateManager::setAutoSchedule(bool enabled, int8_t day, uint8_t hour, uint8_t minute) {
+  _autoSchedEnabled = enabled;
+  _autoSchedDay = (day >= -1 && day <= 6) ? day : -1;
+  _autoSchedHour = (hour < 24) ? hour : 22;
+  _autoSchedMin = (minute < 60) ? minute : 0;
+  _telemetryDirty = true;
+  if (_autoSchedEnabled) {
+    const char* dayLbl = (_autoSchedDay >= 0 && _autoSchedDay < 7) ? WEEKDAY_NAMES[_autoSchedDay] : "Daily";
+    snprintf(_scheduleNote, sizeof(_scheduleNote), "Scheduled: %s %02u:%02u (%.1fh run)", dayLbl, _autoSchedHour, _autoSchedMin, _relays[0].onHours);
+    addSystemLog("SCHED_SET", _scheduleNote);
+  } else {
+    snprintf(_scheduleNote, sizeof(_scheduleNote), "Ready (ON/OFF Allowed)");
+  }
   markPersistPending();
 }
 
@@ -734,13 +844,41 @@ void StateManager::transitionRelayTo(int index, SystemMode newMode) {
         _isExtraTimeSession = false;
         _targetEndEpoch = _timeSynced ? (_currentEpoch + _relays[index].totalOnSec) : 0;
         storageDB.recordCycleTriggered();
-        snprintf(_scheduleNote, sizeof(_scheduleNote), "Relay ON for %.1fh countdown", _relays[index].onHours);
+        if (_timeSynced && _targetEndEpoch > 1700000000UL) {
+          char endBuf[24];
+          formatLocalDateTime(_targetEndEpoch, _tzOffsetSec, endBuf, sizeof(endBuf));
+          snprintf(_scheduleNote, sizeof(_scheduleNote), "Started (%.1fh) -> Ends %s", _relays[index].onHours, endBuf);
+        } else {
+          snprintf(_scheduleNote, sizeof(_scheduleNote), "Relay ON for %.1fh countdown", _relays[index].onHours);
+        }
       }
       Serial.printf("[STATE] Relay %d (%s) ---> Transitioned to RELAY_ON for %u seconds (%.1f h).\n", 
         _relays[index].id, _relays[index].name, _relays[index].totalOnSec, _relays[index].onHours);
       break;
 
     case MODE_LOCKOUT:
+#if !ENABLE_LOCKDOWN_COOLDOWN
+      /* Lockdown Cooldown commented out (ENABLE_LOCKDOWN_COOLDOWN == false):
+         Stop/turn-off returns cleanly to MODE_IDLE so user can test/toggle freely without 7-day lockout. */
+      if (index == 0 && wasExtraSession) {
+        _extraTimeRemainingSec = (_relays[0].onRemainingSec > 0) ? _relays[0].onRemainingSec : 0;
+        if (_extraTimeRemainingSec == 0) _extraTimeTotalSec = 0;
+        _isExtraTimeSession = false;
+      }
+      _relays[index].mode = MODE_IDLE;
+      applyRelayHardware(index, false);
+      _relays[index].onRemainingSec = 0;
+      _relays[index].lockoutRemainingSec = 0;
+      if (index == 0) {
+        _targetEndEpoch = 0;
+        snprintf(_scheduleNote, sizeof(_scheduleNote), _autoSchedEnabled
+          ? "Relay OFF -> Ready (Auto-Schedule Armed)"
+          : "Relay OFF -> Ready (Lockdown Disabled)");
+      }
+      Serial.printf("[STATE] Relay %d (%s) ---> Returned to IDLE (Lockdown commented/disabled).\n",
+        _relays[index].id, _relays[index].name);
+      break;
+#else
       if (index == 0 && wasExtraSession) {
         // Req 3: If user stops extra time early (onRemainingSec > 0), save remaining; if expired (0), wipe clean!
         if (_relays[0].onRemainingSec > 0) {
@@ -795,6 +933,7 @@ void StateManager::transitionRelayTo(int index, SystemMode newMode) {
       }
       Serial.printf("[STATE] Relay %d (%s) ---> Transitioned to LOCKOUT/OFF for %u seconds.\n", 
         _relays[index].id, _relays[index].name, _relays[index].lockoutRemainingSec);
+#endif
       break;
   }
 
@@ -825,6 +964,7 @@ void StateManager::handleTouchSensor() {
         }
         transitionRelayTo(0, MODE_LOCKOUT);
       } else if (_relays[0].mode == MODE_LOCKOUT) {
+#if ENABLE_LOCKDOWN_COOLDOWN
         // Req 2, 3, 4: If Extra Time Bank > 0 (even offline without cloud), Touch D2 turns Relay ON & counts down!
         if (_extraTimeRemainingSec > 0) {
           Serial.printf("[TOUCH-EXTRA] User pressed D2 with %u sec Extra Time remaining -> Starting Relay ON locally!\n", _extraTimeRemainingSec);
@@ -835,6 +975,10 @@ void StateManager::handleTouchSensor() {
             _relays[0].lockoutRemainingSec);
           triggerSuspiciousAlarm();
         }
+#else
+        /* Lockdown disabled: treat touch as normal toggle ON */
+        transitionRelayTo(0, MODE_RELAY_ON);
+#endif
       } else if (_relays[0].mode == MODE_IDLE) {
         // Standard full charge cycle (7.0h default)
         Serial.println(F("[TOUCH] D2 Switch pressed: Starting Standard Charge Cycle!"));
@@ -857,9 +1001,28 @@ void StateManager::tickOneSecond() {
     tryNtpTimeSync();
   }
 
-  // Record runtime analytics for primary channel
+  // Record runtime analytics & store cumulative ESP8266 energy consumption in Watt-hours (Wh)
   if (_relayCount > 0) {
     storageDB.recordStateSecond(_relays[0].relayActive);
+    float espMaTick = 78.0f + ((float)WiFi.softAPgetStationNum() * 14.0f) +
+      (WiFi.status() == WL_CONNECTED ? 64.0f : 0.0f) +
+      (_relays[0].relayActive ? 46.0f : 0.0f) + (_sirenActive ? 28.0f : 0.0f);
+    storageDB.recordEspWattSecond(3.30f * (espMaTick / 1000.0f));
+  }
+
+  // Automatic Daily/Weekly Timer Start Schedule check
+  if (_autoSchedEnabled && _timeSynced && _relayCount > 0 && _relays[0].mode == MODE_IDLE) {
+    time_t localT = (time_t)(_currentEpoch + _tzOffsetSec);
+    struct tm tmVal;
+    gmtime_r(&localT, &tmVal);
+    uint32_t minKey = (uint32_t)(_currentEpoch / 60UL);
+    if (tmVal.tm_hour == _autoSchedHour && tmVal.tm_min == _autoSchedMin &&
+        (_autoSchedDay == -1 || tmVal.tm_wday == _autoSchedDay) &&
+        minKey != _lastAutoTrigMinute) {
+      _lastAutoTrigMinute = minKey;
+      addSystemLog("SCHED_RUN", "Scheduled timer started automatically");
+      triggerRelay(1, "SCHEDULE");
+    }
   }
 
   for (int i = 0; i < _relayCount; i++) {
@@ -1213,6 +1376,10 @@ void StateManager::persistAllRelays() {
   sched.extraGrantedBy[sizeof(sched.extraGrantedBy) - 1] = '\0';
   strncpy(sched.extraReason, _extraReason, sizeof(sched.extraReason) - 1);
   sched.extraReason[sizeof(sched.extraReason) - 1] = '\0';
+  sched.autoSchedEnabled = _autoSchedEnabled;
+  sched.autoSchedDay = _autoSchedDay;
+  sched.autoSchedHour = _autoSchedHour;
+  sched.autoSchedMin = _autoSchedMin;
   sched.valid = (_timeSynced && _currentEpoch > 1700000000UL);
   storageDB.saveScheduleTime(sched);
 }
@@ -1317,10 +1484,11 @@ StateManager::LivePowerSnapshot StateManager::getLivePowerSnapshot() const {
 }
 
 String StateManager::getStatusJson(const char* currentUsername, const char* userRole) {
-  DynamicJsonDocument doc(3584);
+  DynamicJsonDocument doc(2560);
 
   // Primary Channel 1 telemetry for legacy UI & cloud compatibility
   doc["mode"] = getRelayModeString(1);
+  doc["lockdownEnabled"] = (bool)ENABLE_LOCKDOWN_COOLDOWN;
   doc["relayActive"] = _relays[0].relayActive;
   doc["touchActive"] = isTouchAllowed();
   doc["chargingAllowed"] = isChargingAllowed();
@@ -1387,14 +1555,21 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   pwrObj["sessionKwh"] = serialized(String(snap.sessionKwh, 3));
   pwrObj["sensorMode"] = ACS712_ADC_ENABLED ? "ACS712_A0_RMS" : "RTOS_DYNAMIC_EV_LOAD";
 
-  // ESP8266 NodeMCU Board Supply Volts & Amps (separate from Relay Load!)
+  // ESP8266 Module Board Energy & Total Consumption Stored (Wh total stored persistently in Flash)
+  const MonthlyAnalytics& anRef = storageDB.getAnalytics();
+  float espStoredWh = anRef.espTotalWh + (anRef.espWattSecAcc / 3600.0f);
   JsonObject espPwr = doc.createNestedObject("espPower");
   espPwr["vinVolts"] = serialized(String(snap.espVinVolts, 2));
   espPwr["coreVolts"] = serialized(String(snap.espCoreVolts, 2));
-  espPwr["espMilliAmps"] = serialized(String(snap.espMilliAmps, 0));
-  espPwr["espAmps"] = serialized(String(snap.espAmps, 3));
   espPwr["espWatts"] = serialized(String(snap.espWatts, 2));
   espPwr["vinWatts"] = serialized(String(snap.espVinWatts, 2));
+  espPwr["espTotalWh"] = serialized(String(espStoredWh, 3));
+
+  JsonObject schedObj = doc.createNestedObject("autoSched");
+  schedObj["enabled"] = _autoSchedEnabled;
+  schedObj["day"] = _autoSchedDay;
+  schedObj["hour"] = _autoSchedHour;
+  schedObj["minute"] = _autoSchedMin;
   if (_timeSynced && _targetEndEpoch > 1700000000UL) {
     char targetBuf[28];
     formatLocalDateTime(_targetEndEpoch, _tzOffsetSec, targetBuf, sizeof(targetBuf));
@@ -1463,11 +1638,13 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   float offH = (float)an.totalOffSeconds / 3600.0f;
   analyticsObj["totalOnHours"] = serialized(String(onH, 1));
   analyticsObj["totalOffHours"] = serialized(String(offH, 1));
+  analyticsObj["espTotalWh"] = serialized(String(espStoredWh, 3));
 
-  // Extra Time Grant Logs (3-5h Admin Overrides stored on ESP LittleFS)
+  // Cap inline logs in /api/status to latest 4 entries to prevent heap exhaustion & JSON truncation!
   JsonArray extraArr = doc.createNestedArray("extraTimeLogs");
   int extraCount = storageDB.getExtraTimeLogCount();
-  for (int i = 0; i < extraCount; i++) {
+  int extraStart = (extraCount > 4) ? (extraCount - 4) : 0;
+  for (int i = extraStart; i < extraCount; i++) {
     const ExtraTimeLogEntry* ex = storageDB.getExtraTimeLog(i);
     if (ex) {
       JsonObject exObj = extraArr.createNestedObject();
@@ -1526,9 +1703,9 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   ackObj["staIp"] = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "0.0.0.0";
   ackObj["buzzerChimes"] = 3;
 
-  // System & Wireless Event Logs (cap to latest 14 entries to protect ESP8266 Heap)
+  // System & Wireless Event Logs (cap inline to latest 4 entries; full logs available via /api/logs)
   JsonArray logsArr = doc.createNestedArray("systemLogs");
-  int logStart = (_logCount > 14) ? (_logCount - 14) : 0;
+  int logStart = (_logCount > 4) ? (_logCount - 4) : 0;
   for (int i = logStart; i < _logCount; i++) {
     JsonObject lObj = logsArr.createNestedObject();
     lObj["uptime"] = _systemLogs[i].uptime;
@@ -1537,6 +1714,7 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   }
 
   String output;
+  output.reserve(2100);
   serializeJson(doc, output);
   return output;
 }

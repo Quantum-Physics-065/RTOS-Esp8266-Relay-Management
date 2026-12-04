@@ -18,27 +18,38 @@ public final class R {
     public static final int ic_launcher=0x7f020000;
   }
   public static final class id {
-    public static final int widget1x2BtnSync=0x7f030000;
-    public static final int widget1x2Mode=0x7f030001;
-    public static final int widget1x2Root=0x7f030002;
-    public static final int widget1x2Sub=0x7f030003;
-    public static final int widget1x2Timer=0x7f030004;
-    public static final int widgetBtnSilence=0x7f030005;
-    public static final int widgetBtnSync=0x7f030006;
-    public static final int widgetBtnTouch=0x7f030007;
-    public static final int widgetConnBadge=0x7f030008;
-    public static final int widgetExtraVal=0x7f030009;
-    public static final int widgetOlaVal=0x7f03000a;
-    public static final int widgetPrimaryLabel=0x7f03000b;
-    public static final int widgetPrimarySub=0x7f03000c;
-    public static final int widgetPrimaryValue=0x7f03000d;
-    public static final int widgetRelayVal=0x7f03000e;
-    public static final int widgetRootContainer=0x7f03000f;
-    public static final int widgetTitle=0x7f030010;
+    public static final int widget1x1BtnToggle=0x7f030000;
+    public static final int widget1x1Root=0x7f030001;
+    public static final int widget1x1State=0x7f030002;
+    public static final int widget1x2BtnSync=0x7f030003;
+    public static final int widget1x2Mode=0x7f030004;
+    public static final int widget1x2Root=0x7f030005;
+    public static final int widget1x2Sub=0x7f030006;
+    public static final int widget1x2Timer=0x7f030007;
+    public static final int widget2x2BtnPower=0x7f030008;
+    public static final int widget2x2BtnSync=0x7f030009;
+    public static final int widget2x2EspWh=0x7f03000a;
+    public static final int widget2x2Load=0x7f03000b;
+    public static final int widget2x2Root=0x7f03000c;
+    public static final int widget2x2Title=0x7f03000d;
+    public static final int widgetBtnSilence=0x7f03000e;
+    public static final int widgetBtnSync=0x7f03000f;
+    public static final int widgetBtnTouch=0x7f030010;
+    public static final int widgetConnBadge=0x7f030011;
+    public static final int widgetExtraVal=0x7f030012;
+    public static final int widgetOlaVal=0x7f030013;
+    public static final int widgetPrimaryLabel=0x7f030014;
+    public static final int widgetPrimarySub=0x7f030015;
+    public static final int widgetPrimaryValue=0x7f030016;
+    public static final int widgetRelayVal=0x7f030017;
+    public static final int widgetRootContainer=0x7f030018;
+    public static final int widgetTitle=0x7f030019;
   }
   public static final class layout {
-    public static final int widget_cyber_1x2=0x7f040000;
-    public static final int widget_cyber_4x4=0x7f040001;
+    public static final int widget_cyber_1x1_power=0x7f040000;
+    public static final int widget_cyber_1x2=0x7f040001;
+    public static final int widget_cyber_2x2_meter=0x7f040002;
+    public static final int widget_cyber_4x4=0x7f040003;
   }
   public static final class mipmap {
     public static final int ic_launcher=0x7f050000;
@@ -52,7 +63,9 @@ public final class R {
   }
   public static final class xml {
     public static final int network_security_config=0x7f080000;
-    public static final int widget_cyber_1x2_info=0x7f080001;
-    public static final int widget_cyber_4x4_info=0x7f080002;
+    public static final int widget_cyber_1x1_power_info=0x7f080001;
+    public static final int widget_cyber_1x2_info=0x7f080002;
+    public static final int widget_cyber_2x2_meter_info=0x7f080003;
+    public static final int widget_cyber_4x4_info=0x7f080004;
   }
 }

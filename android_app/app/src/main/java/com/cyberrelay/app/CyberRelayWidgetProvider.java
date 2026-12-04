@@ -10,6 +10,7 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Network;
 import android.os.Build;
+import android.view.View;
 import android.widget.RemoteViews;
 import org.json.JSONObject;
 import java.io.BufferedReader;
@@ -53,40 +54,83 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
                         String payload = ACTION_WIDGET_SILENCE.equals(act)
                                 ? "{\"action\":\"silence_siren\",\"userRole\":\"admin\",\"requestedBy\":\"WIDGET_4x4\"}"
                                 : "{\"action\":\"virtual_touch\",\"userRole\":\"admin\",\"requestedBy\":\"WIDGET_4x4\"}";
-                        postEspControl(host, wifiNet, payload);
+                        postEspOrCloudCommand(context, prefs, host, wifiNet, payload);
                         Thread.sleep(150);
                     }
                     syncAnyChannelAndSave(context, prefs);
                 } catch (Exception ignored) {
                 } finally {
-                    refreshAllWidgets(context);
-                    CyberRelayCompactWidgetProvider.refreshAllWidgets(context);
+                    refreshAllWidgetTypes(context);
                     pending.finish();
                 }
             });
         }
     }
 
-    private static void postEspControl(String host, Network wifiNet, String payload) {
+    /**
+     * Post a command to Local AP first; if unreachable, fall back to Vercel Cloud API / Firebase.
+     */
+    private static boolean postEspOrCloudCommand(Context context, SharedPreferences prefs, String host, Network wifiNet, String payload) {
+        if (postEspControl(host, wifiNet, payload)) {
+            return true;
+        }
+        String vercelUrl = prefs.getString("vercel_url", "").trim().replaceAll("/+$", "");
+        if (!vercelUrl.isEmpty()) {
+            Network inet = CyberNetHelper.findInternetNetwork(context);
+            if (postJsonUrl(vercelUrl + "/api/command", inet, payload)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void sendToggleCommandAndSync(Context context, SharedPreferences prefs) {
+        String host = prefs.getString("esp_host", "http://192.168.4.1").replaceAll("/+$", "");
+        Network wifiNet = CyberNetHelper.findWifiNetwork(context);
+        String payload = "{\"action\":\"virtual_touch\",\"userRole\":\"admin\",\"requestedBy\":\"WIDGET\"}";
+        postEspOrCloudCommand(context, prefs, host, wifiNet, payload);
+        try {
+            Thread.sleep(160);
+        } catch (InterruptedException ignored) {
+        }
+        syncAnyChannelAndSave(context, prefs);
+    }
+
+    private static boolean postEspControl(String host, Network wifiNet, String payload) {
+        return postJsonUrl(host + "/api/control", wifiNet, payload);
+    }
+
+    private static boolean postJsonUrl(String fullUrl, Network net, String payload) {
         HttpURLConnection conn = null;
         try {
-            URL url = new URL(host + "/api/control");
-            conn = (wifiNet != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP)
-                    ? (HttpURLConnection) wifiNet.openConnection(url)
+            URL url = new URL(fullUrl);
+            conn = (net != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP)
+                    ? (HttpURLConnection) net.openConnection(url)
                     : (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(2000);
-            conn.setReadTimeout(2000);
+            conn.setReadTimeout(2200);
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json");
             try (OutputStream os = conn.getOutputStream()) {
                 os.write(payload.getBytes("UTF-8"));
             }
-            conn.getResponseCode();
+            int code = conn.getResponseCode();
+            return code >= 200 && code < 300;
         } catch (Exception ignored) {
+            return false;
         } finally {
             if (conn != null) conn.disconnect();
         }
+    }
+
+    public static void refreshAllWidgetTypes(final Context context) {
+        CyberNetHelper.runWidget(() -> {
+            refreshAllWidgets(context);
+            CyberRelayCompactWidgetProvider.refreshAllWidgets(context);
+            CyberRelayPowerWidgetProvider.refreshAllWidgets(context);
+            CyberRelayMeterWidgetProvider.refreshAllWidgets(context);
+        });
     }
 
     public static void syncFromEspInBackground(final Context context) {
@@ -94,8 +138,7 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
             try {
                 SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
                 if (syncAnyChannelAndSave(context, prefs)) {
-                    refreshAllWidgets(context);
-                    CyberRelayCompactWidgetProvider.refreshAllWidgets(context);
+                    refreshAllWidgetTypes(context);
                 }
             } catch (Exception ignored) {
             }
@@ -150,7 +193,8 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
 
             JSONObject pwr = data.optJSONObject("powerMetrics");
             double watts = pwr != null ? pwr.optDouble("wattsW", 0.0) : 0.0;
-            double amps = pwr != null ? pwr.optDouble("currentA", 0.0) : 0.0;
+            JSONObject espPwr = data.optJSONObject("espPower");
+            double espTotalWh = espPwr != null ? espPwr.optDouble("espTotalWh", 0.0) : 0.0;
             JSONObject ev = data.optJSONObject("evEnergy");
             double weekHrs = ev != null ? ev.optDouble("totalWeekHours", 7.0) : 7.0;
 
@@ -159,7 +203,7 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
                     : ("RELAY_ON".equals(mode) ? "CHARGING ON"
                     : ("IDLE".equals(mode) ? "READY TO CHARGE" : "COOLDOWN"));
             String sub = siren ? "10s Siren Active!"
-                    : (relayActive ? String.format(Locale.US, "%.0fW • %.2fA active", watts, amps)
+                    : (relayActive ? String.format(Locale.US, "%.0fW Active", watts)
                     : data.optString("scheduleNote", connLabel + " Synced"));
 
             prefs.edit()
@@ -169,6 +213,7 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
                     .putString("widget_extra_bank", String.format(Locale.US, "%.1f hrs", extraSec / 3600.0))
                     .putString("widget_ola_energy", String.format(Locale.US, "%.1f hrs/wk", weekHrs))
                     .putString("widget_hw_status", String.format(Locale.US, "%.1f W", watts))
+                    .putString("widget_esp_total_wh", String.format(Locale.US, "%.3f Wh", espTotalWh))
                     .putString("widget_mode", mode)
                     .putBoolean("widget_siren", siren)
                     .putString("widget_conn_source", connLabel)
@@ -220,6 +265,12 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
         else if ("IDLE".equals(mode)) modeColor = Color.parseColor("#10B981");
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_cyber_4x4);
+        String customTitle = prefs.getString("wcfg_title", "CYBER-RELAY EV RTOS");
+        boolean showStart = prefs.getBoolean("wcfg_show_start", true);
+        boolean showSync = prefs.getBoolean("wcfg_show_sync", true);
+        boolean showSilence = prefs.getBoolean("wcfg_show_silence", true);
+
+        views.setTextViewText(R.id.widgetTitle, customTitle);
         views.setTextViewText(R.id.widgetConnBadge, connSource);
         views.setTextViewText(R.id.widgetPrimaryLabel, primaryLabel);
         views.setTextColor(R.id.widgetPrimaryLabel, modeColor);
@@ -228,6 +279,9 @@ public class CyberRelayWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widgetExtraVal, extraBank);
         views.setTextViewText(R.id.widgetOlaVal, olaEnergy);
         views.setTextViewText(R.id.widgetRelayVal, hwStatus);
+        views.setViewVisibility(R.id.widgetBtnTouch, showStart ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widgetBtnSync, showSync ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widgetBtnSilence, showSilence ? View.VISIBLE : View.GONE);
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

@@ -36,8 +36,7 @@ public class CyberRelayCompactWidgetProvider extends AppWidgetProvider {
                 try {
                     SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
                     CyberRelayWidgetProvider.syncAnyChannelAndSave(context, prefs);
-                    refreshAllWidgets(context);
-                    CyberRelayWidgetProvider.refreshAllWidgets(context);
+                    CyberRelayWidgetProvider.refreshAllWidgetTypes(context);
                 } catch (Exception ignored) {
                 } finally {
                     pending.finish();

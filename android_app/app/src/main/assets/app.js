@@ -59,6 +59,8 @@ const App = (() => {
     ntfyTopic: 'cyberrelay_yash_8266_alerts',
     firebaseHost: 'cyber-relay-rtos-default-rtdb.firebaseio.com',
     firebaseAuth: '',
+    vercelUrl: '',
+    _lastVercelTelemetryMs: 0,
 
     // Strict ESP Connection ACK Gate & Cross-Device OTP Hash Map
     espHandshakeAck: false,
@@ -85,7 +87,8 @@ const App = (() => {
       espMilliAmps: 150,
       espAmps: 0.150,
       espWatts: 0.50,
-      vinWatts: 0.75
+      vinWatts: 0.75,
+      espTotalWh: 0.0
     },
 
     powerMetrics: {
@@ -150,7 +153,21 @@ const App = (() => {
       sirenRemainingSec: 0,
       tamperAlert: false,
       mqttConnected: false,
-      mqttBroker: 'broker.hivemq.com'
+      mqttBroker: 'broker.hivemq.com',
+      lockdownEnabled: false
+    },
+    autoSched: {
+      enabled: false,
+      day: 255,
+      hour: 8,
+      minute: 0
+    },
+    widgetConfig: {
+      title: 'CYBER-RELAY EV RTOS',
+      showStart: true,
+      showSync: true,
+      showSilence: true,
+      preferredType: '4x4'
     },
 
     // Monthly Analytics & Month-End Brief Report
@@ -618,12 +635,25 @@ const App = (() => {
       }
     } catch (e) { }
 
-    // Load 4x4 / 4x6 Extension Widget preferred display metric & size
+    // Load 4x4 / 4x6 Extension Widget preferred display metric, size & Studio config
     try {
       const savedWidget = localStorage.getItem('cyberrelay_widget_metric') || 'all_4x4';
       setWidgetMetric(savedWidget, true);
       const savedSize = localStorage.getItem('cyberrelay_widget_size') || '4x4';
       setWidgetSize(savedSize, true);
+      const rawWcfg = localStorage.getItem('cyberrelay_widget_config');
+      if (rawWcfg) {
+        state.widgetConfig = { ...state.widgetConfig, ...JSON.parse(rawWcfg) };
+      }
+      const savedVercel = localStorage.getItem('cyberrelay_vercel_url') || '';
+      if (savedVercel) {
+        state.vercelUrl = savedVercel.replace(/\/+$/, '');
+      } else if (typeof window !== 'undefined' && window.location && window.location.protocol && window.location.protocol.startsWith('http') && !/^(localhost|127\.0\.0\.1|192\.168\.)/.test(window.location.hostname || '')) {
+        state.vercelUrl = window.location.origin.replace(/\/+$/, '');
+      }
+      if (state.vercelUrl && window.AndroidNative && typeof window.AndroidNative.saveVercelUrl === 'function') {
+        window.AndroidNative.saveVercelUrl(state.vercelUrl);
+      }
     } catch (e) { }
   }
 
@@ -741,7 +771,8 @@ const App = (() => {
       'cloud': { title: '☁️ Firebase Cloud & Logs', subtitle: 'Live Database Stream & Controller Traces' },
       'console': { title: '⚡ Interactive Live Console', subtitle: 'Bidirectional RTOS Terminal & Hardware Trace Stream' },
       'acknowledge': { title: '🔔 Connection ACK & Wireless Logs', subtitle: '3-Stage Pipeline Handshake, 3-Beep Chime & System Events' },
-      'settings': { title: '⚙️ Device & Diagnostics', subtitle: 'Hardware Diagnostics & RF Telemetry' }
+      'widgets': { title: '🧩 Widget Studio', subtitle: 'Add & Customize 1x1, 1x2, 2x2 & 4x4 Home Screen Widgets' },
+      'settings': { title: '⚙️ Device & Diagnostics', subtitle: 'Hardware Diagnostics, OTA Updates & RF Telemetry' }
     };
 
     const targetInfo = views[viewKey] || views['control'];
@@ -774,6 +805,8 @@ const App = (() => {
       renderSettingsRelayCards();
     } else if (viewKey === 'acknowledge') {
       renderAcknowledgeView();
+    } else if (viewKey === 'widgets') {
+      hydrateWidgetStudioForm();
     } else if (viewKey === 'users' || viewKey === 'otp') {
       renderUserTable();
     }
@@ -985,11 +1018,14 @@ const App = (() => {
       return;
     }
 
+    // Persist session to Local ESP + Cloud Vercel (if configured) without blocking offline logins
+    syncUserSessionToLocalAndCloud(matched, remember ? 'login_saved' : 'login');
+
     // OTP Gate (Req 7): Skip OTP ONLY on first-ever Admin login; require 6-digit OTP for all subsequent logins & users
     completeAuthenticatedLogin(matched, remember, false);
   }
 
-  function handleRegisterSubmit() {
+  async function handleRegisterSubmit() {
     const username = document.getElementById('regUsername').value.trim();
     const password = document.getElementById('regPassword').value;
     const role = document.getElementById('regRole').value;
@@ -1015,7 +1051,7 @@ const App = (() => {
 
     state.users.push(newUser);
 
-    // Save custom users to phone storage
+    // Save custom users to phone storage + ESP flash + Vercel cloud
     try {
       const customOnly = state.users.filter(u => !PREDEFINED_USERS.some(p => p.username.toLowerCase() === u.username.toLowerCase()));
       localStorage.setItem('cyberrelay_custom_users', JSON.stringify(customOnly));
@@ -1024,7 +1060,81 @@ const App = (() => {
       }
     } catch (ignored) { }
 
+    syncUserSessionToLocalAndCloud(newUser, 'register');
     completeAuthenticatedLogin(newUser, remember, true);
+  }
+
+  async function syncUserSessionToLocalAndCloud(userObj, actionType = 'save_data') {
+    if (!userObj || !userObj.username) return;
+    const payload = {
+      action: actionType === 'register' ? 'register' : 'save_data',
+      username: userObj.username,
+      password: userObj.password || '',
+      role: userObj.role || 'guest_analytics',
+      userData: {
+        theme: state.theme || 'default',
+        espHost: state.espHost || 'http://192.168.4.1',
+        widgetMetric: state.widgetMetric || 'all_4x4',
+        widgetSize: state.widgetSize || '4x4',
+        lastLoginAt: new Date().toISOString()
+      }
+    };
+    try {
+      localStorage.setItem(`cyberrelay_userdata_${userObj.username.toLowerCase()}`, JSON.stringify(payload.userData));
+    } catch (e) {}
+
+    // 1. Sync to Local ESP8266 Flash DB if reachable
+    if (state.connectionMode === 'local' && state.espHost) {
+      try {
+        const ep = actionType === 'register' ? '/api/auth/register' : '/api/auth/save_data';
+        fetch(`${state.espHost.replace(/\/+$/, '')}${ep}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    // 2. Sync to Worldwide MQTT / ESP UPSERT_USER when registering
+    if (actionType === 'register' && mqttState.connected) {
+      sendMqttCommand('UPSERT_USER', { username: userObj.username, role: userObj.role, status: 'active' });
+    }
+
+    // 3. Sync to Vercel Cloud Server (/api/auth) if configured
+    if (state.vercelUrl && navigator.onLine !== false) {
+      try {
+        const vercelAction = actionType === 'register' ? 'register' : (actionType.startsWith('login') ? 'login' : 'save_data');
+        const r = await fetch(`${state.vercelUrl.replace(/\/+$/, '')}/api/auth`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: vercelAction,
+            username: payload.username,
+            password: payload.password,
+            role: payload.role,
+            data: payload.userData,
+            token: localStorage.getItem('cyberrelay_cloud_token') || ''
+          })
+        });
+        if (r && r.ok) {
+          const data = await r.json();
+          if (data && data.token) {
+            localStorage.setItem('cyberrelay_cloud_token', data.token);
+          }
+          const profileData = data && (data.savedData || data.userData);
+          if (profileData) {
+            localStorage.setItem(`cyberrelay_userdata_${userObj.username.toLowerCase()}`, JSON.stringify(profileData));
+          }
+          if (vercelAction === 'register' && data && data.token) {
+            fetch(`${state.vercelUrl.replace(/\/+$/, '')}/api/auth`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'save_data', username: payload.username, token: data.token, data: payload.userData })
+            }).catch(() => {});
+          }
+        }
+      } catch (e) {}
+    }
   }
 
   function completeAuthenticatedLogin(user, remember, isNewReg) {
@@ -1649,15 +1759,17 @@ const App = (() => {
             state.evEnergy.liveSessionKwh = parseFloat(p.sKwh || 0);
           }
         }
-        if (p.eV !== undefined && p.eMa !== undefined && p.eW !== undefined) {
-          const ma = parseFloat(p.eMa);
+        if (p.eV !== undefined && p.eW !== undefined) {
+          const ma = parseFloat(p.eMa !== undefined ? p.eMa : 150);
+          const prevWh = state.espPower ? parseFloat(state.espPower.espTotalWh || 0) : 0;
           state.espPower = {
             vinVolts: parseFloat(p.eVin || 5.0),
             coreVolts: parseFloat(p.eV || 3.3),
             espMilliAmps: ma,
             espAmps: ma / 1000.0,
             espWatts: parseFloat(p.eW),
-            vinWatts: parseFloat(p.eVin || 5.0) * (ma / 1000.0)
+            vinWatts: parseFloat(p.eVin || 5.0) * (ma / 1000.0),
+            espTotalWh: p.eWh !== undefined ? parseFloat(p.eWh) : prevWh
           };
         }
 
@@ -1977,26 +2089,43 @@ const App = (() => {
     clearConsoleLogs();
   }
 
-  // 1. Fetch from Local ESP8266 (192.168.4.1 or discovered Router STA IP)
+  // Parse JSON strictly with automatic 1-time retry if a Wi-Fi TCP chunk truncated mid-string
   async function tryFetchEspHost(hostUrl, timeoutMs = 4500) {
     const cleanHost = hostUrl.replace(/\/+$/, '');
     const url = `${cleanHost}/api/status`;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      // Simple GET with NO custom headers so WebView skips CORS preflight OPTIONS!
-      const response = await fetch(url, {
-        method: 'GET',
-        cache: 'no-store',
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return await response.json();
-    } catch (e) {
-      clearTimeout(timeoutId);
-      throw e;
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (typeof response.text === 'function') {
+          const rawText = (await response.text() || '').trim();
+          if (!rawText || !rawText.startsWith('{') || !rawText.endsWith('}')) {
+            throw new SyntaxError('Incomplete ESP JSON frame');
+          }
+          return JSON.parse(rawText);
+        }
+        return await response.json();
+      } catch (e) {
+        clearTimeout(timeoutId);
+        lastErr = e;
+        const msg = String((e && e.message) || e || '');
+        const isTruncatedJson = e instanceof SyntaxError || msg.includes('JSON') || msg.includes('Unterminated') || msg.includes('Incomplete');
+        if (attempt === 0 && isTruncatedJson) {
+          await new Promise(r => setTimeout(r, 120));
+          continue;
+        }
+        throw e;
+      }
     }
+    throw lastErr || new Error('ESP fetch failed');
   }
 
   async function fetchLocalEspStatus() {
@@ -2774,26 +2903,56 @@ const App = (() => {
       };
     }
 
-    // ESP8266 Module Own Board Voltage & Amps (Req 6)
+    // ESP8266 Module Stored Total Wh & Core Voltage (no live current printed on card)
     if (data.espPower) {
+      const prevWh = state.espPower ? parseFloat(state.espPower.espTotalWh || 0) : 0;
       state.espPower = {
         vinVolts: parseFloat(data.espPower.vinVolts || 5.0),
         coreVolts: parseFloat(data.espPower.coreVolts || 3.3),
         espMilliAmps: parseFloat(data.espPower.espMilliAmps || 150),
         espAmps: parseFloat(data.espPower.espAmps || 0.150),
         espWatts: parseFloat(data.espPower.espWatts || 0.50),
-        vinWatts: parseFloat(data.espPower.vinWatts || 0.75)
+        vinWatts: parseFloat(data.espPower.vinWatts || 0.75),
+        espTotalWh: data.espPower.espTotalWh !== undefined ? parseFloat(data.espPower.espTotalWh) : prevWh
       };
     } else {
       const ma = 80 + (state.system.mqttConnected ? 70 : 0) + (state.system.relayActive ? 45 : 0);
+      const prevWh = state.espPower ? parseFloat(state.espPower.espTotalWh || 0) : 0;
       state.espPower = {
         vinVolts: 5.0,
         coreVolts: 3.3,
         espMilliAmps: ma,
         espAmps: ma / 1000.0,
         espWatts: 3.3 * (ma / 1000.0),
-        vinWatts: 5.0 * (ma / 1000.0)
+        vinWatts: 5.0 * (ma / 1000.0),
+        espTotalWh: prevWh
       };
+    }
+
+    state.system.lockdownEnabled = data.lockdownEnabled === true;
+    const lockNote = document.getElementById('lockoutStatusNote');
+    if (lockNote) {
+      lockNote.textContent = state.system.lockdownEnabled
+        ? '(Lockdown Cooldown ACTIVE)'
+        : '(LTS: Multi-day Lockdown cooldown commented out — relay returns to READY after ON timer ends.)';
+    }
+    if (data.autoSched) {
+      state.autoSched = {
+        enabled: data.autoSched.enabled === true,
+        day: data.autoSched.day !== undefined ? parseInt(data.autoSched.day, 10) : 255,
+        hour: data.autoSched.hour !== undefined ? parseInt(data.autoSched.hour, 10) : 8,
+        minute: data.autoSched.minute !== undefined ? parseInt(data.autoSched.minute, 10) : 0
+      };
+      const cbAuto = document.getElementById('checkAutoSchedEn');
+      const selDay = document.getElementById('selectAutoSchedDay');
+      const inpTime = document.getElementById('inputAutoSchedTime');
+      if (cbAuto && document.activeElement !== cbAuto) cbAuto.checked = state.autoSched.enabled;
+      if (selDay && document.activeElement !== selDay) selDay.value = String(state.autoSched.day);
+      if (inpTime && document.activeElement !== inpTime) {
+        const hh = String(state.autoSched.hour).padStart(2, '0');
+        const mm = String(state.autoSched.minute).padStart(2, '0');
+        inpTime.value = `${hh}:${mm}`;
+      }
     }
 
     // Date & Time Sync & Sunday-to-Sunday Schedule fields
@@ -2951,6 +3110,18 @@ const App = (() => {
         state.waitingForApproval = false;
         closeWaitingModal();
       }
+    }
+
+    // Mirror fresh status to Vercel backend at most every 10s when online
+    if (state.vercelUrl && navigator.onLine !== false && (Date.now() - (state._lastVercelTelemetryMs || 0)) > 10000) {
+      state._lastVercelTelemetryMs = Date.now();
+      try {
+        fetch(`${state.vercelUrl.replace(/\/+$/, '')}/api/telemetry`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        }).catch(() => {});
+      } catch (e) {}
     }
   }
 
@@ -4066,11 +4237,13 @@ const App = (() => {
     const hInput = document.getElementById('cfgFirebaseHost');
     const aInput = document.getElementById('cfgFirebaseAuth');
     const eInput = document.getElementById('cfgEspHost');
+    const vInput = document.getElementById('cfgVercelUrl');
     if (pSel) pSel.value = state.cloudProvider || 'mqtt';
     if (mInput) mInput.value = state.mqttTopicPrefix || 'cyberrelay/yash_gajjar_8266';
     if (hInput) hInput.value = state.firebaseHost;
     if (aInput) aInput.value = state.firebaseAuth;
     if (eInput) eInput.value = state.espHost;
+    if (vInput) vInput.value = state.vercelUrl || '';
     if (m) m.classList.remove('hidden');
   }
 
@@ -4085,9 +4258,15 @@ const App = (() => {
     const host = (document.getElementById('cfgFirebaseHost')?.value || '').trim();
     const auth = (document.getElementById('cfgFirebaseAuth')?.value || '').trim();
     const espHost = (document.getElementById('cfgEspHost')?.value || '').trim();
+    const vercelUrl = (document.getElementById('cfgVercelUrl')?.value || '').trim().replace(/\/+$/, '');
     if (espHost) {
       state.espHost = espHost;
       localStorage.setItem('cyberrelay_esp_host', espHost);
+    }
+    state.vercelUrl = vercelUrl;
+    localStorage.setItem('cyberrelay_vercel_url', vercelUrl);
+    if (window.AndroidNative && typeof window.AndroidNative.saveVercelUrl === 'function') {
+      try { window.AndroidNative.saveVercelUrl(vercelUrl); } catch (e) {}
     }
     state.cloudProvider = provider;
     state.mqttTopicPrefix = mqttTopic || 'cyberrelay/yash_gajjar_8266';
@@ -4143,6 +4322,134 @@ const App = (() => {
     } catch (e) {
       toast('ESP unreachable: ' + e.message, 'error');
     }
+  }
+
+  async function testVercelConnection() {
+    const u = (document.getElementById('cfgVercelUrl')?.value || state.vercelUrl || '').trim().replace(/\/+$/, '');
+    if (!u) { toast('Enter Vercel Cloud Server URL first', 'error'); return; }
+    toast('Testing Vercel backend health...', 'info');
+    try {
+      const res = await fetch(`${u}/api/health`);
+      if (res.ok) {
+        toast('Vercel Server ONLINE (HTTP 200)!', 'success');
+      } else {
+        toast(`Vercel returned HTTP ${res.status}`, 'error');
+      }
+    } catch (e) {
+      toast('Vercel unreachable: ' + e.message, 'error');
+    }
+  }
+
+  async function saveAutoSchedule() {
+    const enabled = !!document.getElementById('checkAutoSchedEn')?.checked;
+    const day = parseInt(document.getElementById('selectAutoSchedDay')?.value || '255', 10);
+    const timeStr = (document.getElementById('inputAutoSchedTime')?.value || '08:00').split(':');
+    const hour = Math.max(0, Math.min(23, parseInt(timeStr[0] || '8', 10)));
+    const minute = Math.max(0, Math.min(59, parseInt(timeStr[1] || '0', 10)));
+    state.autoSched = { enabled, day, hour, minute };
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand('SET_AUTO_SCHEDULE', { enabled, day, hour, minute });
+      toast(`Auto-schedule ${enabled ? 'enabled' : 'paused'} via Cloud`, 'success');
+    } else {
+      await sendLocalEspCommand('set_auto_schedule', { enabled, day, hour, minute });
+      toast(`Auto-schedule saved on ESP8266 (${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')})`, 'success');
+    }
+  }
+
+  async function uploadOtaFirmware() {
+    const fileEl = document.getElementById('otaBinFile');
+    const statusEl = document.getElementById('otaStatusText');
+    const btn = document.getElementById('btnUploadOta');
+    const file = fileEl && fileEl.files && fileEl.files[0];
+    if (!file) {
+      toast('Please choose a compiled .bin firmware file first', 'error');
+      return;
+    }
+    if (!state.espHost) {
+      toast('Local ESP AP host required for HTTP OTA flash', 'error');
+      return;
+    }
+    if (btn) btn.disabled = true;
+    if (statusEl) statusEl.textContent = `Uploading ${file.name} (${Math.round(file.size / 1024)} KB)...`;
+    try {
+      const fd = new FormData();
+      fd.append('firmware', file, file.name);
+      const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/ota`, {
+        method: 'POST',
+        body: fd
+      });
+      if (res.ok) {
+        if (statusEl) statusEl.textContent = 'OTA Flash OK! ESP8266 playing 3 crisp beeps and rebooting...';
+        toast('OTA Firmware Flashed OK! (3 Beeps)', 'success');
+      } else {
+        const msg = await res.text();
+        if (statusEl) statusEl.textContent = `OTA Failed (${res.status}): ${msg} — ESP played 2 long fail beeps.`;
+        toast('OTA Failed (2 Long Beeps)', 'error');
+      }
+    } catch (e) {
+      if (statusEl) statusEl.textContent = `OTA Error: ${e.message}`;
+      toast('OTA Upload Failed: ' + e.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function testOtaBeeps(isOk) {
+    const act = isOk ? 'test_ota_ok' : 'test_ota_fail';
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand(isOk ? 'TEST_OTA_OK' : 'TEST_OTA_FAIL');
+      toast(isOk ? 'OTA OK 3-beep signal sent' : 'OTA FAIL 2-long-beep signal sent', 'info');
+    } else {
+      await sendLocalEspCommand(act);
+      toast(isOk ? 'Playing OTA OK 3 crisp beeps on D8' : 'Playing OTA FAIL 2 long beeps on D8', isOk ? 'success' : 'warning');
+    }
+  }
+
+  function hydrateWidgetStudioForm() {
+    const cfg = state.widgetConfig || {};
+    const t = document.getElementById('inputWidgetTitle');
+    const ms = document.getElementById('selectWStudioMetric');
+    const cStart = document.getElementById('chkWStart');
+    const cSync = document.getElementById('chkWSync');
+    const cSil = document.getElementById('chkWSilence');
+    if (t) t.value = cfg.title || 'CYBER-RELAY EV RTOS';
+    if (ms) ms.value = state.widgetMetric || 'all_4x4';
+    if (cStart) cStart.checked = cfg.showStart !== false;
+    if (cSync) cSync.checked = cfg.showSync !== false;
+    if (cSil) cSil.checked = cfg.showSilence !== false;
+  }
+
+  function saveCustomWidgetStudio() {
+    const cfg = {
+      title: (document.getElementById('inputWidgetTitle')?.value || 'CYBER-RELAY EV RTOS').trim(),
+      showStart: !!document.getElementById('chkWStart')?.checked,
+      showSync: !!document.getElementById('chkWSync')?.checked,
+      showSilence: !!document.getElementById('chkWSilence')?.checked,
+      preferredType: state.widgetSize || '4x4'
+    };
+    const metricVal = document.getElementById('selectWStudioMetric')?.value || state.widgetMetric || 'all_4x4';
+    state.widgetConfig = cfg;
+    try { localStorage.setItem('cyberrelay_widget_config', JSON.stringify(cfg)); } catch (e) {}
+    setWidgetMetric(metricVal);
+    if (window.AndroidNative && typeof window.AndroidNative.saveWidgetConfig === 'function') {
+      try { window.AndroidNative.saveWidgetConfig(JSON.stringify(cfg)); } catch (e) {}
+    }
+    state._lastWidgetSyncSig = '';
+    update4x4WidgetUI();
+    toast('Widget Studio customization saved & pushed to Home Screen widgets!', 'success');
+  }
+
+  function pinAndroidWidget(widgetType) {
+    if (window.AndroidNative && typeof window.AndroidNative.requestPinWidget === 'function') {
+      try {
+        const ok = window.AndroidNative.requestPinWidget(widgetType);
+        if (ok) {
+          toast(`Home Screen pin prompt opened for CyberRelay ${widgetType} widget!`, 'success');
+          return;
+        }
+      } catch (e) {}
+    }
+    toast(`Long-press your Android Home Screen → Widgets → CyberRelay ${widgetType}`, 'info');
   }
 
   // ---------------------------------------------------------------------------
@@ -4502,10 +4809,10 @@ const App = (() => {
 
     const esp = state.espPower || {};
     const espV = Number(esp.coreVolts || 3.3).toFixed(2);
-    const espA = Number(esp.espAmps || 0.15).toFixed(3);
-    const espMa = Number(esp.espMilliAmps || 150).toFixed(0);
-    const espStr = `${espV}V / ${espMa}mA`;
-    const espSub = `${espA}A • ${Number(esp.espWatts || 0.50).toFixed(2)}W`;
+    const espWhNum = parseFloat(esp.espTotalWh !== undefined ? esp.espTotalWh : 0.0);
+    const espWhFormatted = espWhNum.toFixed(3);
+    const espStr = `${espWhFormatted} Wh`;
+    const espSub = `${espV}V • ${Number(esp.espWatts || 0.50).toFixed(2)}W`;
 
     let cells = [
       { l: 'COUNTDOWN', v: countdownStr, s: countdownSub },
@@ -4520,9 +4827,9 @@ const App = (() => {
     } else if (m === 'ola_energy') {
       cells = [cells[2], cells[0], cells[1], cells[3]];
     } else if (m === 'esp_va') {
-      cells = [{ l: 'ESP8266 V / mA', v: espStr, s: espSub }, cells[0], cells[2], cells[3]];
+      cells = [{ l: 'ESP STORED Wh', v: espStr, s: espSub }, cells[0], cells[2], cells[3]];
     } else if (m === 'power_va') {
-      cells = [cells[3], cells[0], { l: 'ESP8266 V / mA', v: espStr, s: espSub }, { l: 'RELAY & D2', v: hwStr, s: hwSub }];
+      cells = [cells[3], cells[0], { l: 'ESP STORED Wh', v: espStr, s: espSub }, { l: 'RELAY & D2', v: hwStr, s: hwSub }];
     } else if (m === 'hardware_d2') {
       cells = [{ l: 'RELAY & D2', v: hwStr, s: hwSub }, cells[0], cells[1], cells[3]];
     }
@@ -4546,13 +4853,15 @@ const App = (() => {
 
     // Push to Android Home Screen Widgets (throttled & deduplicated so UI/Main thread stays silky smooth)
     const connSource = isEspAckReady() ? (state.connectionMode === 'cloud' ? 'CLOUD' : 'AP LIVE') : 'OFFLINE';
-    const widgetSig = `${m}|${mode}|${cells[0].l}|${cells[0].v}|${extraStr}|${olaStr}|${pwrStr}|${!!state.system.sirenActive}|${connSource}`;
+    const widgetSig = `${m}|${mode}|${cells[0].l}|${cells[0].v}|${extraStr}|${olaStr}|${pwrStr}|${espStr}|${!!state.system.sirenActive}|${connSource}`;
     const nowW = Date.now();
     if (window.AndroidNative && (widgetSig !== state._lastWidgetSyncSig || (nowW - (state._lastWidgetSyncAt || 0)) >= 4000)) {
       state._lastWidgetSyncSig = widgetSig;
       state._lastWidgetSyncAt = nowW;
       try {
-        if (typeof window.AndroidNative.syncWidgetDataFull === 'function') {
+        if (typeof window.AndroidNative.syncWidgetDataV2 === 'function') {
+          window.AndroidNative.syncWidgetDataV2(m, cells[0].l, cells[0].v, cells[0].s, extraStr, olaStr, pwrStr, espStr, mode, !!state.system.sirenActive, connSource);
+        } else if (typeof window.AndroidNative.syncWidgetDataFull === 'function') {
           window.AndroidNative.syncWidgetDataFull(m, cells[0].l, cells[0].v, cells[0].s, extraStr, olaStr, pwrStr, mode, !!state.system.sirenActive, connSource);
         } else if (typeof window.AndroidNative.syncWidgetData === 'function') {
           window.AndroidNative.syncWidgetData(m, cells[0].l, cells[0].v, cells[0].s, extraStr, olaStr, pwrStr);
@@ -4630,27 +4939,28 @@ const App = (() => {
       elFormula.textContent = `Backend Calc: ${batteryKwh.toFixed(1)} kWh Battery ÷ ${baseHours.toFixed(1)} hrs = ${chargerKw.toFixed(3)} kW | Weekly ${baseHours.toFixed(0)} + ${extraHours.toFixed(1)} = ${totalHours.toFixed(1)} hrs (${totalKwh.toFixed(2)} kWh)${liveStr}`;
     }
 
-    // ESP8266 NodeMCU Own Board Volts & Amps (Req 6)
+    // ESP8266 Module Stored Total Watt-Hours (no live current printed on card)
     const esp = state.espPower || {};
     const espVin = parseFloat(esp.vinVolts !== undefined ? esp.vinVolts : 5.0);
     const espCore = parseFloat(esp.coreVolts !== undefined ? esp.coreVolts : 3.3);
     const espMa = parseFloat(esp.espMilliAmps !== undefined ? esp.espMilliAmps : 150);
     const espA = parseFloat(esp.espAmps !== undefined ? esp.espAmps : (espMa / 1000.0));
     const espW = parseFloat(esp.espWatts !== undefined ? esp.espWatts : (espCore * espA));
+    const espTotalWh = parseFloat(esp.espTotalWh !== undefined ? esp.espTotalWh : 0.0);
 
     const elEspV = document.getElementById('espCoreVoltsVal');
     const elEspVin = document.getElementById('espVinLabel');
-    const elEspA = document.getElementById('espAmpsVal');
-    const elEspMa = document.getElementById('espMaLabel');
+    const elEspWh = document.getElementById('espTotalWhVal');
+    const elEspWhSub = document.getElementById('espTotalWhSub');
     const elEspW = document.getElementById('espWattsVal');
     const elEspFormula = document.getElementById('espBoardPowerFormula');
     if (elEspV) elEspV.textContent = espCore.toFixed(2);
     if (elEspVin) elEspVin.textContent = `${espVin.toFixed(2)}V USB VIN Rail`;
-    if (elEspA) elEspA.textContent = espA.toFixed(3);
-    if (elEspMa) elEspMa.textContent = `${espMa.toFixed(0)} mA (MCU + Wi-Fi)`;
+    if (elEspWh) elEspWh.textContent = espTotalWh.toFixed(3);
+    if (elEspWhSub) elEspWhSub.textContent = `Persisted Total Energy in Flash`;
     if (elEspW) elEspW.textContent = espW.toFixed(2);
     if (elEspFormula) {
-      elEspFormula.textContent = `🧠 ESP8266 Chip Supply: ${espCore.toFixed(2)} V Core (${espVin.toFixed(2)}V VIN) × ${espA.toFixed(3)} A (${espMa.toFixed(0)} mA) = ${espW.toFixed(2)} W`;
+      elEspFormula.textContent = `🧠 ESP8266 Stored Consumption: ${espTotalWh.toFixed(3)} Wh Saved in Flash • Rate: ${espW.toFixed(2)} W @ ${espCore.toFixed(2)} V Core (${espVin.toFixed(2)}V VIN)`;
     }
 
     // Live Charger Output Load Voltage (V), Current (Amps), Watts (W = V × A) display
@@ -5599,11 +5909,17 @@ const App = (() => {
     cancelWaitingRequest,
     onTimerInput,
     saveTimers,
+    saveAutoSchedule,
     openCloudConfigModal,
     closeCloudConfigModal,
     saveCloudSettings,
     testCloudConnection,
     testLocalConnection,
+    testVercelConnection,
+    uploadOtaFirmware,
+    testOtaBeeps,
+    saveCustomWidgetStudio,
+    pinAndroidWidget,
     openForgotPasswordModal,
     closeForgotPasswordModal,
     onResetUserChange,

@@ -343,6 +343,15 @@ void StorageDB::recordStateSecond(bool relayOn) {
   }
 }
 
+void StorageDB::recordEspWattSecond(float espWatts) {
+  if (espWatts <= 0.0f) return;
+  _analytics.espWattSecAcc += espWatts;
+  if (_analytics.espWattSecAcc >= 36.0f) { // Every 0.01 Wh (36 W*s) flush into espTotalWh cleanly
+    _analytics.espTotalWh += (_analytics.espWattSecAcc / 3600.0f);
+    _analytics.espWattSecAcc = 0.0f;
+  }
+}
+
 void StorageDB::recordCycleTriggered() {
   _analytics.totalCyclesCount++;
   saveAnalytics(_analytics);
@@ -406,13 +415,15 @@ bool StorageDB::loadAnalytics(MonthlyAnalytics& analytics) {
   analytics.lastMonthExtraCount = doc["lastExtraGrants"] | 0;
   analytics.lastMonthExtraMinutes = doc["lastExtraMins"] | 0;
   analytics.lastMonthCycles = doc["lastCycles"] | 0;
+  analytics.espTotalWh = doc["espTotalWh"] | 0.0f;
+  analytics.espWattSecAcc = 0.0f;
   return true;
 }
 
 bool StorageDB::saveAnalytics(const MonthlyAnalytics& analytics) {
   if (!_fsMounted) return false;
 
-  StaticJsonDocument<512> doc;
+  StaticJsonDocument<640> doc;
   doc["month"] = analytics.currentMonthYear;
   doc["onSeconds"] = analytics.totalOnSeconds;
   doc["offSeconds"] = analytics.totalOffSeconds;
@@ -426,6 +437,7 @@ bool StorageDB::saveAnalytics(const MonthlyAnalytics& analytics) {
   doc["lastExtraGrants"] = analytics.lastMonthExtraCount;
   doc["lastExtraMins"] = analytics.lastMonthExtraMinutes;
   doc["lastCycles"] = analytics.lastMonthCycles;
+  doc["espTotalWh"] = serialized(String(analytics.espTotalWh + (analytics.espWattSecAcc / 3600.0f), 3));
 
   File f = LittleFS.open("/analytics.json", "w");
   if (!f) return false;
@@ -458,6 +470,7 @@ String StorageDB::getAnalyticsJson() {
   doc["totalOnHours"] = serialized(String(onHours, 1));
   doc["totalOffHours"] = serialized(String(offHours, 1));
   doc["dutyCyclePercent"] = serialized(String(dutyPercentage, 1));
+  doc["espTotalWh"] = serialized(String(_analytics.espTotalWh + (_analytics.espWattSecAcc / 3600.0f), 3));
 
   String out;
   serializeJson(doc, out);
@@ -557,6 +570,10 @@ bool StorageDB::loadScheduleTime(ScheduleTimeStore& store) {
   store.extraGrantedBy[sizeof(store.extraGrantedBy) - 1] = '\0';
   strncpy(store.extraReason, "Out of Battery Emergency", sizeof(store.extraReason) - 1);
   store.extraReason[sizeof(store.extraReason) - 1] = '\0';
+  store.autoSchedEnabled = false;
+  store.autoSchedDay = -1;
+  store.autoSchedHour = 22;
+  store.autoSchedMin = 0;
   store.valid = false;
 
   if (!_fsMounted || !LittleFS.exists("/schedule_time.json")) {
@@ -581,6 +598,10 @@ bool StorageDB::loadScheduleTime(ScheduleTimeStore& store) {
   store.extraGrantedBy[sizeof(store.extraGrantedBy) - 1] = '\0';
   strncpy(store.extraReason, doc["extraReason"] | "Out of Battery Emergency", sizeof(store.extraReason) - 1);
   store.extraReason[sizeof(store.extraReason) - 1] = '\0';
+  store.autoSchedEnabled = doc["autoSchedEn"] | false;
+  store.autoSchedDay = doc["autoSchedDay"] | -1;
+  store.autoSchedHour = doc["autoSchedHour"] | 22;
+  store.autoSchedMin = doc["autoSchedMin"] | 0;
   store.valid = doc["valid"] | (store.lastKnownEpoch > 1700000000UL);
   return true;
 }
@@ -598,6 +619,10 @@ bool StorageDB::saveScheduleTime(const ScheduleTimeStore& store) {
   doc["weeklyExtraMins"] = store.weeklyExtraMinutes;
   doc["extraBy"] = store.extraGrantedBy;
   doc["extraReason"] = store.extraReason;
+  doc["autoSchedEn"] = store.autoSchedEnabled;
+  doc["autoSchedDay"] = store.autoSchedDay;
+  doc["autoSchedHour"] = store.autoSchedHour;
+  doc["autoSchedMin"] = store.autoSchedMin;
   doc["valid"] = store.valid;
 
   File f = LittleFS.open("/schedule_time.json", "w");
@@ -653,6 +678,45 @@ bool StorageDB::registerUserWithAdminApproval(const char* username, const char* 
 
   saveUsersToFile();
   Serial.printf("[DB] Authorized and enrolled user: %s (Role: %s)\n", username, role);
+  return true;
+}
+
+bool StorageDB::upsertSyncedUser(const char* username, const char* password, const char* role, const char* status, String& errorMsg) {
+  if (!username || strlen(username) < 2) {
+    errorMsg = "Username required";
+    return false;
+  }
+  for (int i = 0; i < _userCount; i++) {
+    if (strcasecmp(_users[i].username, username) == 0) {
+      if (password && strlen(password) >= 3) {
+        strncpy(_users[i].password, password, sizeof(_users[i].password) - 1);
+      }
+      if (role && strlen(role) > 0 && strcmp(_users[i].username, USER1_NAME) != 0) {
+        strncpy(_users[i].role, role, sizeof(_users[i].role) - 1);
+      }
+      if (status && strlen(status) > 0 && strcmp(_users[i].username, USER1_NAME) != 0) {
+        strncpy(_users[i].status, status, sizeof(_users[i].status) - 1);
+      }
+      saveUsersToFile();
+      return true;
+    }
+  }
+  if (_userCount >= MAX_USERS) {
+    errorMsg = "User database full";
+    return false;
+  }
+  uint8_t nextId = 1;
+  for (int i = 0; i < _userCount; i++) {
+    if (_users[i].id >= nextId) nextId = _users[i].id + 1;
+  }
+  _users[_userCount].id = nextId;
+  strncpy(_users[_userCount].username, username, sizeof(_users[_userCount].username) - 1);
+  strncpy(_users[_userCount].password, (password && strlen(password) > 0) ? password : "CyberUser@2026", sizeof(_users[_userCount].password) - 1);
+  strncpy(_users[_userCount].role, (role && strlen(role) > 0) ? role : "guest_analytics", sizeof(_users[_userCount].role) - 1);
+  strncpy(_users[_userCount].status, (status && strlen(status) > 0) ? status : "active", sizeof(_users[_userCount].status) - 1);
+  strncpy(_users[_userCount].created, "2026-12-03", sizeof(_users[_userCount].created) - 1);
+  _userCount++;
+  saveUsersToFile();
   return true;
 }
 

@@ -49,9 +49,13 @@
 #define ACS712_ADC_ENABLED        false    // Set true if ACS712-20A current sensor connected to A0
 #define ACS712_MV_PER_AMP         100.0f   // Sensitivity (100 mV/A for 20A module)
 
-#define DEFAULT_LOCKOUT_DAYS      7.0f     // 7.0 days Sunday-to-Sunday schedule (Req 3)
+#define DEFAULT_LOCKOUT_DAYS      7.0f     // 7.0 days Sunday-to-Sunday schedule (when ENABLE_LOCKDOWN_COOLDOWN true)
 #define MIN_LOCKOUT_DAYS          0.01f    // Minimum (~15 mins for fast testing)
 #define MAX_LOCKOUT_DAYS          30.0f    // Maximum 30 days
+#define ENABLE_LOCKDOWN_COOLDOWN  false    // Commented/disabled by default: returns to READY instead of multi-day lockdown
+
+#define OTA_HOSTNAME              "CyberRelay-ESP8266"
+#define OTA_PASSWORD              ""       // Optional password for ArduinoOTA wireless flashing
 
 #define SIREN_DURATION_MS         10000    // 10 seconds alarm if disabled D2 touch pressed in lockdown
 #define PERSIST_INTERVAL_MS       30000    // Commit state to Flash every 30s
@@ -79,7 +83,7 @@
 #define MQTT_BROKER_FALLBACK      "broker.emqx.io"
 #define MQTT_BROKER_PORT          1883
 #define MQTT_TOPIC_PREFIX         "cyberrelay/yash_gajjar_8266"
-#define MQTT_SYNC_INTERVAL_MS     2000
+#define MQTT_SYNC_INTERVAL_MS     4000
 
 // Multi-Phone Push Alert Channel (ntfy.sh) for suspicious activity alerts
 #define NTFY_ALERT_HOST           "ntfy.sh"
@@ -109,5 +113,5 @@
 #define USER3_PASS                "Guest@123"
 #define USER3_ROLE                "guest_analytics"
 
-#define MAX_USERS                 5
-#define FIRMWARE_VERSION          "3.1.0-LTS-RTOS"
+#define MAX_USERS                 8
+#define FIRMWARE_VERSION          "3.2.0-OTA-RTOS"

@@ -406,6 +406,19 @@ void CloudClient::processCommandPayload(const String& payload) {
     if (doc.containsKey("sundayScheduleEnabled")) {
       stateManager.setSundayScheduleEnabled(doc["sundayScheduleEnabled"] | true);
     }
+  } else if (strcmp(action, "SET_AUTO_SCHEDULE") == 0) {
+    bool en = doc["enabled"] | false;
+    int8_t day = doc["day"] | -1;
+    uint8_t hr = doc["hour"] | 22;
+    uint8_t mn = doc["minute"] | 0;
+    stateManager.setAutoSchedule(en, day, hr, mn);
+  } else if (strcmp(action, "UPSERT_USER") == 0) {
+    const char* uName = doc["targetUser"] | (doc["username"] | "");
+    const char* uPass = doc["password"] | "";
+    const char* uRole = doc["role"] | "guest_analytics";
+    const char* uStat = doc["status"] | "active";
+    String e;
+    storageDB.upsertSyncedUser(uName, uPass, uRole, uStat, e);
   } else if (strcmp(action, "REQUEST_ACCESS") == 0) {
     const char* reqAction = doc["requestedAction"] | "TRIGGER_RELAY";
     String reqId, e;

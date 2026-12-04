@@ -64,6 +64,35 @@
                 android:resource="@xml/widget_cyber_1x2_info" />
         </receiver>
 
+        <!-- 1x1 Start/Stop Relay Power Switch Home Screen Widget -->
+        <receiver
+            android:name=".CyberRelayPowerWidgetProvider"
+            android:exported="true"
+            android:label="CyberRelay 1x1 Power Switch">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.cyberrelay.app.ACTION_POWER_TOGGLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cyber_1x1_power_info" />
+        </receiver>
+
+        <!-- 2x2 Stored ESP Consumption & Load Meter Widget -->
+        <receiver
+            android:name=".CyberRelayMeterWidgetProvider"
+            android:exported="true"
+            android:label="CyberRelay 2x2 Energy Meter">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.cyberrelay.app.ACTION_METER_SYNC" />
+                <action android:name="com.cyberrelay.app.ACTION_METER_TOGGLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cyber_2x2_meter_info" />
+        </receiver>
+
         <!-- Background Push Alert & Widget Refresh Job (runs even when app closed) -->
         <service
             android:name=".CyberAlertJobService"

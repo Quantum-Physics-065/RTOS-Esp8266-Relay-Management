@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget1x1Root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="6dp"
+    android:background="#E60B1324">
+
+    <TextView
+        android:id="@+id/widget1x1State"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="READY"
+        android:textColor="#10B981"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:maxLines="1" />
+
+    <Button
+        android:id="@+id/widget1x1BtnToggle"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:layout_marginTop="3dp"
+        android:background="#059669"
+        android:text="⚡ ON/OFF"
+        android:textColor="#FFFFFF"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+</LinearLayout>

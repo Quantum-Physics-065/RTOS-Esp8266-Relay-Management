@@ -3,6 +3,7 @@
 #include "storage_db.h"
 #include "web_assets.h"
 #include <ESP8266WiFi.h>
+#include <Updater.h>
 #include <LittleFS.h>
 #include <ArduinoJson.h>
 
@@ -44,8 +45,11 @@ void WebServerAPI::setupRoutes() {
   _server.on("/api/relay/update", HTTP_OPTIONS, sendCORS);
   _server.on("/api/relay/delete", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/login", HTTP_OPTIONS, sendCORS);
+  _server.on("/api/auth/register", HTTP_OPTIONS, sendCORS);
+  _server.on("/api/auth/save_data", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/otp", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/verify_otp", HTTP_OPTIONS, sendCORS);
+  _server.on("/api/ota", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/reset_password", HTTP_OPTIONS, sendCORS);
   _server.on("/api/reset-password", HTTP_OPTIONS, sendCORS);
   _server.on("/api/auth/request_grant", HTTP_OPTIONS, sendCORS);
@@ -105,9 +109,11 @@ void WebServerAPI::setupRoutes() {
     p["sKwh"] = serialized(String(snap.sessionKwh, 3));
     p["eV"] = serialized(String(snap.espCoreVolts, 2));
     p["eVin"] = serialized(String(snap.espVinVolts, 2));
-    p["eMa"] = serialized(String(snap.espMilliAmps, 0));
     p["eW"] = serialized(String(snap.espWatts, 2));
+    const MonthlyAnalytics& anP = storageDB.getAnalytics();
+    p["eWh"] = serialized(String(anP.espTotalWh + (anP.espWattSecAcc / 3600.0f), 3));
     String out;
+    out.reserve(480);
     serializeJson(p, out);
     sendJsonResponse(200, out);
   });
@@ -155,6 +161,42 @@ void WebServerAPI::setupRoutes() {
   _server.on("/api/relay/update", HTTP_POST, std::bind(&WebServerAPI::handleUpdateRelay, this));
   _server.on("/api/relay/delete", HTTP_POST, std::bind(&WebServerAPI::handleDeleteRelay, this));
   _server.on("/api/auth/login", HTTP_POST, std::bind(&WebServerAPI::handleAuthLogin, this));
+  _server.on("/api/auth/register", HTTP_POST, std::bind(&WebServerAPI::handleAuthRegister, this));
+  _server.on("/api/auth/save_data", HTTP_POST, std::bind(&WebServerAPI::handleAuthRegister, this));
+  _server.on("/api/ota", HTTP_POST,
+    [this]() {
+      if (Update.hasError()) {
+        stateManager.addSystemLog("OTA_ERR", "HTTP Wireless OTA update failed");
+        sendError(500, "Wireless OTA failed (2 long beeps)");
+        stateManager.soundOtaFailBeeps(true);
+      } else {
+        stateManager.addSystemLog("OTA_OK", "HTTP Wireless OTA firmware flashed -> Rebooting");
+        sendJsonResponse(200, "{\"success\":true,\"message\":\"OTA Firmware Updated (3 beeps OK)! Rebooting ESP8266...\"}");
+        stateManager.soundOtaOkBeeps(true);
+        delay(250);
+        ESP.restart();
+      }
+    },
+    [this]() {
+      HTTPUpload& upload = _server.upload();
+      if (upload.status == UPLOAD_FILE_START) {
+        WiFiUDP::stopAll();
+        uint32_t maxSketchSpace = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
+        if (!Update.begin(maxSketchSpace)) {
+          Update.printError(Serial);
+        }
+      } else if (upload.status == UPLOAD_FILE_WRITE) {
+        if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
+          Update.printError(Serial);
+        }
+        yield();
+      } else if (upload.status == UPLOAD_FILE_END) {
+        if (!Update.end(true)) {
+          Update.printError(Serial);
+        }
+      }
+    }
+  );
   _server.on("/api/auth/otp", HTTP_POST, [this]() {
     if (!_server.hasArg("plain")) {
       sendError(400, "Missing OTP payload");
@@ -261,8 +303,17 @@ void WebServerAPI::sendJsonResponse(int code, const String& json) {
   _server.sendHeader("Access-Control-Allow-Origin", "*");
   _server.sendHeader("Connection", "close");
   _server.sendHeader("Cache-Control", "no-store");
-  _server.sendHeader("Content-Type", "application/json");
-  _server.send(code, "application/json", json);
+  size_t totalLen = json.length();
+  _server.setContentLength(totalLen);
+  _server.send(code, "application/json", "");
+  const char* ptr = json.c_str();
+  size_t sent = 0;
+  while (sent < totalLen) {
+    size_t chunk = (totalLen - sent > 512) ? 512 : (totalLen - sent);
+    _server.sendContent(ptr + sent, chunk);
+    sent += chunk;
+    yield();
+  }
 }
 
 void WebServerAPI::sendError(int code, const String& message) {
@@ -555,8 +606,48 @@ void WebServerAPI::handlePostControl() {
     stateManager.setSundayScheduleEnabled(en);
     sendJsonResponse(200, "{\"success\":true,\"message\":\"Sunday-to-Sunday schedule updated\"}");
   }
+  else if (strcmp(action, "set_auto_schedule") == 0) {
+    if (strcmp(userRole, "admin") != 0) {
+      sendError(403, "Only Administrator can configure auto schedule.");
+      return;
+    }
+    bool en = doc["enabled"] | false;
+    int8_t day = doc["day"] | -1;
+    uint8_t hr = doc["hour"] | 22;
+    uint8_t mn = doc["minute"] | 0;
+    stateManager.setAutoSchedule(en, day, hr, mn);
+    sendJsonResponse(200, "{\"success\":true,\"message\":\"Auto-Start schedule saved on ESP8266\"}");
+  }
+  else if (strcmp(action, "test_ota_ok") == 0) {
+    stateManager.soundOtaOkBeeps(false);
+    sendJsonResponse(200, "{\"success\":true,\"message\":\"OTA OK confirmation: 3 short beeps fired\"}");
+  }
+  else if (strcmp(action, "test_ota_fail") == 0) {
+    stateManager.soundOtaFailBeeps(false);
+    sendJsonResponse(200, "{\"success\":true,\"message\":\"OTA Fail alert: 2 long beeps fired\"}");
+  }
   else {
     sendError(400, "Unknown action");
+  }
+}
+
+void WebServerAPI::handleAuthRegister() {
+  if (!_server.hasArg("plain")) {
+    sendError(400, "Missing account payload");
+    return;
+  }
+  StaticJsonDocument<320> doc;
+  deserializeJson(doc, _server.arg("plain"));
+  const char* username = doc["username"] | "";
+  const char* password = doc["password"] | "";
+  const char* role = doc["role"] | "guest_analytics";
+  const char* status = doc["status"] | "active";
+  String err;
+  if (storageDB.upsertSyncedUser(username, password, role, status, err)) {
+    stateManager.addSystemLog("USER_SAVE", (String("Saved local account: ") + username).c_str());
+    sendJsonResponse(200, "{\"success\":true,\"message\":\"Account saved to ESP8266 Flash\"}");
+  } else {
+    sendError(400, err);
   }
 }
 
