@@ -19,10 +19,23 @@ void taskCountdownTick() {
   stateManager.tickOneSecond();
 }
 
-// Task 3: Network Web Server & Wireless ArduinoOTA requests (4 ms high priority)
+static bool g_arduinoOtaActive = false;
+
+// Task 3: Network Web Server & Admin-Gated Wireless ArduinoOTA (Port 500) requests (4 ms high priority)
 void taskNetworkServer() {
   webServerAPI.handleClient();
-  ArduinoOTA.handle();
+  bool wantOta = stateManager.isOtaPort500Enabled();
+  if (wantOta && !g_arduinoOtaActive) {
+    ArduinoOTA.setPort(OTA_PORT);
+    ArduinoOTA.begin();
+    g_arduinoOtaActive = true;
+  } else if (!wantOta && g_arduinoOtaActive) {
+    ArduinoOTA.end();
+    g_arduinoOtaActive = false;
+  }
+  if (g_arduinoOtaActive) {
+    ArduinoOTA.handle();
+  }
 }
 
 // Task 4: Firebase Realtime Cloud Synchronization (100 ms loop check)
@@ -87,12 +100,13 @@ void setup() {
     }
   #endif
 
-  // 4. Start Web Server & Wireless ArduinoOTA (3 beeps = OK, 2 long beeps = FAIL)
+  // 4. Start Web Server & Admin-Controlled Wireless ArduinoOTA on Port 500 (3 beeps = OK, 2 long beeps = FAIL)
   webServerAPI.begin();
+  ArduinoOTA.setPort(OTA_PORT);
   ArduinoOTA.setHostname(OTA_HOSTNAME);
   if (strlen(OTA_PASSWORD) > 0) ArduinoOTA.setPassword(OTA_PASSWORD);
   ArduinoOTA.onStart([]() {
-    stateManager.addSystemLog("OTA", "Wireless OTA firmware update started");
+    stateManager.addSystemLog("OTA", "Wireless OTA Port 500 update started");
   });
   ArduinoOTA.onEnd([]() {
     Serial.println(F("\n[OTA] Update OK -> 3 Beeps!"));
@@ -103,7 +117,10 @@ void setup() {
     stateManager.addSystemLog("OTA_ERR", "Wireless OTA update failed");
     stateManager.soundOtaFailBeeps(true);
   });
-  ArduinoOTA.begin();
+  if (stateManager.isOtaPort500Enabled()) {
+    ArduinoOTA.begin();
+    g_arduinoOtaActive = true;
+  }
 
   // 5. Initialize Cloud Clients (Firebase + Alternate Worldwide MQTT)
   firebaseClient.begin();

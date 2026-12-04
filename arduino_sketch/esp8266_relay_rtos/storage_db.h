@@ -77,6 +77,7 @@ struct ScheduleTimeStore {
 struct SystemSettings {
   float onHours;
   float lockoutDays;
+  bool otaPort500Enabled;
 };
 
 struct PersistentState {

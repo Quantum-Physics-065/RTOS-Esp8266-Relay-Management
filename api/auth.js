@@ -79,5 +79,33 @@ module.exports = async (req, res) => {
     return res.status(200).json({ success: true, savedData: allUserData[uname] || {} });
   }
 
+  if (action === 'otp_issue') {
+    const uname = String(body.username || '').trim().toLowerCase();
+    const otpHash = String(body.otpHash || '').trim().toLowerCase();
+    const role = String(body.role || 'guest_analytics');
+    if (!uname || !otpHash) return res.status(400).json({ success: false, message: 'Missing username or otpHash' });
+    const otpStore = (await storeGet('otpStore', {})) || {};
+    otpStore[uname] = { hash: otpHash, role, expiresAt: Date.now() + 300000 };
+    const backend = await storeSet('otpStore', otpStore);
+    return res.status(200).json({ success: true, username: uname, expiresAt: otpStore[uname].expiresAt, storageBackend: backend });
+  }
+
+  if (action === 'otp_verify') {
+    const uname = String(body.username || '').trim().toLowerCase();
+    const enteredHash = String(body.otpHash || '').trim().toLowerCase();
+    if (!uname || !enteredHash) return res.status(400).json({ success: false, valid: false, message: 'Missing username or otpHash' });
+    const otpStore = (await storeGet('otpStore', {})) || {};
+    const entry = otpStore[uname];
+    if (!entry || Date.now() > Number(entry.expiresAt || 0)) {
+      return res.status(200).json({ success: false, valid: false, expired: true });
+    }
+    const valid = String(entry.hash || '').toLowerCase() === enteredHash;
+    if (valid) {
+      delete otpStore[uname];
+      await storeSet('otpStore', otpStore);
+    }
+    return res.status(200).json({ success: true, valid });
+  }
+
   return res.status(400).json({ success: false, message: 'Unsupported auth action' });
 };

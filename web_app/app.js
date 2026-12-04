@@ -154,7 +154,8 @@ const App = (() => {
       tamperAlert: false,
       mqttConnected: false,
       mqttBroker: 'broker.hivemq.com',
-      lockdownEnabled: false
+      lockdownEnabled: false,
+      otaPort500Enabled: true
     },
     autoSched: {
       enabled: false,
@@ -1186,23 +1187,56 @@ const App = (() => {
 
     // Store salted hash locally too so UI checks stay consistent
     const lowerUser = String(user.username || '').trim().toLowerCase();
-    state.espOtpHashes = { ...(state.espOtpHashes || {}), [lowerUser]: computeSaltedOtpHash(user.username, code) };
+    const otpHash = computeSaltedOtpHash(user.username, code);
+    state.espOtpHashes = { ...(state.espOtpHashes || {}), [lowerUser]: otpHash };
 
-    // 1. Try local ESP8266 Hardware (persists OTP hash + plays OTP chime + prints to Serial/Logs)
+    // Always deliver 6-digit OTP directly in Phone Notification Bar + Browser Notification + Notification Bell + ntfy
     try {
-      const controller = new AbortController();
-      const tid = setTimeout(() => controller.abort(), 2500);
-      const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/auth/otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: user.username, role: user.role, otp: code }),
-        signal: controller.signal
-      });
-      clearTimeout(tid);
-      if (res.ok) channels.push('ESP8266 Serial/Flash');
-    } catch (e) { }
+      pushNotification('🔑', `CyberRelay OTP: ${code}`, `Login OTP for ${user.username} (${user.role}): ${code} — Valid 5 min.`, true);
+      channels.push('Phone Notification');
+    } catch (e) {}
 
-    // 1b. Also sync via Worldwide Cloud MQTT so Phone A -> ESP -> Phone B shares the same OTP hash
+    // 1. Try local ESP8266 Hardware ONLY when in local AP mode (never block Cloud login on Local AP!)
+    if (state.connectionMode === 'local') {
+      try {
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 2000);
+        const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/auth/otp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: user.username, role: user.role, otp: code }),
+          signal: controller.signal
+        });
+        clearTimeout(tid);
+        if (res.ok) channels.push('ESP8266 Serial/Flash');
+      } catch (e) { }
+    } else {
+      // 1a. Cloud Firebase RTDB OTP Hash sync (works remotely with zero AP connection!)
+      if (state.firebaseHost && navigator.onLine !== false) {
+        try {
+          const authQ = state.firebaseAuth ? `?auth=${encodeURIComponent(state.firebaseAuth)}` : '';
+          fetch(`https://${state.firebaseHost}/esp8266_relay/otp_hashes/${encodeURIComponent(lowerUser)}.json${authQ}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ hash: otpHash, expiresAt: Date.now() + 300000, role: user.role })
+          }).catch(() => {});
+          channels.push('Firebase Cloud');
+        } catch (e) {}
+      }
+      // 1b. Vercel Cloud OTP Hash sync
+      if (state.vercelUrl && navigator.onLine !== false) {
+        try {
+          fetch(`${state.vercelUrl.replace(/\/+$/, '')}/api/auth`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'otp_issue', username: user.username, role: user.role, otpHash })
+          }).catch(() => {});
+          channels.push('Vercel Cloud');
+        } catch (e) {}
+      }
+    }
+
+    // 1c. Also sync via Worldwide Cloud MQTT if socket open
     if (mqttState.ws && mqttState.ws.readyState === WebSocket.OPEN && mqttState.connected) {
       if (mqttPublishCommand('ISSUE_OTP', {
         targetUser: user.username,
@@ -1214,20 +1248,9 @@ const App = (() => {
       }
     }
 
-    // 2. Try ntfy Push channel so admin phone receives OTP remotely
-    if (state.ntfyTopic) {
-      try {
-        fetch(`https://ntfy.sh/${encodeURIComponent(state.ntfyTopic)}`, {
-          method: 'POST',
-          headers: {
-            'Title': `Cyber-Relay OTP: ${code}`,
-            'Priority': 'high',
-            'Tags': 'key,lock'
-          },
-          body: `Login OTP for ${user.username} (${user.role}): ${code} — Valid 5 minutes.`
-        }).catch(() => {});
-        channels.push(`Push (${state.ntfyTopic})`);
-      } catch (e) { }
+    // 2. Also track ntfy Push channel in summary if configured (pushNotification already dispatches ntfy.sh!)
+    if (state.ntfyTopic && !channels.some(c => c.includes('ntfy'))) {
+      channels.push(`Push (${state.ntfyTopic})`);
     }
 
     const otpTestSummary = {
@@ -1243,8 +1266,8 @@ const App = (() => {
     logConsole('OTP', `[TEST OTP] user=${user.username} role=${user.role} otp=${code} mode=${state.connectionMode}`);
     if (infoEl) {
       infoEl.textContent = channels.length > 0
-        ? `Dispatched via ${channels.join(' + ')}. Check Admin phone notification, Console, or ESP8266 Logs.`
-        : `Offline mode: ESP unreachable. OTP printed to Console — or click "Admin Recovery OTP" below.`;
+        ? `OTP sent via ${channels.join(' + ')}. Check your Phone Notification bar — Local AP NOT required.`
+        : `Offline mode: Click "Show OTP Code" below or check Console.`;
     }
   }
 
@@ -1267,8 +1290,21 @@ const App = (() => {
       }
     } catch (e) {}
 
-    // If no local Admin OTP yet, quickly probe ESP status so Phone B sees Admin's OTP hash without overwriting it
+    // Check if an Admin already issued an OTP over Cloud Firebase RTDB before generating a new one
     let espHashActive = !!(state.espOtpHashes && state.espOtpHashes[lowerUser]);
+    if (!code && !espHashActive && state.connectionMode === 'cloud' && state.firebaseHost && navigator.onLine !== false) {
+      try {
+        const authQ = state.firebaseAuth ? `?auth=${encodeURIComponent(state.firebaseAuth)}` : '';
+        const res = await fetch(`https://${state.firebaseHost}/esp8266_relay/otp_hashes/${encodeURIComponent(lowerUser)}.json${authQ}`);
+        if (res && res.ok) {
+          const fbOtp = await res.json();
+          if (fbOtp && fbOtp.hash && Number(fbOtp.expiresAt || 0) > Date.now()) {
+            state.espOtpHashes = { ...(state.espOtpHashes || {}), [lowerUser]: fbOtp.hash };
+            espHashActive = true;
+          }
+        }
+      } catch (e) {}
+    }
     if (!code && !espHashActive && state.connectionMode === 'local') {
       try {
         const snap = await tryFetchEspHost(state.espHost || 'http://192.168.4.1', 1000);
@@ -1310,15 +1346,15 @@ const App = (() => {
       setTimeout(() => inputEl.focus(), 120);
     }
     if (countEl) countEl.textContent = '300s';
-    // Non-admin users MUST get the 6-digit OTP from Admin (push / Admin OTP Desk) and enter it back!
-    if (hintBtn) hintBtn.style.display = (user.role === 'admin') ? 'inline-block' : 'none';
+    // Show quick code button whenever code was dispatched to this phone (Admin or Cloud phone notification fallback)
+    if (hintBtn) hintBtn.style.display = (user.role === 'admin' || !!code) ? 'inline-block' : 'none';
     if (infoEl) {
       if (espHashActive && !code) {
-        infoEl.textContent = `Active OTP already issued by Admin for ${user.username} on ESP8266. Enter the 6-digit code from Admin Yash_Gajjar.`;
+        infoEl.textContent = `Active Cloud/ESP OTP issued by Admin for ${user.username}. Enter the 6-digit code from Admin notification.`;
       } else {
-        infoEl.textContent = user.role === 'admin'
-          ? 'Admin verification OTP dispatched to ntfy.sh Push & ESP8266 Serial/Logs.'
-          : `OTP sent to Admin (Yash_Gajjar) & Admin OTP Desk. Get the 6-digit OTP from Admin and enter it below.`;
+        infoEl.textContent = state.connectionMode === 'cloud'
+          ? `Cloud OTP pushed to Phone Notification & Cloud Sync for ${user.username} (No Local AP needed).`
+          : `OTP sent via Phone Notification & ESP8266 Serial/Logs for ${user.username}.`;
       }
     }
     if (modal) modal.classList.remove('hidden');
@@ -1387,6 +1423,36 @@ const App = (() => {
       const enteredHash = computeSaltedOtpHash(targetUser.username, entered);
       if (enteredHash === String(state.espOtpHashes[lowerUser]).toLowerCase()) {
         verified = true;
+      }
+    }
+
+    // 3b. Cloud Firebase RTDB + Vercel OTP verification (zero Local AP dependency!)
+    if (!verified && state.connectionMode === 'cloud') {
+      const enteredHash = computeSaltedOtpHash(targetUser.username, entered);
+      if (state.firebaseHost && navigator.onLine !== false) {
+        try {
+          const authQ = state.firebaseAuth ? `?auth=${encodeURIComponent(state.firebaseAuth)}` : '';
+          const r = await fetch(`https://${state.firebaseHost}/esp8266_relay/otp_hashes/${encodeURIComponent(lowerUser)}.json${authQ}`);
+          if (r && r.ok) {
+            const fbOtp = await r.json();
+            if (fbOtp && fbOtp.hash && Number(fbOtp.expiresAt || 0) > Date.now() && String(fbOtp.hash).toLowerCase() === enteredHash) {
+              verified = true;
+            }
+          }
+        } catch (e) {}
+      }
+      if (!verified && state.vercelUrl && navigator.onLine !== false) {
+        try {
+          const vr = await fetch(`${state.vercelUrl.replace(/\/+$/, '')}/api/auth`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'otp_verify', username: targetUser.username, otpHash: enteredHash })
+          });
+          if (vr && vr.ok) {
+            const vdata = await vr.json();
+            if (vdata && vdata.valid === true) verified = true;
+          }
+        } catch (e) {}
       }
     }
 
@@ -1464,6 +1530,7 @@ const App = (() => {
       state.espHandshakeAck = false;
       state.espHandshakeMode = '';
       state.lastAckMs = 0;
+      state._extraExpiredAtMs = 0;
       toast('Logged out successfully', 'info');
       showLoginView();
     }
@@ -1773,6 +1840,10 @@ const App = (() => {
           };
         }
 
+        if (p.ota500 !== undefined) {
+          state.system.otaPort500Enabled = (p.ota500 === true);
+          if (typeof updateOtaPort500Ui === 'function') updateOtaPort500Ui();
+        }
         const r0 = getSelectedRelay();
         if (r0 && r0.id === 1) {
           r0.mode = state.system.mode;
@@ -2848,7 +2919,8 @@ const App = (() => {
         state.extraBank.totalSec = 0;
         state.extraBank.offlineCached = false;
         try { localStorage.removeItem('cyberrelay_extra_bank'); } catch (e) {}
-      } else if (!(expiredRecently && nextMode !== 'RELAY_ON') && !isStalePacket) {
+      } else if ((nextExtraRem > 30 || !(expiredRecently && nextMode !== 'RELAY_ON')) && !isStalePacket) {
+        if (nextExtraRem > 30) state._extraExpiredAtMs = 0;
         if (forceSnap || state.system.mode !== 'RELAY_ON' || state.extraBank.remainingSec === 0 || Math.abs(nextExtraRem - state.extraBank.remainingSec) >= 2) {
           state.extraBank.remainingSec = nextExtraRem;
         }
@@ -2930,6 +3002,10 @@ const App = (() => {
     }
 
     state.system.lockdownEnabled = data.lockdownEnabled === true;
+    if (data.otaPort500Enabled !== undefined) {
+      state.system.otaPort500Enabled = (data.otaPort500Enabled === true);
+    }
+    if (typeof updateOtaPort500Ui === 'function') updateOtaPort500Ui();
     const lockNote = document.getElementById('lockoutStatusNote');
     if (lockNote) {
       lockNote.textContent = state.system.lockdownEnabled
@@ -3504,11 +3580,11 @@ const App = (() => {
     }
 
     const hasExtraBank = !!(state.extraBank && (state.extraBank.remainingSec || 0) > 0);
+    if (hasExtraBank) {
+      await startExtraTimeBank();
+      return;
+    }
     if (r.mode === 'LOCKOUT') {
-      if (hasExtraBank) {
-        await startExtraTimeBank();
-        return;
-      }
       vibrate(120);
       const remStr = formatDuration(r.lockoutRemainingSec || state.system.lockoutRemainingSec || 0);
       const hint = state.currentUser.role === 'admin'
@@ -4356,11 +4432,51 @@ const App = (() => {
     }
   }
 
+  function updateOtaPort500Ui() {
+    const enabled = state.system.otaPort500Enabled !== false;
+    const isAdmin = !!(state.currentUser && state.currentUser.role === 'admin');
+    const adminSec = document.getElementById('adminOtaPortSection');
+    if (adminSec) adminSec.style.display = isAdmin ? 'block' : 'none';
+    const settingsAdminRow = document.getElementById('settingsOtaAdminToggle');
+    if (settingsAdminRow) settingsAdminRow.style.display = isAdmin ? 'flex' : 'none';
+
+    const b1 = document.getElementById('adminOtaPortBadge');
+    const b2 = document.getElementById('otaPort500Badge');
+    [b1, b2].forEach(el => {
+      if (!el) return;
+      el.textContent = enabled ? 'PORT 500 ENABLED' : 'PORT 500 DISABLED';
+      el.className = 'state-badge ' + (enabled ? 'badge-active' : 'badge-off');
+    });
+    const btnUp = document.getElementById('btnUploadOta');
+    if (btnUp) btnUp.disabled = !enabled;
+  }
+
+  async function setOtaPort500(enableFlag) {
+    if (!state.currentUser || state.currentUser.role !== 'admin') {
+      toast('Admin access (Yash_Gajjar) required to change OTA Port 500', 'error');
+      return;
+    }
+    const want = !!enableFlag;
+    state.system.otaPort500Enabled = want;
+    updateOtaPort500Ui();
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand('SET_OTA_PORT_500', { enabled: want });
+      toast(`OTA Port 500 ${want ? 'ENABLED' : 'DISABLED'} via Cloud`, want ? 'success' : 'warning');
+    } else {
+      await sendLocalEspCommand('set_ota_port', { enabled: want });
+      toast(`OTA Port 500 ${want ? 'ENABLED' : 'DISABLED'} on ESP8266 Flash`, want ? 'success' : 'warning');
+    }
+  }
+
   async function uploadOtaFirmware() {
     const fileEl = document.getElementById('otaBinFile');
     const statusEl = document.getElementById('otaStatusText');
     const btn = document.getElementById('btnUploadOta');
     const file = fileEl && fileEl.files && fileEl.files[0];
+    if (!state.system.otaPort500Enabled) {
+      toast('OTA Port 500 is disabled! Admin must enable Port 500 first.', 'error');
+      return;
+    }
     if (!file) {
       toast('Please choose a compiled .bin firmware file first', 'error');
       return;
@@ -4370,14 +4486,25 @@ const App = (() => {
       return;
     }
     if (btn) btn.disabled = true;
-    if (statusEl) statusEl.textContent = `Uploading ${file.name} (${Math.round(file.size / 1024)} KB)...`;
+    const baseHost = state.espHost.replace(/\/+$/, '');
+    const port500Url = (() => {
+      try {
+        const u = new URL(baseHost);
+        return `${u.protocol}//${u.hostname}:500/api/ota`;
+      } catch (e) {
+        return `${baseHost}/api/ota`;
+      }
+    })();
+    if (statusEl) statusEl.textContent = `Uploading ${file.name} (${Math.round(file.size / 1024)} KB) to Port 500...`;
     try {
       const fd = new FormData();
       fd.append('firmware', file, file.name);
-      const res = await fetch(`${state.espHost.replace(/\/+$/, '')}/api/ota`, {
-        method: 'POST',
-        body: fd
-      });
+      let res = null;
+      try {
+        res = await fetch(port500Url, { method: 'POST', body: fd });
+      } catch (e500) {
+        res = await fetch(`${baseHost}/api/ota`, { method: 'POST', body: fd });
+      }
       if (res.ok) {
         if (statusEl) statusEl.textContent = 'OTA Flash OK! ESP8266 playing 3 crisp beeps and rebooting...';
         toast('OTA Firmware Flashed OK! (3 Beeps)', 'success');
@@ -4390,7 +4517,7 @@ const App = (() => {
       if (statusEl) statusEl.textContent = `OTA Error: ${e.message}`;
       toast('OTA Upload Failed: ' + e.message, 'error');
     } finally {
-      if (btn) btn.disabled = false;
+      if (btn) btn.disabled = !state.system.otaPort500Enabled;
     }
   }
 
@@ -4713,7 +4840,8 @@ const App = (() => {
       barEl.style.width = `${pct.toFixed(1)}%`;
     }
     if (btnStart) {
-      btnStart.style.display = isRunningExtra ? 'none' : 'inline-flex';
+      // Keep single clean primary Start button above (no duplicate 2nd green button in Extra Bank card)
+      btnStart.style.display = 'none';
       btnStart.disabled = (role === 'guest_analytics');
     }
     if (btnPause) {
@@ -5204,6 +5332,7 @@ const App = (() => {
 
     if (cntEl) cntEl.textContent = `${state.users.length} Enrolled`;
     if (otpCard) otpCard.style.display = isAdmin ? 'block' : 'none';
+    updateOtaPort500Ui();
     const nonAdminNote = document.getElementById('otpDeskNonAdminNote');
     if (nonAdminNote) nonAdminNote.style.display = isAdmin ? 'none' : 'block';
     const actUserEl = document.getElementById('otpViewActiveUser');
@@ -5605,7 +5734,15 @@ const App = (() => {
     const ackOk = isEspAckReady();
     applyAckUiGate(ackOk);
 
+    // Keep one clean primary Start/Stop button instead of 3 redundant green Start buttons
+    const hideSecondaryStartButtons = () => {
+      if (btnVirtual) btnVirtual.style.display = 'none';
+      if (btnToggle) btnToggle.style.display = 'none';
+      if (btnTrigger) btnTrigger.style.display = 'inline-flex';
+    };
+
     if (!ackOk) {
+      hideSecondaryStartButtons();
       if (btnVirtual) {
         btnVirtual.disabled = true;
         btnVirtual.className = 'glass-button btn-secondary ack-locked-hint';
@@ -5638,9 +5775,11 @@ const App = (() => {
     const isRelayOn = r.relayActive || r.mode === 'RELAY_ON';
     const isLockout = r.mode === 'LOCKOUT';
     const hasExtraBank = (state.extraBank && (state.extraBank.remainingSec || 0) > 0);
+    const simpleMode = isRelayOn || hasExtraBank || (role !== 'admin');
 
-    // Virtual D2 Touch Option 2 Fallback Button (Req 4)
+    // Keep Virtual D2 & Direct Toggle hidden in Extra Time / Non-Admin / Running states so only ONE clear button renders
     if (btnVirtual) {
+      btnVirtual.style.display = (!simpleMode && role === 'admin' && !isLockout) ? 'inline-flex' : 'none';
       if (role === 'guest_analytics') {
         btnVirtual.disabled = true;
         btnVirtual.className = 'glass-button btn-locked';
@@ -5651,76 +5790,76 @@ const App = (() => {
         if (virtualText) virtualText.textContent = '👆 Tap App Touch -> Turn OFF';
       } else if (isLockout && hasExtraBank) {
         btnVirtual.disabled = false;
-        btnVirtual.className = 'glass-button btn-green-start';
-        if (virtualText) virtualText.textContent = '👆 App Touch: Start Banked Extra Time';
+        btnVirtual.className = 'glass-button btn-secondary';
+        if (virtualText) virtualText.textContent = '👆 App Touch (D2 Fallback)';
       } else if (isLockout) {
         btnVirtual.disabled = false;
         btnVirtual.className = 'glass-button btn-cooldown-info';
-        if (virtualText) virtualText.textContent = '🔵 Cooldown Active (Tap for Status)';
+        if (virtualText) virtualText.textContent = '🔵 Cooldown Active';
       } else {
         btnVirtual.disabled = false;
-        btnVirtual.className = 'glass-button btn-green-start';
-        if (virtualText) virtualText.textContent = `👆 App Start (D2 Touch Fallback)`;
+        btnVirtual.className = 'glass-button btn-secondary';
+        if (virtualText) virtualText.textContent = `👆 Hardware D2 Fallback`;
       }
     }
 
-    // Primary Charging Button
+    // Single Primary Start / Stop Button
     if (btnTrigger) {
+      btnTrigger.style.display = 'inline-flex';
       if (role === 'guest_analytics') {
         btnTrigger.disabled = true;
         btnTrigger.className = 'glass-button btn-accent btn-locked';
         if (trgText) trgText.textContent = 'Controls Disabled (Guest Mode)';
       } else if (isRelayOn) {
-        // Relay OFF Timer running: button allows emergency / touch cutoff
         btnTrigger.disabled = false;
         btnTrigger.className = 'glass-button btn-danger';
-        if (trgText) trgText.textContent = '🛑 TURN OFF RELAY (Touch D2 / Click)';
-      } else if (isLockout && hasExtraBank) {
+        if (trgText) trgText.textContent = '🛑 TURN OFF RELAY';
+      } else if (hasExtraBank) {
         btnTrigger.disabled = false;
         btnTrigger.className = 'glass-button btn-green-start';
-        if (trgText) trgText.textContent = '⚡ Start Extra Time Bank';
+        if (trgText) trgText.textContent = '⚡ Start Extra Time';
       } else if (isLockout) {
         btnTrigger.disabled = false;
         btnTrigger.className = 'glass-button btn-cooldown-info';
-        if (trgText) trgText.textContent = '🔵 Cooldown Timer Active (Sunday Unlock)';
-      } else if (role === 'guarded_operator') {
-        btnTrigger.disabled = false;
-        btnTrigger.className = 'glass-button btn-green-start';
-        if (trgText) trgText.textContent = '⚡ Start Relay Cycle Now';
+        if (trgText) trgText.textContent = '🔵 Cooldown Timer Active';
       } else {
-        // Cooldown finished: Start button turns VIBRANT GREEN!
         btnTrigger.disabled = false;
         btnTrigger.className = 'glass-button btn-green-start';
-        if (trgText) trgText.textContent = `⚡ START RELAY (${(r.onHours || 7.0).toFixed(0)} HOURS)`;
+        if (trgText) trgText.textContent = (role === 'admin')
+          ? `⚡ START RELAY (${(r.onHours || 7.0).toFixed(0)} HOURS)`
+          : '⚡ Start Relay';
       }
     }
 
     if (btnCancel) {
+      btnCancel.style.display = (role === 'admin' && isRelayOn) ? 'inline-flex' : 'none';
       btnCancel.className = 'glass-button btn-danger';
       btnCancel.disabled = (role === 'guest_analytics') || !isRelayOn;
     }
 
     if (btnReset) {
+      btnReset.style.display = (role === 'admin' && isLockout) ? 'inline-flex' : 'none';
       btnReset.disabled = (role !== 'admin') || !isLockout;
-      btnReset.className = (role === 'admin' && isLockout) ? 'glass-button btn-warning' : 'glass-button btn-warning';
+      btnReset.className = 'glass-button btn-warning';
       btnReset.title = isLockout ? "Admin: Skip Days Cooldown" : "Lockout not active";
     }
 
     if (btnToggle && toggleText) {
+      btnToggle.style.display = (!simpleMode && role === 'admin' && isLockout) ? 'inline-flex' : 'none';
       if (isRelayOn) {
         btnToggle.className = 'glass-button btn-power-toggle is-active btn-danger';
         toggleText.textContent = '🛑 Turn Relay OFF';
         btnToggle.disabled = (role === 'guest_analytics');
-      } else if (isLockout && hasExtraBank) {
-        btnToggle.className = 'glass-button btn-power-toggle btn-green-start';
-        toggleText.textContent = '⚡ Start Extra Time Bank';
+      } else if (hasExtraBank) {
+        btnToggle.className = 'glass-button btn-power-toggle btn-secondary';
+        toggleText.textContent = '⚡ Start Extra Time';
         btnToggle.disabled = (role === 'guest_analytics');
       } else if (isLockout) {
         btnToggle.className = (role === 'admin') ? 'glass-button btn-power-toggle btn-warning' : 'glass-button btn-power-toggle btn-cooldown-info';
-        toggleText.textContent = (role === 'admin') ? '🔓 Cooldown Active (Tap to Bypass)' : '🔵 Locked (Sunday Cooldown)';
+        toggleText.textContent = (role === 'admin') ? '🔓 Cooldown Active (Tap to Bypass)' : '🔵 Locked';
         btnToggle.disabled = (role === 'guest_analytics');
       } else {
-        btnToggle.className = 'glass-button btn-power-toggle btn-green-start';
+        btnToggle.className = 'glass-button btn-power-toggle btn-secondary';
         toggleText.textContent = `⚡ Start Relay (${(r.onHours || 7.0).toFixed(0)}h)`;
         btnToggle.disabled = (role === 'guest_analytics');
       }
@@ -5917,6 +6056,7 @@ const App = (() => {
     testLocalConnection,
     testVercelConnection,
     uploadOtaFirmware,
+    setOtaPort500,
     testOtaBeeps,
     saveCustomWidgetStudio,
     pinAndroidWidget,
@@ -5979,4 +6119,9 @@ const App = (() => {
 // Start App when DOM is loaded
 window.addEventListener('DOMContentLoaded', () => {
   App.init();
+  try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location && window.location.protocol && window.location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  } catch (e) {}
 });

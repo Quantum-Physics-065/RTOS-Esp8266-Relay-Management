@@ -1,0 +1,54 @@
+name: CyberRelay
+options:
+  bundleIdPrefix: com.cyberrelay
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  CyberRelay:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: CyberRelayApp
+        excludes:
+          - "web/**"
+          - "Info.plist"
+          - "*.entitlements"
+    resources:
+      - path: CyberRelayApp/web
+        type: folder
+    entitlements:
+      path: CyberRelayApp/CyberRelay.entitlements
+    info:
+      path: CyberRelayApp/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cyberrelay.app
+        MARKETING_VERSION: "3.2.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_BITCODE: NO
+    dependencies:
+      - target: CyberRelayWidgetExtension
+        embed: true
+
+  CyberRelayWidgetExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: CyberRelayWidgetExtension
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+    entitlements:
+      path: CyberRelayWidgetExtension/CyberRelayWidget.entitlements
+    info:
+      path: CyberRelayWidgetExtension/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cyberrelay.app.widget
+        MARKETING_VERSION: "3.2.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"

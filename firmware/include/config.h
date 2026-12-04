@@ -56,6 +56,8 @@
 
 #define OTA_HOSTNAME              "CyberRelay-ESP8266"
 #define OTA_PASSWORD              ""       // Optional password for ArduinoOTA wireless flashing
+#define OTA_PORT                  500      // Dedicated Admin-Controlled OTA Port (ArduinoOTA + HTTP :500)
+#define OTA_PORT_500_DEFAULT      true     // Default state persisted in Flash (/settings.json)
 
 #define SIREN_DURATION_MS         10000    // 10 seconds alarm if disabled D2 touch pressed in lockdown
 #define PERSIST_INTERVAL_MS       30000    // Commit state to Flash every 30s

@@ -10,7 +10,7 @@
 WebServerAPI webServerAPI;
 const byte DNS_PORT = 53;
 
-WebServerAPI::WebServerAPI() : _server(HTTP_SERVER_PORT) {}
+WebServerAPI::WebServerAPI() : _server(HTTP_SERVER_PORT), _otaServer(OTA_PORT), _otaServerRunning(false) {}
 
 void WebServerAPI::begin() {
   IPAddress apIP = WiFi.softAPIP();
@@ -19,12 +19,32 @@ void WebServerAPI::begin() {
 
   setupRoutes();
   _server.begin();
+  setOtaServerEnabled(stateManager.isOtaPort500Enabled());
   Serial.printf("[WEB] Web Server listening on http://%s\n", apIP.toString().c_str());
+}
+
+void WebServerAPI::setOtaServerEnabled(bool enabled) {
+  if (enabled && !_otaServerRunning) {
+    _otaServer.begin();
+    _otaServerRunning = true;
+    Serial.printf("[OTA] HTTP OTA Port %d ENABLED by Admin\n", OTA_PORT);
+  } else if (!enabled && _otaServerRunning) {
+    _otaServer.stop();
+    _otaServerRunning = false;
+    Serial.printf("[OTA] HTTP OTA Port %d DISABLED by Admin\n", OTA_PORT);
+  }
 }
 
 void WebServerAPI::handleClient() {
   // _dnsServer.processNextRequest(); // DISABLED: Captive DNS redirect disabled
   _server.handleClient();
+  bool wantOta = stateManager.isOtaPort500Enabled();
+  if (wantOta != _otaServerRunning) {
+    setOtaServerEnabled(wantOta);
+  }
+  if (_otaServerRunning) {
+    _otaServer.handleClient();
+  }
 }
 
 void WebServerAPI::setupRoutes() {
@@ -112,6 +132,7 @@ void WebServerAPI::setupRoutes() {
     p["eW"] = serialized(String(snap.espWatts, 2));
     const MonthlyAnalytics& anP = storageDB.getAnalytics();
     p["eWh"] = serialized(String(anP.espTotalWh + (anP.espWattSecAcc / 3600.0f), 3));
+    p["ota500"] = stateManager.isOtaPort500Enabled();
     String out;
     out.reserve(480);
     serializeJson(p, out);
@@ -163,39 +184,69 @@ void WebServerAPI::setupRoutes() {
   _server.on("/api/auth/login", HTTP_POST, std::bind(&WebServerAPI::handleAuthLogin, this));
   _server.on("/api/auth/register", HTTP_POST, std::bind(&WebServerAPI::handleAuthRegister, this));
   _server.on("/api/auth/save_data", HTTP_POST, std::bind(&WebServerAPI::handleAuthRegister, this));
-  _server.on("/api/ota", HTTP_POST,
-    [this]() {
-      if (Update.hasError()) {
-        stateManager.addSystemLog("OTA_ERR", "HTTP Wireless OTA update failed");
-        sendError(500, "Wireless OTA failed (2 long beeps)");
-        stateManager.soundOtaFailBeeps(true);
-      } else {
-        stateManager.addSystemLog("OTA_OK", "HTTP Wireless OTA firmware flashed -> Rebooting");
-        sendJsonResponse(200, "{\"success\":true,\"message\":\"OTA Firmware Updated (3 beeps OK)! Rebooting ESP8266...\"}");
-        stateManager.soundOtaOkBeeps(true);
-        delay(250);
-        ESP.restart();
+  auto handleOtaFinish = [this](ESP8266WebServer& srv) {
+    srv.sendHeader("Access-Control-Allow-Origin", "*");
+    if (!stateManager.isOtaPort500Enabled()) {
+      stateManager.soundOtaFailBeeps(false);
+      srv.send(403, "application/json", "{\"success\":false,\"message\":\"OTA Port 500 is disabled by Admin\"}");
+      return;
+    }
+    if (Update.hasError()) {
+      stateManager.addSystemLog("OTA_ERR", "HTTP Wireless OTA update failed");
+      srv.send(500, "application/json", "{\"error\":\"Wireless OTA failed (2 long beeps)\"}");
+      stateManager.soundOtaFailBeeps(true);
+    } else {
+      stateManager.addSystemLog("OTA_OK", "HTTP Wireless OTA firmware flashed -> Rebooting");
+      srv.send(200, "application/json", "{\"success\":true,\"message\":\"OTA Firmware Updated (3 beeps OK)! Rebooting ESP8266...\"}");
+      stateManager.soundOtaOkBeeps(true);
+      delay(250);
+      ESP.restart();
+    }
+  };
+  auto handleOtaUpload = [](ESP8266WebServer& srv) {
+    HTTPUpload& upload = srv.upload();
+    if (!stateManager.isOtaPort500Enabled()) return;
+    if (upload.status == UPLOAD_FILE_START) {
+      WiFiUDP::stopAll();
+      uint32_t maxSketchSpace = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
+      if (!Update.begin(maxSketchSpace)) {
+        Update.printError(Serial);
       }
-    },
-    [this]() {
-      HTTPUpload& upload = _server.upload();
-      if (upload.status == UPLOAD_FILE_START) {
-        WiFiUDP::stopAll();
-        uint32_t maxSketchSpace = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
-        if (!Update.begin(maxSketchSpace)) {
-          Update.printError(Serial);
-        }
-      } else if (upload.status == UPLOAD_FILE_WRITE) {
-        if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
-          Update.printError(Serial);
-        }
-        yield();
-      } else if (upload.status == UPLOAD_FILE_END) {
-        if (!Update.end(true)) {
-          Update.printError(Serial);
-        }
+    } else if (upload.status == UPLOAD_FILE_WRITE) {
+      if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
+        Update.printError(Serial);
+      }
+      yield();
+    } else if (upload.status == UPLOAD_FILE_END) {
+      if (!Update.end(true)) {
+        Update.printError(Serial);
       }
     }
+  };
+
+  _server.on("/api/ota", HTTP_POST,
+    [this, handleOtaFinish]() { handleOtaFinish(_server); },
+    [this, handleOtaUpload]() { handleOtaUpload(_server); }
+  );
+
+  // Dedicated Port 500 OTA Web Server routes (enabled/disabled dynamically by Admin)
+  _otaServer.on("/api/ota", HTTP_OPTIONS, sendCORS);
+  _otaServer.on("/update", HTTP_OPTIONS, sendCORS);
+  _otaServer.on("/", HTTP_GET, [this]() {
+    _otaServer.send(200, "text/html",
+      "<html><body style='font-family:sans-serif;background:#08090c;color:#fff;padding:24px'>"
+      "<h2>CyberRelay RTOS Port 500 OTA</h2>"
+      "<form method='POST' action='/update' enctype='multipart/form-data'>"
+      "<input type='file' name='firmware' accept='.bin' required> "
+      "<button type='submit'>Flash Firmware (.bin)</button></form></body></html>");
+  });
+  _otaServer.on("/update", HTTP_POST,
+    [this, handleOtaFinish]() { handleOtaFinish(_otaServer); },
+    [this, handleOtaUpload]() { handleOtaUpload(_otaServer); }
+  );
+  _otaServer.on("/api/ota", HTTP_POST,
+    [this, handleOtaFinish]() { handleOtaFinish(_otaServer); },
+    [this, handleOtaUpload]() { handleOtaUpload(_otaServer); }
   );
   _server.on("/api/auth/otp", HTTP_POST, [this]() {
     if (!_server.hasArg("plain")) {
@@ -625,6 +676,17 @@ void WebServerAPI::handlePostControl() {
   else if (strcmp(action, "test_ota_fail") == 0) {
     stateManager.soundOtaFailBeeps(false);
     sendJsonResponse(200, "{\"success\":true,\"message\":\"OTA Fail alert: 2 long beeps fired\"}");
+  }
+  else if (strcmp(action, "set_ota_port") == 0) {
+    if (strcmp(userRole, "admin") != 0) {
+      sendError(403, "Only Administrator can enable or disable OTA Port 500.");
+      return;
+    }
+    bool en = doc["enabled"] | true;
+    stateManager.setOtaPort500Enabled(en);
+    webServerAPI.setOtaServerEnabled(en);
+    sendJsonResponse(200, en ? "{\"success\":true,\"otaPort500Enabled\":true,\"message\":\"OTA Port 500 ENABLED\"}"
+                             : "{\"success\":true,\"otaPort500Enabled\":false,\"message\":\"OTA Port 500 DISABLED\"}");
   }
   else {
     sendError(400, "Unknown action");

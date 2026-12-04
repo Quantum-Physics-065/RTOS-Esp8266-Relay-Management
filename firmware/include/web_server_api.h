@@ -9,10 +9,13 @@ public:
   WebServerAPI();
   void begin();
   void handleClient();
+  void setOtaServerEnabled(bool enabled);
 
 private:
   ESP8266WebServer _server;
+  ESP8266WebServer _otaServer;
   DNSServer _dnsServer;
+  bool _otaServerRunning;
 
   void setupRoutes();
   void sendJsonResponse(int code, const String& json);

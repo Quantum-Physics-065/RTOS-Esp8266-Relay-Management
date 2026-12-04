@@ -1,0 +1,2506 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#08090c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CyberRelay">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>CYBER-RELAY RTOS // Smart IoT &amp; Firebase Control</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <!-- Ambient background glow elements -->
+  <div class="ambient-glow glow-1"></div>
+  <div class="ambient-glow glow-2"></div>
+  <div class="ambient-glow glow-3"></div>
+
+  <!-- Moving 3-Orb Liquid Glass Layer (Active in Apple Liquid Glass & Multi-Themes) -->
+  <div class="liquid-orbs-layer" aria-hidden="true">
+    <div class="liquid-orb liquid-orb-1"></div>
+    <div class="liquid-orb liquid-orb-2"></div>
+    <div class="liquid-orb liquid-orb-3"></div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 1. FULL-SCREEN LOGIN & SIGN-IN PORTAL (First Screen for Authentication)    -->
+  <!-- ========================================================================= -->
+  <div id="loginSection" class="auth-wrapper">
+    <div class="auth-card glass-card">
+
+      <!-- Brand & Header (Unique Luxury Hex-Infinity Bolt Logo, Req 1) -->
+      <div class="auth-brand">
+        <div class="auth-logo-badge ev-obsidian-logo">
+          <svg viewBox="0 0 64 64" fill="none">
+            <defs>
+              <linearGradient id="hexBoltGrad1" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#00f5a0" />
+                <stop offset="100%" stop-color="#00d9f5" />
+              </linearGradient>
+            </defs>
+            <path d="M32 6L54 19v26L32 58L10 45V19z" stroke="url(#hexBoltGrad1)" stroke-width="3.2"
+              fill="rgba(0,245,160,0.06)" />
+            <path
+              d="M18 32c0-5 4-8.5 8.5-8.5 4.8 0 7.5 4.2 11 8.5s6.2 8.5 11 8.5c4.5 0 8.5-3.5 8.5-8.5s-4-8.5-8.5-8.5c-4.8 0-7.5 4.2-11 8.5s-6.2 8.5-11 8.5C22 40.5 18 37 18 32z"
+              stroke="url(#hexBoltGrad1)" stroke-width="3.4" stroke-linecap="round" />
+            <path d="M36 14L27 32h7l-4 17 11-19h-7z" fill="url(#hexBoltGrad1)" stroke="#0f172a" stroke-width="1.4"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+        <h1 class="auth-title">CYBER-RELAY <span class="badge-rtos">EV RTOS</span></h1>
+        <p class="auth-subtitle">Smart EV Energy &amp; Worldwide Cloud Portal</p>
+      </div>
+
+      <!-- Network Mode & Theme Quick Switcher -->
+      <div class="auth-conn-bar" style="flex-wrap: wrap; gap: 8px;">
+        <span class="auth-bar-label">Network:</span>
+        <div class="conn-mode-switcher compact">
+          <button id="authBtnLocal" class="mode-btn active" type="button" onclick="App.setConnectionMode('local')"><span
+              class="mode-dot"></span>AP</button>
+          <button id="authBtnCloud" class="mode-btn" type="button" onclick="App.setConnectionMode('cloud')"><span
+              class="mode-dot"></span>Cloud</button>
+        </div>
+        <select id="loginThemeSelect" class="custom-select theme-mini-select" onchange="App.setTheme(this.value)"
+          title="Select App Theme">
+          <option value="default">Dark (Obsidian Default)</option>
+          <option value="light">White (Light Mode)</option>
+          <option value="liquid-glass">Full Transparent Glass</option>
+          <option value="ola-neon">Ola EV Hyper-Mint</option>
+          <option value="midnight-violet">Midnight Prism</option>
+          <option value="hacker">Hacker Terminal (Matrix)</option>
+        </select>
+        <button id="authThemeQuickBtn" type="button" class="btn-dark-white-toggle" onclick="App.toggleDarkLightMode()"
+          title="Switch Dark / White Light Mode">☀️ White</button>
+      </div>
+
+      <!-- Tabs: Sign In / Register / QR Pass (Req 2) -->
+      <div class="auth-tabs">
+        <button id="tabBtnSignIn" class="auth-tab-btn active" type="button" onclick="App.switchAuthTab('signin')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" />
+          </svg>
+          <span>Sign In</span>
+        </button>
+        <button id="tabBtnRegister" class="auth-tab-btn" type="button" onclick="App.switchAuthTab('register')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="8.5" cy="7" r="4" />
+            <line x1="20" y1="8" x2="20" y2="14" />
+            <line x1="23" y1="11" x2="17" y2="11" />
+          </svg>
+          <span>Register</span>
+        </button>
+        <button id="tabBtnQrLogin" class="auth-tab-btn" type="button" onclick="App.switchAuthTab('qr')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+            <path d="M14 14h3v3h-3zM17 17h4v4h-4z" />
+          </svg>
+          <span>QR Pass</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: SIGN IN FORM -->
+      <div id="tabContentSignIn" class="auth-tab-content active">
+        <!-- Role Login Selectors (No auto password filling) -->
+        <div class="role-select-section">
+          <span class="role-select-label">Choose Account to Sign In:</span>
+          <div class="role-select-grid">
+            <button type="button" id="btnSelectAdmin" class="role-select-btn btn-admin selected"
+              onclick="App.selectRoleLogin('admin')">
+              <span class="btn-icon">🛡️</span>
+              <span class="btn-title">Admin Login</span>
+              <span class="btn-user">Yash_Gajjar</span>
+            </button>
+            <button type="button" id="btnSelectUser" class="role-select-btn btn-user"
+              onclick="App.selectRoleLogin('user')">
+              <span class="btn-icon">⚡</span>
+              <span class="btn-title">User Login</span>
+              <span class="btn-user">Mahi_Gajjar</span>
+            </button>
+            <button type="button" id="btnSelectGuest" class="role-select-btn btn-guest"
+              onclick="App.selectRoleLogin('guest')">
+              <span class="btn-icon">👁️</span>
+              <span class="btn-title">Guest Login</span>
+              <span class="btn-user">Analytics Only</span>
+            </button>
+          </div>
+        </div>
+
+        <form id="signInForm" onsubmit="event.preventDefault(); App.handleSignInSubmit();">
+          <div class="form-group">
+            <label for="inputUsername">Username</label>
+            <div class="input-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <input type="text" id="inputUsername" value="Yash_Gajjar" placeholder="e.g. Yash_Gajjar" required
+                autocomplete="username">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="inputPassword">Password</label>
+            <div class="input-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <input type="password" id="inputPassword" placeholder="Enter password to sign in" required
+                autocomplete="current-password">
+              <button type="button" class="btn-toggle-eye" onclick="App.togglePasswordVisibility('inputPassword')"
+                title="Show/Hide Password">👁️</button>
+            </div>
+          </div>
+
+          <!-- Permanent Session Checkbox (Forever on Phone) & Forgot Password -->
+          <div class="form-extra-row">
+            <label class="custom-checkbox-label">
+              <input type="checkbox" id="checkRememberSession" checked>
+              <span class="checkbox-custom"></span>
+              <span class="checkbox-text">
+                <strong>Remember session forever</strong>
+                <span class="checkbox-subtext">Auto-login on app launch</span>
+              </span>
+            </label>
+            <button type="button" class="btn-link-forgot" onclick="App.openForgotPasswordModal()">Forgot
+              Password?</button>
+          </div>
+
+          <button type="submit" id="btnSubmitSignIn" class="glass-button btn-accent w-full auth-submit-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+            <span>SIGN IN &amp; CONNECT</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- TAB 2: REGISTER OPERATOR FORM -->
+      <div id="tabContentRegister" class="auth-tab-content">
+        <form id="registerForm" onsubmit="event.preventDefault(); App.handleRegisterSubmit();">
+          <div class="form-group">
+            <label for="regUsername">Desired Username</label>
+            <div class="input-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <input type="text" id="regUsername" placeholder="e.g. Operator_1" required autocomplete="off">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="regPassword">Create Password</label>
+            <div class="input-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <input type="password" id="regPassword" placeholder="Min. 6 characters" required
+                autocomplete="new-password">
+              <button type="button" class="btn-toggle-eye"
+                onclick="App.togglePasswordVisibility('regPassword')">👁️</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="regRole">Privilege Tier</label>
+            <div class="input-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon
+                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+              </svg>
+              <select id="regRole" class="custom-select">
+                <option value="admin">Level 1: Super Administrator (Full Control &amp; Bypasses)</option>
+                <option value="guarded_operator" selected>Level 2: Guarded Operator (1-Time Session Grants)</option>
+                <option value="guest_analytics">Level 3: Guest Analytics (Read-Only Live Analytics)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-checkbox-row">
+            <label class="custom-checkbox-label">
+              <input type="checkbox" id="checkRegRememberSession" checked>
+              <span class="checkbox-custom"></span>
+              <span class="checkbox-text">
+                <strong>Remember session forever on this device</strong>
+              </span>
+            </label>
+          </div>
+
+          <button type="submit" id="btnSubmitRegister" class="glass-button btn-primary w-full auth-submit-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="8.5" cy="7" r="4" />
+              <polyline points="17 11 19 13 23 9" />
+            </svg>
+            <span>ENROLL &amp; ENTER SYSTEM</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- TAB 3: DIRECT QR CODE ACCOUNT ACCESS (Req 2) -->
+      <div id="tabContentQrLogin" class="auth-tab-content">
+        <div class="console-key-banner" style="margin-top:0; margin-bottom:12px;">
+          <div class="key-banner-icon">📷</div>
+          <div class="key-banner-content">
+            <div class="key-banner-title">Direct Account Access via Admin QR Pass</div>
+            <div class="key-banner-sub">Scan a QR image generated by Admin or paste your QR Access Pass token to enter
+              directly.</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="qrImageFileInput">Scan / Upload Admin QR Code Image</label>
+          <input type="file" id="qrImageFileInput" accept="image/*" capture="environment"
+            onchange="App.scanQrImageFile(this)"
+            style="padding: 10px; border: 1px dashed var(--accent-cyan); border-radius: 10px; background: rgba(255,255,255,0.03); width: 100%; color: var(--text-primary);">
+        </div>
+        <div class="form-group">
+          <label for="inputQrAccessToken">Or Paste QR Pass Token (CYBER_QR:...)</label>
+          <textarea id="inputQrAccessToken" rows="2"
+            placeholder="Paste CYBER_QR:... token copied from Admin QR Generator"
+            style="width:100%; padding:10px; border-radius:10px; background:rgba(0,0,0,0.35); border:1px solid var(--border-subtle); color:var(--text-primary); font-family:var(--font-mono); font-size:0.78rem;"></textarea>
+        </div>
+        <button type="button" class="glass-button btn-green-start w-full auth-submit-btn"
+          onclick="App.handleQrTokenLogin()">
+          <span>🔓 DIRECT ACCESS ACCOUNT</span>
+        </button>
+      </div>
+
+      <!-- App Info Footer inside Auth Card -->
+      <div class="auth-footer-meta">
+        <span>Protected by Hardware RTOS &amp; AES Session Engine</span>
+        <span class="security-badge">● ENCRYPTED</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- 2. MAIN CYBER-RELAY RTOS DASHBOARD (Shown when Authenticated)             -->
+  <!-- ========================================================================= -->
+  <!-- ========================================================================= -->
+  <!-- 2. MAIN CYBER-RELAY RTOS APP SHELL (SIDEBAR + MULTI-VIEW ARCHITECTURE)    -->
+  <!-- ========================================================================= -->
+  <div id="dashboardSection" class="app-shell hidden" style="display: none;">
+
+    <!-- Mobile Sidebar Backdrop Overlay -->
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="App.closeSidebar()"></div>
+
+    <!-- Apple Glassy Prism Sidebar Navigation -->
+    <aside class="app-sidebar" id="appSidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <div class="brand-icon ev-obsidian-logo">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path d="M32 6L54 19v26L32 58L10 45V19z" stroke="#00f5a0" stroke-width="3.4"
+                fill="rgba(0,245,160,0.08)" />
+              <path d="M19 32c0-4.5 3.6-7.5 7.5-7.5 4.2 0 6.8 3.6 9.5 7.5s5.3 7.5 9.5 7.5c3.9 0 7.5-3 7.5-7.5"
+                stroke="#00d9f5" stroke-width="3.2" stroke-linecap="round" />
+              <path d="M36 14L27 32h7l-4 17 11-19h-7z" fill="#00f5a0" />
+            </svg>
+          </div>
+          <div>
+            <h2>CYBER-RELAY</h2>
+            <span class="brand-tag">EV RTOS v3.5</span>
+          </div>
+        </div>
+        <button class="btn-close-sidebar" type="button" onclick="App.closeSidebar()"
+          aria-label="Close Sidebar">✕</button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="sidebar-nav">
+        <span class="nav-section-title">CONTROL &amp; TIMERS</span>
+
+        <button type="button" class="nav-item active" id="navControl" onclick="App.switchView('control')">
+          <div class="nav-item-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+            </svg>
+            <span>Relay Control</span>
+          </div>
+          <span class="nav-badge" id="navRelayBadge">READY</span>
+        </button>
+
+        <button type="button" class="nav-item" id="navTimers" onclick="App.switchView('timers')">
+          <div class="nav-item-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+            <span>Timer Calibrations</span>
+          </div>
+          <span class="nav-badge" id="navTimersBadge">8h / 6d</span>
+        </button>
+
+        <span class="nav-section-title">INSIGHTS &amp; SECURITY</span>
+
+        <button type="button" class="nav-item" id="navAnalytics" onclick="App.switchView('analytics')">
+          <div class="nav-item-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 20V10M12 20V4M6 20v-6" />
+            </svg>
+            <span>Monthly Analytics</span>
+          </div>
+          <span class="nav-badge" id="navDutyBadge">16.8%</span>
+        </button>
+
+        <button type="button" class="nav-item" id="navUsers" onclick="App.switchView('users')">
+          <div class="nav-item-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            <span>User Accounts</span>
+          </div>
+          <span class="nav-badge" id="navUsersBadge">3 Active</span>
+        </button>
+
+        <button type="button" class="nav-item" id="navOtp" onclick="App.switchView('otp')">
+          <div class="nav-item-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span>OTP &amp; QR Access</span>
+          </div>
+          <span class="nav-badge" id="navOtpBadge"
+            style="background: rgba(16, 185, 129, 0.2); color: #34d399;">SECURITY</span>
+        </button>
+
+        <span class="nav-section-title">SYSTEM &amp; CLOUD</span>
+
+        <button type="button" class="nav-item" id="navCloud" onclick="App.switchView('cloud')">
+          <div class="nav-item-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+            </svg>
+            <span>Firebase Cloud &amp; Logs</span>
+          </div>
+          <span class="nav-badge" id="navCloudBadge">Online</span>
+        </button>
+
+        <button type="button" class="nav-item" id="navConsole" onclick="App.switchView('console')">
+          <div class="nav-item-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="4 17 10 11 4 5" />
+              <line x1="12" y1="19" x2="20" y2="19" />
+            </svg>
+            <span>Live Console</span>
+          </div>
+          <span class="nav-badge" id="navConsoleBadge"
+            style="background: rgba(16, 185, 129, 0.2); color: #34d399;">LIVE</span>
+        </button>
+
+        <button type="button" class="nav-item" id="navAcknowledge" onclick="App.switchView('acknowledge')">
+          <div class="nav-item-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <span>Connection ACK &amp; Logs</span>
+          </div>
+          <span class="nav-badge" id="navAckBadge">READY</span>
+        </button>
+
+        <button type="button" class="nav-item" id="navWidgets" onclick="App.switchView('widgets')">
+          <div class="nav-item-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1.5" />
+              <rect x="14" y="3" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              <rect x="14" y="14" width="7" height="7" rx="1.5" />
+            </svg>
+            <span>Widget Studio (1x1 / 4x4)</span>
+          </div>
+          <span class="nav-badge" id="navWidgetsBadge">4 Sizes</span>
+        </button>
+
+        <button type="button" class="nav-item" id="navNotifications" onclick="App.openNotificationsModal()">
+          <div class="nav-item-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span>Alerts &amp; Notifications</span>
+          </div>
+          <span class="nav-badge" id="navNotifBadge">0 New</span>
+        </button>
+
+        <button type="button" class="nav-item" id="navSettings" onclick="App.switchView('settings')">
+          <div class="nav-item-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span>Device Diagnostics</span>
+          </div>
+          <span class="nav-badge" id="navPingBadge">-- ms</span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Theme Switcher & User Profile Footer -->
+      <div class="sidebar-footer">
+        <div class="sidebar-theme-box">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+            <label for="sidebarThemeSelect" class="theme-picker-label" style="margin-bottom:0;">🎨 Appearance</label>
+            <button id="sidebarThemeQuickBtn" type="button" class="btn-dark-white-toggle"
+              onclick="App.toggleDarkLightMode()" title="Switch Dark / White Light Mode">☀️ White</button>
+          </div>
+          <select id="sidebarThemeSelect" class="custom-select theme-mini-select" onchange="App.setTheme(this.value)">
+            <option value="default">Dark (Obsidian Default)</option>
+            <option value="light">White (Light Mode)</option>
+            <option value="liquid-glass">Full Transparent Glass</option>
+            <option value="ola-neon">Ola EV Hyper-Mint</option>
+            <option value="midnight-violet">Midnight Prism</option>
+            <option value="hacker">Hacker Terminal (Matrix)</option>
+          </select>
+        </div>
+        <div class="sidebar-user-box">
+          <div class="sidebar-user-info">
+            <div class="avatar-ring" id="sidebarAvatarRing">
+              <span id="sidebarUserInitial">Y</span>
+            </div>
+            <div class="user-info-text">
+              <span id="sidebarUserName">Yash_Gajjar</span>
+              <span id="sidebarUserRole" class="role-tag">SUPER ADMIN</span>
+            </div>
+          </div>
+          <button id="sidebarLogoutBtn" class="logout-btn-styled" title="Log Out / Switch Account" type="button"
+            onclick="App.logout()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+            </svg>
+            <span class="logout-text">Exit</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Canvas -->
+    <div class="app-main-content">
+
+      <!-- Top Dynamic Header Bar with Real Diagnostics & Mode Switcher -->
+      <header class="main-top-bar glass-card">
+        <div class="top-bar-left">
+          <button type="button" class="btn-toggle-sidebar" id="btnToggleSidebar" onclick="App.openSidebar()"
+            aria-label="Toggle Navigation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="view-heading-group">
+            <h1 id="headerViewTitle">Relay Control</h1>
+            <span class="view-subheading hidden-mobile" id="headerViewSubtitle">Channel 1</span>
+          </div>
+        </div>
+
+        <div class="top-bar-right">
+          <!-- Connection Mode Switcher (Neutral until ACKed, Green = ACK Verified Connected) -->
+          <div class="conn-mode-switcher" title="Switch Local AP or Worldwide Cloud">
+            <button id="btnModeLocal" class="mode-btn state-unacked" type="button"
+              onclick="App.setConnectionMode('local')"><span class="mode-dot"></span>AP</button>
+            <button id="btnModeCloud" class="mode-btn state-unacked" type="button"
+              onclick="App.setConnectionMode('cloud')"><span class="mode-dot"></span>Cloud</button>
+          </div>
+
+          <!-- Real Telemetry Diagnostic Group (Real Ping & RSSI) -->
+          <div class="telemetry-beacon-group">
+            <div class="diag-pill ping-good" id="headerPingPill" title="Actual Round-Trip Ping">
+              <span>⚡</span>
+              <span id="headerPingVal">-- ms</span>
+            </div>
+            <div class="diag-pill rssi-good" id="headerRssiPill" title="Wi-Fi RSSI Signal Strength"
+              style="display: none;">
+              <span>📶</span>
+              <span id="headerRssiVal">-- dBm</span>
+            </div>
+          </div>
+
+          <!-- Cloud Log Launcher Button -->
+          <button id="btnOpenCloudLog" class="btn-quick-log" type="button" title="Firebase Logs"
+            onclick="App.switchView('cloud')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+            </svg>
+            <span class="btn-log-text">Logs</span>
+          </button>
+
+          <!-- Notifications Bell Button -->
+          <button id="btnTopNotifications" class="btn-quick-log" type="button" title="Switch Alerts &amp; Notifications"
+            onclick="App.openNotificationsModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span class="notif-badge-pill" id="topNotifBadge" style="display:none;">0</span>
+          </button>
+
+          <!-- Status Pill -->
+          <div id="connStatusPill" class="status-pill pill-unacked" title="ESP Status">
+            <span class="pulsing-dot"></span>
+            <span id="connStatusText">ESP OFFLINE</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Connection & Role Banners -->
+      <div id="connNoticeBanner" class="conn-help-banner hidden">
+        <div class="conn-banner-left">
+          <span class="pulsing-warn-dot"></span>
+          <span id="connNoticeText">Connecting to ESP8266 Local AP (192.168.4.1)...</span>
+        </div>
+        <div class="conn-banner-actions">
+          <button type="button" class="btn-banner-action" onclick="App.setConnectionMode('cloud')">Switch to Firebase
+            Cloud</button>
+          <button type="button" class="btn-banner-dismiss" onclick="App.dismissConnNotice()">✕</button>
+        </div>
+      </div>
+
+      <div id="guestNoticeBanner" class="role-banner guest-banner hidden">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="16" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12.01" y2="8" />
+        </svg>
+        <span><strong>Guest Mode Active:</strong> You have read-only access to view live countdowns and Monthly Switch
+          Analytics. Hardware controls and calibrations are disabled.</span>
+      </div>
+
+      <div id="guardedNoticeBanner" class="role-banner guarded-banner hidden">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+        <span><strong>Guarded Operator (Mahi_Gajjar):</strong> Any trigger or system write requires instant 1-time
+          approval from Yash_Gajjar (Admin). Session destroys after 1 use.</span>
+      </div>
+
+      <!-- VIEWS CONTAINER -->
+      <main class="views-container">
+
+        <!-- =================================================================== -->
+        <!-- VIEW 1: RELAY CONTROL & EXTEND TIMER                                 -->
+        <!-- =================================================================== -->
+        <section id="viewControl" class="view-page active">
+          <!-- Multi-Relay Channel Selector Navigation Tabs -->
+          <div class="relay-channels-nav" id="relayTabsContainer">
+            <div class="relay-tabs-scroll" id="relayTabsList">
+              <!-- Dynamically populated relay channels -->
+            </div>
+          </div>
+
+          <!-- Strict ESP ACK Verification Gate Banner -->
+          <div id="espAckRequiredBanner" class="ack-gate-banner" style="display: flex;">
+            <div class="ack-gate-left">
+              <span class="ack-gate-icon">🔒</span>
+              <div>
+                <strong id="espAckBannerTitle">Waiting for ESP8266 Connection ACK</strong>
+                <p id="espAckBannerSub">Controls, timers &amp; settings remain locked until AP or Cloud receives a live ESP handshake ACK.</p>
+              </div>
+            </div>
+            <button type="button" id="btnVerifyEspAck" class="glass-button btn-secondary" onclick="App.requestEspAckNow()">Verify ACK Now</button>
+          </div>
+
+          <!-- Date & Time Sync Wait Banner (Req 1, 2, 3) -->
+          <div id="timeSyncBanner" class="time-sync-banner" style="display: none;">
+            <div class="time-sync-left">
+              <span class="time-sync-icon">🕒</span>
+              <div>
+                <strong>ESP8266 Waiting for Phone Date &amp; Time Sync</strong>
+                <p id="timeSyncSubText">Tap to push your phone's real date &amp; time so the Sunday-to-Sunday schedule
+                  &amp; power-loss timer calculate accurately.</p>
+              </div>
+            </div>
+            <button type="button" class="glass-button btn-primary" onclick="App.syncPhoneTimeToEsp(true)">Sync Date
+              &amp; Time Now</button>
+          </div>
+
+          <!-- Cooldown Disabled Touch 10s Siren Warning Banner (Req 1) -->
+          <div id="sirenAlertBanner" class="siren-alert-banner" style="display: none;">
+            <div class="siren-alert-icon">🚨</div>
+            <div class="siren-alert-info">
+              <strong id="sirenAlertTitle">LOCKDOWN TOUCH ALARM: 10s SIREN ACTIVE!</strong>
+              <p id="sirenAlertText">Someone pressed the disabled D2 touch button during lockdown! 10-second alarm
+                active &amp; broadcast to all connected phones.</p>
+            </div>
+            <button type="button" class="glass-button btn-silence" onclick="App.silenceSiren()">Silence Siren</button>
+          </div>
+
+          <div class="grid-card glass-card state-hero-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow" id="relayChannelBadge">CHANNEL 1 // PIN D1 (GPIO5)</span>
+                <h2 id="relayCardTitle">Relay 1 Operational State</h2>
+              </div>
+              <div id="sysStateBadge" class="state-badge badge-wait-ack">
+                <span class="state-icon">●</span>
+                <span id="sysStateText">WAITING ESP ACK</span>
+              </div>
+            </div>
+
+            <!-- Radial Countdown Visualizer -->
+            <div class="countdown-radial-container">
+              <svg class="radial-svg" viewBox="0 0 260 260">
+                <defs>
+                  <linearGradient id="cyanGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#fbbf24" />
+                    <stop offset="100%" stop-color="#f59e0b" />
+                  </linearGradient>
+                  <linearGradient id="amberGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#f59e0b" />
+                    <stop offset="100%" stop-color="#d97706" />
+                  </linearGradient>
+                  <linearGradient id="emeraldGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#10b981" />
+                    <stop offset="100%" stop-color="#059669" />
+                  </linearGradient>
+                  <linearGradient id="blueGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#3b82f6" />
+                    <stop offset="100%" stop-color="#1d4ed8" />
+                  </linearGradient>
+                </defs>
+                <circle class="radial-bg" cx="130" cy="130" r="110"></circle>
+                <circle id="radialProgress" class="radial-progress" cx="130" cy="130" r="110"></circle>
+              </svg>
+
+              <!-- Inside Radial Gauge -->
+              <div class="radial-center-content">
+                <div class="relay-bulb-indicator" id="relayBulb">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path
+                      d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+                  </svg>
+                </div>
+                <div class="countdown-label" id="countdownLabel">WAITING FOR ESP ACK</div>
+                <div class="digital-clock" id="digitalClock">
+                  <span id="clockDays">00</span><span class="unit">d</span> :
+                  <span id="clockHours">00</span><span class="unit">h</span> :
+                  <span id="clockMins">00</span><span class="unit">m</span> :
+                  <span id="clockSecs">00</span><span class="unit">s</span>
+                </div>
+                <div class="sub-status" id="countdownSubtext">Connect AP or Cloud and wait for ESP ACK to unlock controls</div>
+              </div>
+            </div>
+
+            <!-- Live Clock & Sunday-to-Sunday Schedule Summary Bar (Moved below progress bar per user layout) -->
+            <div class="clock-schedule-bar">
+              <div class="cs-item">
+                <span class="cs-label">ESP REAL CLOCK</span>
+                <strong id="espClockDisplay">Waiting Phone Sync...</strong>
+              </div>
+              <div class="cs-item">
+                <span class="cs-label">WEEKLY SCHEDULE</span>
+                <strong id="espScheduleRule">Sunday → Sunday (7d)</strong>
+              </div>
+              <div class="cs-item cs-note-item">
+                <span class="cs-label">SCHEDULE STATUS / TARGET</span>
+                <strong id="espScheduleNote">Syncing with controller...</strong>
+              </div>
+            </div>
+
+            <!-- Quick Hardware Status Tiles -->
+            <div class="hardware-tiles-row">
+              <div class="hw-tile">
+                <span class="hw-label">RELAY PIN</span>
+                <div class="hw-val-group">
+                  <span id="relayStatusDot" class="status-dot dot-off"></span>
+                  <strong id="relayStatusText">OFF</strong>
+                </div>
+                <span class="hw-sub" id="relayPinInfo">GPIO5 (D1) / GPIO1 (TX)</span>
+              </div>
+
+              <div class="hw-tile">
+                <span class="hw-label">TOUCH SENSOR</span>
+                <div class="hw-val-group">
+                  <span id="touchStatusDot" class="status-dot dot-active"></span>
+                  <strong id="touchStatusText">READY</strong>
+                </div>
+                <span class="hw-sub" id="touchPinInfo">TTP223 Active</span>
+              </div>
+
+              <div class="hw-tile">
+                <span class="hw-label">LOCKOUT FILTER</span>
+                <div class="hw-val-group">
+                  <span id="lockoutStatusDot" class="status-dot dot-disabled"></span>
+                  <strong id="lockoutStatusText">UNLOCKED</strong>
+                </div>
+                <span class="hw-sub" id="lockoutDesc">Triggers allowed</span>
+              </div>
+            </div>
+
+            <!-- Action Controls (Simple Single Start / Stop Button + Physical D2 Touch Support) -->
+            <div class="dual-start-banner" id="dualStartBanner">
+              <span>⚡ Tap <strong>Start</strong> below or touch hardware <strong>D2 Sensor</strong> to run relay.</span>
+            </div>
+            <div class="action-buttons-group" id="controlsGroup">
+              <!-- Direct ON/OFF Master Toggle Button -->
+              <button id="btnDirectToggle" class="glass-button btn-power-toggle" type="button"
+                onclick="App.handleToggleClick()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+                  <line x1="12" y1="2" x2="12" y2="12" />
+                </svg>
+                <span id="directToggleText">Switch Relay ON</span>
+              </button>
+
+              <!-- Option 2 Fallback: App Virtual D2 Touch Button -->
+              <button id="btnVirtualTouchStart" class="glass-button btn-green-start" type="button"
+                onclick="App.triggerVirtualTouch()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0" />
+                  <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2" />
+                  <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8" />
+                  <path
+                    d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+                </svg>
+                <span id="virtualTouchBtnText">👆 App Start (D2 Touch Fallback)</span>
+              </button>
+
+              <button id="btnManualTrigger" class="glass-button btn-accent" type="button"
+                onclick="App.handleTriggerClick()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="5 3 19 12 5 21 5 3" />
+                </svg>
+                <span id="triggerBtnText">Trigger Relay Cycle Now</span>
+              </button>
+              <button id="btnCancelCycle" class="glass-button btn-danger" type="button" onclick="App.cancelCycle()"
+                disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                </svg>
+                <span>Emergency Cutoff</span>
+              </button>
+              <button id="btnResetLockout" class="glass-button btn-warning" type="button" onclick="App.resetLockout()"
+                disabled title="Admin Only">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                </svg>
+                <span>Bypass Lockout (Admin Only)</span>
+              </button>
+            </div>
+
+            <!-- COMPACT UNIFIED ADMIN TIME GRANT CONTAINER (Req 4 Fixed & Bug-Free) -->
+            <div id="adminTimeGrantContainer" class="extend-timer-panel extra-time-panel compact-time-panel">
+              <div class="extend-header" style="margin-bottom: 6px;">
+                <span class="extend-title" style="font-size: 0.82rem;">
+                  ⏱️ Admin Time Reserve &amp; Extend
+                </span>
+                <span class="badge-single-use" style="font-size: 0.62rem;">Touch/Start Ready</span>
+              </div>
+              <div class="extend-chips-grid compact-chips-grid">
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(15)">+15m</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(30)">+30m</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(60)">+1h</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(180)">+3h</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(240)">+4h</button>
+                <button type="button" class="btn-extend-chip" onclick="App.grantUnifiedTime(300)">+5h</button>
+              </div>
+              <div class="extend-custom-row compact-custom-row">
+                <input type="number" id="inputUnifiedTimeVal" placeholder="Amt" min="0.5" max="720" step="0.5"
+                  value="3.5" class="compact-num-in">
+                <select id="selectUnifiedTimeUnit" class="custom-select compact-unit-sel">
+                  <option value="hours" selected>Hrs</option>
+                  <option value="minutes">Min</option>
+                </select>
+                <input type="text" id="inputExtraReason" placeholder="Reason" value="Out of Battery"
+                  class="compact-reason-in">
+                <button type="button" class="glass-button btn-warning compact-apply-btn"
+                  onclick="App.grantUnifiedTimeCustom()">+ Apply</button>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- SEPARATE REMAINING EXTRA TIME BANK CONTAINER FOR ALL USERS + ADMIN REDUCE/STOP (Req 2, 3, 4, 5) -->
+          <div id="extraTimeBankCard" class="grid-card glass-card extra-bank-card"
+            style="display: none; margin-top: 18px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">USER EXTRA TIME BANK (LOCAL + CLOUD SYNCED)</span>
+                <h2>🔋 Remaining Extra Time Reserve</h2>
+              </div>
+              <span class="state-badge badge-active" id="extraBankStatusBadge">READY</span>
+            </div>
+
+            <div class="extra-bank-body">
+              <div class="extra-bank-clock-row">
+                <div>
+                  <span class="cs-label">REMAINING AVAILABLE TIME</span>
+                  <div class="extra-bank-timer" id="extraBankTimerDisplay">00h : 00m : 00s</div>
+                </div>
+                <div class="extra-bank-meta">
+                  <span id="extraBankGrantedMeta">Granted by: Yash_Gajjar (Out of Battery)</span>
+                  <span id="extraBankOfflineMeta" class="extra-offline-tag">💾 Stored Locally on ESP &amp; App — D2
+                    Touch Works Offline</span>
+                </div>
+              </div>
+
+              <div class="ratio-bar-track" style="height: 10px; margin: 10px 0;">
+                <div id="extraBankProgressBar" class="ratio-bar-fill on-fill"
+                  style="width: 100%; background: linear-gradient(90deg, #10b981, #06b6d4);"></div>
+              </div>
+
+              <div class="extra-bank-actions">
+                <button id="btnStartExtraBank" type="button" class="glass-button btn-green-start"
+                  onclick="App.startExtraTimeBank()">
+                  ⚡ Start Relay with Remaining Extra Time
+                </button>
+                <button id="btnPauseExtraBank" type="button" class="glass-button btn-danger" style="display:none;"
+                  onclick="App.cancelCycle()">
+                  ⏸️ Stop &amp; Save Remaining Extra Time
+                </button>
+              </div>
+
+              <!-- Admin-Only Edit / Reduce / Immediate Stop Controls (Req 5) -->
+              <div id="extraBankAdminControls" class="extra-admin-controls" style="display:none;">
+                <span class="cs-label" style="display:block; margin-bottom:6px; color:#fbbf24;">🛡️ ADMIN OVERRIDE:
+                  REDUCE OR STOP EXTRA TIME</span>
+                <div class="extend-chips-grid" style="margin-bottom:8px;">
+                  <button type="button" class="btn-extend-chip" onclick="App.adjustExtraTimeBank(-30)">-30 min</button>
+                  <button type="button" class="btn-extend-chip" onclick="App.adjustExtraTimeBank(-60)">-1 Hour</button>
+                  <button type="button" class="btn-extend-chip btn-chip-danger" onclick="App.clearExtraTimeBankNow()">⏹
+                    Stop &amp; Clear Now</button>
+                </div>
+                <div class="extend-custom-row">
+                  <input type="number" id="inputEditExtraHours" placeholder="Set Exact Hours (e.g. 1.5)" min="0"
+                    max="12" step="0.25" value="1.5">
+                  <button type="button" class="glass-button btn-warning" onclick="App.updateExtraTimeBankCustom()">Set
+                    Less / Update Timer</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- OLA EV 4.0 kWh BATTERY & WEEKLY ENERGY CALCULATOR CARD (Req 9) -->
+          <div id="olaEnergyCard" class="grid-card glass-card ola-energy-card" style="margin-top: 18px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">OLA EV 4.0 kWh BACKEND ENERGY TELEMETRY</span>
+                <h2>🛵 Battery &amp; Weekly Hours Calculation</h2>
+              </div>
+              <span class="info-badge" id="olaChargerRateBadge">0.571 kW Rate</span>
+            </div>
+
+            <div class="analytics-metrics-grid">
+              <div class="metric-box box-on">
+                <span class="eyebrow">BASE FULL CHARGE</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="olaBaseHours">7.0</span>
+                  <span class="metric-unit">hrs</span>
+                </div>
+                <span class="metric-label" id="olaBaseKwhDesc">4.0 kWh Battery Pack</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="eyebrow">EXTRA TIME ADDED</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="olaExtraHours">+0.0</span>
+                  <span class="metric-unit">hrs</span>
+                </div>
+                <span class="metric-label" id="olaExtraKwhDesc">+0.00 kWh Extra</span>
+              </div>
+
+              <div class="metric-box box-cycles">
+                <span class="eyebrow">WEEKLY TOTAL (7 + EXTRA)</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="olaTotalWeekHours">7.0</span>
+                  <span class="metric-unit">hrs/wk</span>
+                </div>
+                <span class="metric-label" id="olaTotalWeekKwhDesc">4.00 kWh/week Total</span>
+              </div>
+            </div>
+
+            <div class="ola-formula-strip" id="olaFormulaBanner">
+              ⚡ Weekly Charge Summary: <strong>7.0h (4.00 kWh) + 0.0h = 7.0 hrs/week</strong> • Live Session: 0.00 kWh
+            </div>
+
+            <!-- ESP8266 Module Voltage & Persisted Total Watt-Hours (Req 10: Stored Total Wh without live current prints) -->
+            <span class="cs-label" style="display:block; margin-top: 14px; margin-bottom: 6px; color: #34d399;">🔌
+              ESP8266 MODULE STORED WATT CONSUMPTION</span>
+            <div class="analytics-metrics-grid">
+              <div class="metric-box">
+                <span class="eyebrow">ESP CORE VOLTS</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="espCoreVoltsVal">3.30</span>
+                  <span class="metric-unit">V</span>
+                </div>
+                <span class="metric-label" id="espVinLabel">5.00V USB VIN Rail</span>
+              </div>
+              <div class="metric-box box-on">
+                <span class="eyebrow">TOTAL ESP CONSUMPTION (STORED)</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="espTotalWhVal">0.000</span>
+                  <span class="metric-unit">Wh</span>
+                </div>
+                <span class="metric-label" id="espTotalWhSub">Persisted Total Energy in Flash</span>
+              </div>
+              <div class="metric-box box-cycles">
+                <span class="eyebrow">ESP BOARD WATTS</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="espWattsVal">0.50</span>
+                  <span class="metric-unit">W</span>
+                </div>
+                <span class="metric-label">MCU + Wi-Fi Power Rate</span>
+              </div>
+            </div>
+            <div class="ola-formula-strip" id="espBoardPowerFormula" style="margin-top: 8px;">
+              🧠 ESP8266 Stored Consumption: 0.000 Wh Saved in Flash • Rate: 0.50 W @ 3.30 V Core (5.00V VIN)
+            </div>
+
+            <!-- Live Relay Output Charger Load: AC Voltage (V), Amps (A), Watts (W = V * A) -->
+            <span class="cs-label" style="display:block; margin-top: 14px; margin-bottom: 6px; color: #38bdf8;">⚡
+              CHARGER OUTPUT LOAD (RELAY SWITCHED AC MAINS)</span>
+            <div class="analytics-metrics-grid">
+              <div class="metric-box">
+                <span class="eyebrow">AC VOLTAGE</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="liveVoltageVal">230.0</span>
+                  <span class="metric-unit">V</span>
+                </div>
+                <span class="metric-label">Mains Supply</span>
+              </div>
+              <div class="metric-box box-on">
+                <span class="eyebrow">CHARGER CURRENT</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="liveAmpsVal">0.00</span>
+                  <span class="metric-unit">A</span>
+                </div>
+                <span class="metric-label">Charger Load Amps</span>
+              </div>
+              <div class="metric-box box-cycles">
+                <span class="eyebrow">LOAD WATTS</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="liveWattsVal">0.0</span>
+                  <span class="metric-unit">W</span>
+                </div>
+                <span class="metric-label">Real-Time W = V × A</span>
+              </div>
+            </div>
+            <div class="ola-formula-strip" id="livePowerFormula" style="margin-top: 8px;">
+              ⚡ Standby Load: 230.0 V AC × 0.00 A = 0.0 W
+            </div>
+          </div>
+
+          <!-- 4x4 / 4x6 APP EXTENSION WIDGET TILE CONTAINER (Req 3) -->
+          <div id="extension4x4Card" class="grid-card glass-card widget-4x4-card" style="margin-top: 18px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">1x2 / 4x4 / 4x6 APP EXTENSION WIDGET &amp; BACKGROUND CONTROLS</span>
+                <h2>🧩 Smart Widget Dock (1x2 / 4x4 / 4x6)</h2>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <select id="widgetSizeSelect" class="custom-select theme-mini-select"
+                  onchange="App.setWidgetSize(this.value)" title="Select Widget Grid Size">
+                  <option value="1x2">Size: 1x2 Compact Timer</option>
+                  <option value="4x4">Size: 4x4 Grid</option>
+                  <option value="4x6">Size: 4x6 Expanded</option>
+                </select>
+                <select id="widgetMetricSelect" class="custom-select theme-mini-select"
+                  onchange="App.setWidgetMetric(this.value)" title="Select Widget Primary Display">
+                  <option value="all_4x4">All Telemetry</option>
+                  <option value="countdown">Countdown Focus</option>
+                  <option value="extra_bank">Extra Time Bank</option>
+                  <option value="ola_energy">Ola 4kWh Energy</option>
+                  <option value="esp_va">ESP8266 Stored Wh &amp; Watts</option>
+                  <option value="power_va">Charger Load V / A / W</option>
+                  <option value="hardware_d2">D2 Touch &amp; Relay</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="widget-4x4-board" id="widget4x4Board" onclick="App.openWidgetQuickFocus()">
+              <div class="w4-cell" id="w4Cell1">
+                <span class="w4-lbl" id="w4Lbl1">COUNTDOWN</span>
+                <strong class="w4-val" id="w4Val1">00:00:00</strong>
+                <span class="w4-sub" id="w4Sub1">Relay Ready</span>
+              </div>
+              <div class="w4-cell" id="w4Cell2">
+                <span class="w4-lbl" id="w4Lbl2">EXTRA BANK</span>
+                <strong class="w4-val" id="w4Val2">0.0 hrs</strong>
+                <span class="w4-sub" id="w4Sub2">Standby</span>
+              </div>
+              <div class="w4-cell" id="w4Cell3">
+                <span class="w4-lbl" id="w4Lbl3">OLA 4kWh WEEK</span>
+                <strong class="w4-val" id="w4Val3">7.0 hrs</strong>
+                <span class="w4-sub" id="w4Sub3">4.00 kWh</span>
+              </div>
+              <div class="w4-cell" id="w4Cell4">
+                <span class="w4-lbl" id="w4Lbl4">LIVE WATT (V×A)</span>
+                <strong class="w4-val" id="w4Val4">0.0 W</strong>
+                <span class="w4-sub" id="w4Sub4">230V × 0.00A</span>
+              </div>
+              <div class="w4-cell w4-extra-4x6" id="w4Cell5" style="display:none;">
+                <span class="w4-lbl" id="w4Lbl5">SCHEDULE</span>
+                <strong class="w4-val" id="w4Val5">SUN → SUN</strong>
+                <span class="w4-sub" id="w4Sub5">Synced</span>
+              </div>
+              <div class="w4-cell w4-extra-4x6" id="w4Cell6" style="display:none;">
+                <span class="w4-lbl" id="w4Lbl6">RELAY &amp; D2</span>
+                <strong class="w4-val" id="w4Val6">READY</strong>
+                <span class="w4-sub" id="w4Sub6">App Touch Active</span>
+              </div>
+            </div>
+
+            <div class="extra-bank-actions" style="margin-top: 10px;">
+              <button type="button" class="glass-button btn-primary" onclick="App.onAppResume()">🔄 Auto-Fetch ESP
+                Now</button>
+              <button type="button" class="glass-button btn-green-start" onclick="App.enableBrowserPushPermission()">📲
+                Send Phone Push Alert</button>
+              <button type="button" class="glass-button btn-secondary" onclick="App.switchView('widgets')">🧩 Customize Widgets</button>
+            </div>
+
+            <p class="card-subtext" style="margin-top: 8px; font-size: 0.71rem; line-height: 1.45;">
+              <strong>Android Home Screen Widgets Ready:</strong> Long-press your phone Home Screen →
+              <strong>Widgets → CyberRelay RTOS</strong> to pin either the compact
+              <strong>CyberRelay 1x2 Timer</strong> (cooldown/charging timer pill) or the full
+              <strong>CyberRelay 4x4 Widget</strong> (live watts, extra bank, Start/Stop, Sync &amp; Silence).
+            </p>
+          </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- VIEW 2: TIMER CALIBRATIONS                                          -->
+        <!-- =================================================================== -->
+        <section id="viewTimers" class="view-page">
+          <div class="grid-card glass-card" id="calibrationCard">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">CUSTOM PARAMETERS</span>
+                <h2>Timing Calibration</h2>
+              </div>
+              <span class="info-badge">RTOS Synced</span>
+            </div>
+
+            <div class="config-controls">
+              <!-- Relay ON Duration Setting -->
+              <div class="control-box">
+                <div class="control-header">
+                  <div class="control-info">
+                    <label for="onHoursSlider">Relay Active Duration</label>
+                    <p class="control-desc">Time relay remains energized when triggered</p>
+                  </div>
+                  <div class="number-display">
+                    <span id="onHoursDisplay">8.0</span> <span class="unit">hours</span>
+                  </div>
+                </div>
+                <div class="slider-wrapper">
+                  <input type="range" id="onHoursSlider" min="1" max="24" step="0.5" value="8"
+                    oninput="App.onTimerInput('on')">
+                  <div class="slider-ticks">
+                    <span>1h</span>
+                    <span>7h</span>
+                    <span class="highlight">8h (Default)</span>
+                    <span>16h</span>
+                    <span>24h</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Lockout Cooldown Duration Setting -->
+              <div class="control-box">
+                <div class="control-header">
+                  <div class="control-info">
+                    <label for="lockoutDaysSlider">Lockout Cooldown Duration</label>
+                    <p class="control-desc">Touch sensor completely ignored until countdown expires</p>
+                  </div>
+                  <div class="number-display">
+                    <span id="lockoutDaysDisplay">6.0</span> <span class="unit">days</span>
+                  </div>
+                </div>
+                <div class="slider-wrapper">
+                  <input type="range" id="lockoutDaysSlider" min="1" max="30" step="0.5" value="7"
+                    oninput="App.onTimerInput('lockout')">
+                  <div class="slider-ticks">
+                    <span>1d</span>
+                    <span>5d</span>
+                    <span class="highlight">7d (Sun→Sun)</span>
+                    <span>14d</span>
+                    <span>30d</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Fixed Sunday-to-Sunday Schedule Toggle -->
+              <div class="control-box" style="padding: 12px 14px;">
+                <label class="custom-checkbox-label">
+                  <input type="checkbox" id="checkSundaySchedule" checked>
+                  <span class="checkbox-custom"></span>
+                  <span class="checkbox-text">
+                    <strong>Fixed Weekly Schedule (Sunday → Sunday)</strong>
+                    <span class="checkbox-subtext">On power recovery (e.g. Friday), automatically subtracts elapsed days
+                      until Sunday. <span id="lockoutStatusNote" style="color:#34d399;">(LTS: Multi-day Lockdown cooldown commented out — relay returns to READY after ON timer ends.)</span></span>
+                  </span>
+                </label>
+              </div>
+
+              <!-- Auto-Start Relay Schedule -->
+              <div class="control-box" style="padding: 12px 14px;">
+                <div class="control-header" style="margin-bottom: 10px;">
+                  <div class="control-info">
+                    <label for="checkAutoSchedEn">📅 Auto-Start Relay Schedule</label>
+                    <p class="control-desc">Automatically turn Relay ON on your chosen day &amp; clock time and display exact End Time when started.</p>
+                  </div>
+                  <label class="custom-checkbox-label" style="width:auto;">
+                    <input type="checkbox" id="checkAutoSchedEn">
+                    <span class="checkbox-custom"></span>
+                    <span style="font-size:0.78rem; font-weight:700;">Enable</span>
+                  </label>
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center;">
+                  <select id="selectAutoSchedDay" class="custom-select">
+                    <option value="255">Every Day (Daily)</option>
+                    <option value="0">Sunday</option>
+                    <option value="1">Monday</option>
+                    <option value="2">Tuesday</option>
+                    <option value="3">Wednesday</option>
+                    <option value="4">Thursday</option>
+                    <option value="5">Friday</option>
+                    <option value="6">Saturday</option>
+                  </select>
+                  <input type="time" id="inputAutoSchedTime" value="08:00" style="padding: 8px 10px; border-radius: 8px;">
+                  <button type="button" class="glass-button btn-secondary" onclick="App.saveAutoSchedule()">Save Schedule</button>
+                </div>
+              </div>
+
+              <button id="btnSaveConfig" class="glass-button btn-primary w-full" type="button"
+                onclick="App.saveTimers()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                  <polyline points="17 21 17 13 7 13 7 21" />
+                  <polyline points="7 3 7 8 15 8" />
+                </svg>
+                <span>Save &amp; Flash to ESP8266 Memory</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- VIEW 3: MONTHLY USAGE ANALYTICS                                     -->
+        <!-- =================================================================== -->
+        <section id="viewAnalytics" class="view-page">
+          <div class="grid-card glass-card analytics-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">MONTHLY USAGE ANALYTICS</span>
+                <h2>Switch Runtime &amp; Analysis</h2>
+              </div>
+              <span class="info-badge" id="analyticsMonthBadge">November 2026</span>
+            </div>
+
+            <p class="card-subtext">Comprehensive historical tracking of switch on/off durations and monthly cycles.</p>
+
+            <!-- Metrics summary tiles -->
+            <div class="analytics-metrics-grid">
+              <div class="metric-box box-on">
+                <div class="metric-icon">⚡</div>
+                <div class="metric-data">
+                  <span class="metric-num" id="anTotalOnHours">48.5</span>
+                  <span class="metric-unit">hours ON</span>
+                </div>
+                <span class="metric-label">Total Switch Energized</span>
+              </div>
+
+              <div class="metric-box box-off">
+                <div class="metric-icon">💤</div>
+                <div class="metric-data">
+                  <span class="metric-num" id="anTotalOffHours">240.2</span>
+                  <span class="metric-unit">hours OFF</span>
+                </div>
+                <span class="metric-label">Total Inactive / Lockout</span>
+              </div>
+
+              <div class="metric-box box-cycles">
+                <div class="metric-icon">🔄</div>
+                <div class="metric-data">
+                  <span class="metric-num" id="anTotalCycles">6</span>
+                  <span class="metric-unit">cycles</span>
+                </div>
+                <span class="metric-label">Completed Runs</span>
+              </div>
+            </div>
+
+            <!-- Monthly Duty Cycle Comparison Bar -->
+            <div class="analytics-bar-wrapper">
+              <div class="bar-header">
+                <span>Monthly Duty Cycle Ratio</span>
+                <strong id="dutyRatioPercent">16.8% ON</strong>
+              </div>
+              <div class="ratio-bar-track">
+                <div id="ratioBarOn" class="ratio-bar-fill on-fill" style="width: 16.8%;"></div>
+                <div id="ratioBarOff" class="ratio-bar-fill off-fill" style="width: 83.2%;"></div>
+              </div>
+              <div class="ratio-bar-legend">
+                <span class="legend-dot dot-cyan"></span> Active Hours
+                <span class="legend-dot dot-slate" style="margin-left: 14px;"></span> Lockout / Standby
+              </div>
+            </div>
+          </div>
+
+          <!-- Month-End Brief Compliance Report & Extra Time Audit Log (Req 7) -->
+          <div class="grid-card glass-card" style="margin-top: 20px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">MONTH-END COMPLIANCE BRIEF REPORT</span>
+                <h2>Schedule Adherence &amp; Extra Time Audit</h2>
+              </div>
+              <span class="state-badge badge-active" id="complianceBadge">SCHEDULE FOLLOWED</span>
+            </div>
+
+            <div class="analytics-metrics-grid">
+              <div class="metric-box">
+                <span class="eyebrow">EXTRA TIME GRANTS</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="anExtraGrantsCount">0</span>
+                  <span class="metric-unit">times</span>
+                </div>
+                <span class="metric-label">This Month Overrides</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="eyebrow">EXTRA TIME TOTAL</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="anExtraTotalHours">0.0</span>
+                  <span class="metric-unit">hours</span>
+                </div>
+                <span class="metric-label">3–5h Battery Grants</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="eyebrow">SUSPICIOUS TOUCHES</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="anSuspiciousTouchCount">0</span>
+                  <span class="metric-unit">alerts</span>
+                </div>
+                <span class="metric-label">30s Cooldown Sirens</span>
+              </div>
+            </div>
+
+            <div class="console-key-banner" style="margin-top: 14px;" id="lastMonthReportBox">
+              <div class="key-banner-icon">📄</div>
+              <div class="key-banner-content">
+                <div class="key-banner-title">Brief Report (<span id="briefReportMonthLabel">Current &amp; Previous
+                    Month</span>)</div>
+                <div class="key-banner-sub" id="briefReportSummaryText">
+                  Calculating schedule compliance from ESP8266 storage...
+                </div>
+              </div>
+              <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 6px 12px;"
+                onclick="App.copyBriefReport()">📋 Copy Brief Report</button>
+            </div>
+
+            <div class="user-table-wrap" style="margin-top: 14px;">
+              <table class="user-table">
+                <thead>
+                  <tr>
+                    <th>Date &amp; Time</th>
+                    <th>Extra Duration</th>
+                    <th>Reason</th>
+                    <th>Approved By</th>
+                  </tr>
+                </thead>
+                <tbody id="extraTimeLogsBody">
+                  <tr>
+                    <td colspan="4" style="color:var(--text-muted); text-align:center;">No extra time grants logged in
+                      ESP8266 storage. Strict schedule followed.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- VIEW 4: USER SECURITY & ACCESS (WITH ADMIN DISABLE POWER)           -->
+        <!-- =================================================================== -->
+        <section id="viewUsers" class="view-page">
+          <div class="grid-card glass-card" id="userManagementCard">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">3-TIER ACCESS MATRIX</span>
+                <h2>Enrolled User Database</h2>
+              </div>
+              <div class="user-quota-badge">
+                <span id="userCountText">3 Active</span> Accounts
+              </div>
+            </div>
+
+            <p class="card-subtext">Predefined credentials with 3 discrete privilege levels. Administrators have
+              authority to temporarily disable or enable user accounts.</p>
+
+            <div class="user-table-wrap">
+              <table class="user-table">
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Privilege Tier</th>
+                    <th>Status</th>
+                    <th>Admin Authority</th>
+                  </tr>
+                </thead>
+                <tbody id="userTableBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Admin Only: Wireless OTA Port 500 Enable / Disable Control -->
+          <div id="adminOtaPortSection" class="grid-card glass-card" style="margin-top: 20px; display: none;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">ADMIN SECURITY CONTROL // FIRMWARE OTA PORT 500</span>
+                <h2>📡 Wireless OTA Port 500 Access</h2>
+                <p class="card-subtext">Enable or disable ArduinoOTA &amp; HTTP OTA Listener on <strong>Port 500</strong> (persisted in ESP8266 Flash).</p>
+              </div>
+              <span class="state-badge badge-active" id="adminOtaPortBadge">PORT 500 ENABLED</span>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px;">
+              <button type="button" id="btnAdminEnableOta500" class="glass-button btn-green-start" onclick="App.setOtaPort500(true)">✅ Enable Port 500 (OTA ON)</button>
+              <button type="button" id="btnAdminDisableOta500" class="glass-button btn-danger" onclick="App.setOtaPort500(false)">🛑 Disable Port 500 (OTA OFF)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- VIEW 4B: OTP & QR ACCESS SECURITY DESK (SIDEBAR NAVIGATION, REQ 4)  -->
+        <!-- =================================================================== -->
+        <section id="viewOtp" class="view-page">
+          <div id="otpDeskNonAdminNote" class="grid-card glass-card" style="display: none;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">USER OTP VERIFICATION &amp; QR ACCESS</span>
+                <h2>🔐 Account Security Verification</h2>
+              </div>
+              <span class="info-badge">Operator View</span>
+            </div>
+            <p class="card-subtext">
+              Your account uses <strong>Admin-Issued OTP Verification</strong> or <strong>QR Direct Access
+                Pass</strong>. Ask Super Administrator <strong>Yash_Gajjar</strong> to issue a 6-digit OTP or generate
+              your QR Code from the Admin OTP Desk.
+            </p>
+            <div class="hw-tile" style="padding: 14px; margin-top: 10px;">
+              <span class="hw-label">ACTIVE LOGGED IN OPERATOR</span>
+              <strong id="otpViewActiveUser">--</strong>
+              <span class="hw-sub">Switch to Admin (Yash_Gajjar) to issue OTPs or generate QR Access Passes.</span>
+            </div>
+          </div>
+
+          <!-- SEPARATE ADMIN OTP ISSUER & DIRECT QR ACCESS PASS GENERATOR (Req 2, 4) -->
+          <div id="adminOtpQrCard" class="grid-card glass-card" style="display: none;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">SEPARATE USER VERIFICATION &amp; QR ACCESS DESK</span>
+                <h2>🔐 Issue User OTP &amp; Direct Login QR Code</h2>
+              </div>
+              <span class="info-badge">Admin Only</span>
+            </div>
+
+            <p class="card-subtext">
+              Generate a <strong>6-digit Admin OTP</strong> for a user to type into their app login prompt, or generate
+              a <strong>Direct Access QR Code</strong> so the user can scan/enter directly without typing passwords.
+            </p>
+
+            <div class="extend-custom-row" style="margin-top: 8px;">
+              <select id="selectAdminOtpUser" class="custom-select" style="flex: 1 1 180px;">
+                <option value="Mahi_Gajjar">Mahi_Gajjar (guarded_operator)</option>
+                <option value="Guest">Guest (guest_analytics)</option>
+              </select>
+              <button type="button" class="glass-button btn-warning" onclick="App.adminIssueUserOtp()">🔑 Issue 6-Digit
+                OTP</button>
+              <button type="button" class="glass-button btn-green-start" onclick="App.generateAccountQrCode()">📷
+                Generate Access QR</button>
+            </div>
+
+            <div class="admin-otp-qr-grid"
+              style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 14px;">
+              <div class="hw-tile" style="padding: 14px; align-items: flex-start;">
+                <span class="hw-label">ACTIVE ADMIN-ISSUED USER OTP</span>
+                <strong id="adminIssuedOtpDisplay"
+                  style="font-size: 1.65rem; font-family: var(--font-mono); letter-spacing: 0.25em; color: #34d399; margin: 6px 0;">------</strong>
+                <span class="hw-sub" id="adminIssuedOtpMeta">Click "Issue 6-Digit OTP" and share code with user.</span>
+              </div>
+
+              <div class="hw-tile" id="adminQrOutputBox"
+                style="padding: 14px; align-items: center; text-align: center; display: none;">
+                <span class="hw-label" style="margin-bottom: 8px;">SCANNABLE DIRECT LOGIN QR CODE</span>
+                <canvas id="adminQrCanvas" width="180" height="180"
+                  style="background:#ffffff; padding:8px; border-radius:12px;"></canvas>
+                <input type="text" id="adminQrTokenOut" readonly
+                  style="margin-top:8px; width:100%; font-size:0.7rem; font-family:var(--font-mono); padding:6px; border-radius:8px; background:rgba(0,0,0,0.4); color:#bae6fd; border:1px solid rgba(255,255,255,0.14);">
+                <div style="display:flex; gap:8px; margin-top:8px; width:100%;">
+                  <button type="button" class="glass-button btn-secondary" style="flex:1; padding:6px;"
+                    onclick="App.copyAccountQrToken()">📋 Copy Token</button>
+                  <button type="button" class="glass-button btn-primary" style="flex:1; padding:6px;"
+                    onclick="App.downloadAccountQr()">💾 Save QR</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- VIEW 5: FIREBASE CLOUD & REAL-TIME LOG VIEWER                       -->
+        <!-- =================================================================== -->
+        <section id="viewCloud" class="view-page">
+          <div class="grid-card glass-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">WORLDWIDE CLOUD (MQTT + FIREBASE + NTFY)</span>
+                <h2>Cloud Stream &amp; Controller Logs</h2>
+              </div>
+              <span class="info-badge" id="cloudSyncStatusBadge">Connected</span>
+            </div>
+
+            <div class="cloud-log-container">
+              <!-- Target and Node details -->
+              <div class="cloud-target-box">
+                <div>
+                  <span class="eyebrow">ACTIVE CLOUD TRANSPORT</span>
+                  <div class="cloud-target-url" id="lblFirebaseTarget">
+                    MQTT Worldwide: wss://broker.hivemq.com:8884/mqtt (Topic: cyberrelay/yash_gajjar_8266)</div>
+                  <div style="font-size:0.72rem; color:var(--text-muted); margin-top:4px;">
+                    Multi-Phone Push Alert Topic: <code
+                      id="lblNtfyTopic">https://ntfy.sh/cyberrelay_yash_8266_alerts</code>
+                  </div>
+                </div>
+                <div style="display:flex; gap:8px;">
+                  <button type="button" class="glass-button btn-secondary" onclick="App.testCloudConnection()">Test
+                    Ping</button>
+                  <button type="button" class="glass-button btn-primary" onclick="App.openCloudConfigModal()">Edit
+                    Config</button>
+                </div>
+              </div>
+
+              <!-- Terminal Stream -->
+              <div class="cloud-log-terminal" id="cloudLogTerminal">
+                <!-- Log entries added dynamically -->
+              </div>
+
+              <!-- Terminal actions -->
+              <div class="cloud-log-actions">
+                <span class="card-subtext">Live feed of read/write sync operations, controller origins, and command
+                  latency.</span>
+                <div style="display:flex; gap:8px;">
+                  <button type="button" class="glass-button btn-secondary" onclick="App.clearCloudLogs()">Clear
+                    Console</button>
+                  <button type="button" class="glass-button btn-primary" onclick="App.fetchStatus()">Force Sync
+                    Now</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- VIEW 6: DEVICE & DIAGNOSTICS                                        -->
+        <!-- =================================================================== -->
+        <section id="viewSettings" class="view-page">
+          <div class="grid-card glass-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">HARDWARE &amp; RF TELEMETRY</span>
+                <h2>Device &amp; Diagnostics</h2>
+              </div>
+              <span class="info-badge">RTOS v3.0</span>
+            </div>
+
+            <div class="analytics-metrics-grid">
+              <div class="metric-box">
+                <span class="eyebrow">REAL RF SIGNAL</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="diagRssiNum">--</span>
+                  <span class="metric-unit">dBm</span>
+                </div>
+                <span class="metric-label" id="diagSignalQuality">Checking...</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="eyebrow">ROUND-TRIP PING</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="diagPingNum">--</span>
+                  <span class="metric-unit">ms</span>
+                </div>
+                <span class="metric-label">Latency</span>
+              </div>
+
+              <div class="metric-box">
+                <span class="eyebrow">ESP8266 HEAP</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="diagHeapNum">--</span>
+                  <span class="metric-unit">bytes</span>
+                </div>
+                <span class="metric-label">RAM Free</span>
+              </div>
+            </div>
+
+            <div class="config-controls" style="margin-top: 18px;">
+              <div class="test-conn-row">
+                <button type="button" class="glass-button btn-secondary" onclick="App.testLocalConnection()">Test ESP
+                  Ping</button>
+                <button type="button" class="glass-button btn-secondary" onclick="App.testCloudConnection()">Test
+                  Firebase Ping</button>
+                <button type="button" class="glass-button btn-warning" onclick="App.openCloudConfigModal()">Network
+                  Settings</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic Multi-Relay Configuration Card -->
+          <div class="grid-card glass-card relay-mgmt-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">HARDWARE EXTENSION</span>
+                <h2>Dynamic Multi-Relay &amp; Pin Bindings</h2>
+                <p class="card-subtext">Add separate relays with dedicated ESP8266 GPIO pins, independent ON timers, and
+                  custom lockout durations.</p>
+              </div>
+              <button type="button" class="glass-button btn-primary" onclick="App.openAddRelayModal()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>Add Relay</span>
+              </button>
+            </div>
+
+            <div class="relay-card-list" id="settingsRelaysList">
+              <!-- Dynamically populated relay cards -->
+            </div>
+          </div>
+
+          <!-- Hardware Alarm Buzzer Feedback Card -->
+          <div class="grid-card glass-card" style="margin-top: 20px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">ACOUSTIC TELEMETRY</span>
+                <h2>Hardware Alarm Buzzer (NodeMCU D8 / GPIO15)</h2>
+                <p class="card-subtext">Audible feedback sounds on D8 whenever any relay switches ON (double beep) or
+                  OFF (single long tone).</p>
+              </div>
+              <span class="state-badge badge-active">BUZZER ON D8</span>
+            </div>
+
+            <div style="display: flex; gap: 10px; align-items: center; margin-top: 12px;">
+              <button type="button" class="glass-button btn-secondary" onclick="App.testBuzzerSound()">
+                <span>🔊 Test Buzzer Sound</span>
+              </button>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">Plays immediate acoustic chime for hardware
+                verification.</span>
+            </div>
+          </div>
+
+          <!-- Wireless OTA Firmware Update & Acoustic Chime Feedback Card -->
+          <div class="grid-card glass-card" style="margin-top: 20px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">WIRELESS FIRMWARE FLASHING (PORT 500 // LTS v3.2)</span>
+                <h2>📡 Wireless OTA Firmware Update (.bin)</h2>
+                <p class="card-subtext">Flash new ESP8266 firmware wirelessly via HTTP Port 500 (<code>/api/ota</code> or <code>ArduinoOTA</code> <code>CyberRelay-ESP8266:500</code>). Plays <strong>3 Crisp Beeps for OK</strong> or <strong>2 Long Beeps for FAIL</strong>.</p>
+              </div>
+              <span class="state-badge badge-active" id="otaPort500Badge">PORT 500 ENABLED</span>
+            </div>
+
+            <div class="config-controls" style="margin-top: 10px;">
+              <div id="settingsOtaAdminToggle" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                <button type="button" id="btnSettingsEnableOta500" class="glass-button btn-green-start" style="font-size:0.78rem; padding:6px 12px;" onclick="App.setOtaPort500(true)">🔓 Enable Port 500</button>
+                <button type="button" id="btnSettingsDisableOta500" class="glass-button btn-danger" style="font-size:0.78rem; padding:6px 12px;" onclick="App.setOtaPort500(false)">🔒 Disable Port 500</button>
+              </div>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                <input type="file" id="otaBinFile" accept=".bin" style="flex: 1; min-width: 190px; padding: 8px; border-radius: 8px;">
+                <button type="button" class="glass-button btn-primary" id="btnUploadOta" onclick="App.uploadOtaFirmware()">
+                  <span>🚀 Upload &amp; Flash OTA</span>
+                </button>
+              </div>
+              <div id="otaStatusText" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 8px;">
+                Select compiled firmware <code>.bin</code> while connected on Local AP/Wi-Fi.
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+                <button type="button" class="glass-button btn-secondary" onclick="App.testOtaBeeps(true)">🔊 Test OTA OK (3 Beeps)</button>
+                <button type="button" class="glass-button btn-danger" onclick="App.testOtaBeeps(false)">🚨 Test OTA Fail (2 Long Beeps)</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- VIEW 7: CONNECTION ACKNOWLEDGE & WIRELESS LOGS                      -->
+        <!-- =================================================================== -->
+        <section id="viewAcknowledge" class="view-page">
+          <div class="grid-card glass-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">PIPELINE VERIFICATION &amp; HARDWARE BUZZER</span>
+                <h2>Connection Acknowledge (3-Beep Chime)</h2>
+              </div>
+              <span class="state-badge badge-active" id="ackVerifiedBadge">ACK READY</span>
+            </div>
+
+            <!-- 3-Stage Handshake Pipeline Visualizer -->
+            <div class="ack-pipeline-grid">
+              <div class="ack-step-card is-active" id="ackStep1">
+                <div class="ack-step-header">
+                  <span class="ack-step-num">STAGE 1</span>
+                  <span class="status-dot dot-active" id="ackStep1Dot"></span>
+                </div>
+                <div class="ack-step-title">🔌 Device Boot &amp; Restart</div>
+                <div class="ack-step-desc" id="ackStep1Desc">Boot Reason: Power On</div>
+                <div class="ack-step-detail" id="ackStep1Detail">System RTOS Initialized</div>
+              </div>
+
+              <div class="ack-step-card is-active" id="ackStep2">
+                <div class="ack-step-header">
+                  <span class="ack-step-num">STAGE 2</span>
+                  <span class="status-dot dot-active" id="ackStep2Dot"></span>
+                </div>
+                <div class="ack-step-title">📶 SoftAP &amp; Wi-Fi Network</div>
+                <div class="ack-step-desc" id="ackStep2Desc">AP: Xenithra_Tech_Wifi</div>
+                <div class="ack-step-detail" id="ackStep2Detail">IP: 192.168.4.1</div>
+              </div>
+
+              <div class="ack-step-card is-active" id="ackStep3">
+                <div class="ack-step-header">
+                  <span class="ack-step-num">STAGE 3</span>
+                  <span class="status-dot dot-active" id="ackStep3Dot"></span>
+                </div>
+                <div class="ack-step-title">☁️ Firebase Cloud Sync</div>
+                <div class="ack-step-desc" id="ackStep3Desc">Realtime Stream Active</div>
+                <div class="ack-step-detail" id="ackStep3Detail">3-Beep Audio Handshake</div>
+              </div>
+            </div>
+
+            <!-- Handshake Action Banner -->
+            <div class="ack-action-banner">
+              <div class="ack-banner-left">
+                <div class="ack-banner-icon">🔔</div>
+                <div>
+                  <div class="ack-banner-title" id="ackBannerStatusTitle">Handshake Acknowledged &amp; Confirmed</div>
+                  <div class="ack-banner-subtitle" id="ackBannerStatusSub">ESP8266 sounds D8 buzzer 3 times when device
+                    joins Wi-Fi and connects to Firebase.</div>
+                </div>
+              </div>
+              <button class="glass-button btn-accent" id="btnTestAckHandshake" type="button"
+                onclick="App.triggerAckHandshake()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
+                </svg>
+                <span>Verify &amp; Sound 3-Beep ACK</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Wireless & Device System Logs Card -->
+          <div class="grid-card glass-card" style="margin-top: 20px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">HARDWARE EVENT STREAM</span>
+                <h2>Wireless &amp; Device System Logs</h2>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button class="glass-button btn-secondary" style="font-size:0.75rem; padding: 6px 12px;" type="button"
+                  onclick="App.fetchStatus()">Refresh Logs</button>
+              </div>
+            </div>
+
+            <div class="system-logs-container" id="systemLogsList">
+              <div class="terminal-line" style="color:var(--text-muted);">Awaiting device system events...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- VIEW 8: INTERACTIVE LIVE CONSOLE                                   -->
+        <!-- =================================================================== -->
+        <section id="viewConsole" class="view-page">
+          <div class="grid-card glass-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">BIDIRECTIONAL REAL-TIME STREAM</span>
+                <h2>⚡ Interactive RTOS &amp; Cloud Live Console</h2>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="live-stream-indicator" id="consoleLiveIndicator">
+                  <span class="pulse-dot"></span> LIVE STREAMING
+                </span>
+                <span class="info-badge" id="consoleConnBadge">ESP8266 LINKED</span>
+              </div>
+            </div>
+
+            <!-- Firebase Key & Connection Info Banner -->
+            <div class="console-key-banner">
+              <div class="key-banner-icon">🔑</div>
+              <div class="key-banner-content">
+                <div class="key-banner-title">Firebase Service Account Connected: <strong
+                    id="lblConsoleProject">cyber-relay-rtos-default-rtdb</strong></div>
+                <div class="key-banner-sub">Key ID: <code>b7a22fa5...</code> | Client:
+                  <code>firebase-adminsdk-fbsvc@cyber-relay-rtos-default-rtdb.iam.gserviceaccount.com</code>
+                </div>
+              </div>
+              <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding:5px 10px;"
+                onclick="App.openCloudConfigModal()">Cloud Config</button>
+            </div>
+
+            <!-- Filter and Control Bar -->
+            <div class="console-toolbar">
+              <div class="console-filters">
+                <button type="button" class="console-filter-btn active" data-filter="all"
+                  onclick="App.setConsoleFilter('all')">ALL</button>
+                <button type="button" class="console-filter-btn" data-filter="cmd"
+                  onclick="App.setConsoleFilter('cmd')">COMMANDS</button>
+                <button type="button" class="console-filter-btn" data-filter="tel"
+                  onclick="App.setConsoleFilter('tel')">TELEMETRY</button>
+                <button type="button" class="console-filter-btn" data-filter="hw"
+                  onclick="App.setConsoleFilter('hw')">HARDWARE</button>
+                <button type="button" class="console-filter-btn" data-filter="err"
+                  onclick="App.setConsoleFilter('err')">ERRORS</button>
+              </div>
+
+              <div class="console-controls">
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 5px 10px;"
+                  id="btnToggleStreaming" onclick="App.toggleConsoleStreaming()">Pause Stream</button>
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 5px 10px;"
+                  onclick="App.clearConsoleLogs()">Clear</button>
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.75rem; padding: 5px 10px;"
+                  onclick="App.copyConsoleLogs()">Copy All</button>
+              </div>
+            </div>
+
+            <!-- Quick Command Pills -->
+            <div class="console-quick-bar">
+              <span class="quick-label">QUICK COMMANDS:</span>
+              <button type="button" class="quick-pill" onclick="App.sendQuickCommand('help')">help</button>
+              <button type="button" class="quick-pill" onclick="App.sendQuickCommand('status')">status</button>
+              <button type="button" class="quick-pill" onclick="App.sendQuickCommand('relays')">relays</button>
+              <button type="button" class="quick-pill" onclick="App.sendQuickCommand('toggle 1')">toggle 1</button>
+              <button type="button" class="quick-pill" onclick="App.sendQuickCommand('ack')">ack (3-beep)</button>
+              <button type="button" class="quick-pill" onclick="App.sendQuickCommand('buzzer')">buzzer</button>
+              <button type="button" class="quick-pill" onclick="App.sendQuickCommand('heap')">heap</button>
+              <button type="button" class="quick-pill" onclick="App.sendQuickCommand('sync')">sync</button>
+            </div>
+
+            <!-- Terminal Output Window -->
+            <div class="live-terminal-window" id="liveConsoleTerminal">
+              <!-- Dynamically populated -->
+            </div>
+
+            <!-- Interactive Command Prompt -->
+            <form class="terminal-prompt-form" onsubmit="event.preventDefault(); App.handleConsoleInputSubmit();">
+              <span class="prompt-sym">CYBER-RELAY&gt;</span>
+              <input type="text" id="consoleCmdInput" class="prompt-input"
+                placeholder="Type command here (e.g. status, trigger 1, toggle 1, ack, buzzer, heap, help)..."
+                autocomplete="off" spellcheck="false">
+              <button type="submit" class="glass-button btn-accent" style="padding: 8px 18px;">SEND</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- VIEW 9: MULTI-WIDGET STUDIO (1x1, 1x2, 2x2, 4x4)                    -->
+        <!-- =================================================================== -->
+        <section id="viewWidgets" class="view-page">
+          <div class="grid-card glass-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">ANDROID HOME SCREEN WIDGET BUILDER</span>
+                <h2>🧩 Widget Studio &amp; Quick Pin Menu</h2>
+                <p class="card-subtext">Choose which widgets to add to your phone Home Screen and customize visible buttons &amp; header title.</p>
+              </div>
+              <span class="info-badge">4 WIDGETS</span>
+            </div>
+
+            <div class="analytics-metrics-grid" style="margin-top: 12px;">
+              <div class="metric-box" style="text-align:left; align-items:flex-start;">
+                <span class="eyebrow">1×1 QUICK POWER</span>
+                <strong style="font-size:0.95rem; margin:4px 0;">Start / Stop Button</strong>
+                <span class="metric-label">Compact 1-tap Relay toggle widget</span>
+                <button type="button" class="glass-button btn-primary" style="margin-top:10px; width:100%;" onclick="App.pinAndroidWidget('1x1')">+ Add 1×1 Switch</button>
+              </div>
+
+              <div class="metric-box box-on" style="text-align:left; align-items:flex-start;">
+                <span class="eyebrow">1×2 TIMER PILL</span>
+                <strong style="font-size:0.95rem; margin:4px 0;">Live Countdown Bar</strong>
+                <span class="metric-label">Mode badge, clock timer &amp; Sync</span>
+                <button type="button" class="glass-button btn-primary" style="margin-top:10px; width:100%;" onclick="App.pinAndroidWidget('1x2')">+ Add 1×2 Timer</button>
+              </div>
+
+              <div class="metric-box box-cycles" style="text-align:left; align-items:flex-start;">
+                <span class="eyebrow">2×2 ENERGY METER</span>
+                <strong style="font-size:0.95rem; margin:4px 0;">ESP Total Wh &amp; Load</strong>
+                <span class="metric-label">Stored Wh + Watts + Start/Stop</span>
+                <button type="button" class="glass-button btn-primary" style="margin-top:10px; width:100%;" onclick="App.pinAndroidWidget('2x2')">+ Add 2×2 Meter</button>
+              </div>
+
+              <div class="metric-box" style="text-align:left; align-items:flex-start;">
+                <span class="eyebrow">4×4 CONTROL CENTER</span>
+                <strong style="font-size:0.95rem; margin:4px 0;">Full Telemetry Grid</strong>
+                <span class="metric-label">Timer, Extra Bank, Start, Sync, Silence</span>
+                <button type="button" class="glass-button btn-primary" style="margin-top:10px; width:100%;" onclick="App.pinAndroidWidget('4x4')">+ Add 4×4 Center</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-card glass-card" style="margin-top: 18px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">CUSTOMIZE WIDGET BUTTONS &amp; LABELS</span>
+                <h2>Widget Appearance &amp; Controls</h2>
+              </div>
+            </div>
+            <div class="config-controls">
+              <div class="form-group">
+                <label for="inputWidgetTitle">Custom Widget Header Title</label>
+                <input type="text" id="inputWidgetTitle" value="CYBER-RELAY EV RTOS" placeholder="CYBER-RELAY EV RTOS">
+              </div>
+
+              <div class="form-group">
+                <label for="selectWStudioMetric">Primary Telemetry Focus</label>
+                <select id="selectWStudioMetric" class="custom-select">
+                  <option value="all_4x4">All Telemetry (Default)</option>
+                  <option value="countdown">Countdown Focus</option>
+                  <option value="extra_bank">Extra Time Bank</option>
+                  <option value="ola_energy">Ola 4kWh Weekly Energy</option>
+                  <option value="esp_va">ESP8266 Stored Wh &amp; Watts</option>
+                  <option value="power_va">Charger Load V / A / W</option>
+                  <option value="hardware_d2">D2 Touch &amp; Relay</option>
+                </select>
+              </div>
+
+              <div class="control-box" style="padding: 10px 14px; display:flex; gap:14px; flex-wrap:wrap;">
+                <label class="custom-checkbox-label" style="width:auto;">
+                  <input type="checkbox" id="chkWStart" checked>
+                  <span class="checkbox-custom"></span>
+                  <span>Show Start/Stop Button</span>
+                </label>
+                <label class="custom-checkbox-label" style="width:auto;">
+                  <input type="checkbox" id="chkWSync" checked>
+                  <span class="checkbox-custom"></span>
+                  <span>Show Sync Button</span>
+                </label>
+                <label class="custom-checkbox-label" style="width:auto;">
+                  <input type="checkbox" id="chkWSilence" checked>
+                  <span class="checkbox-custom"></span>
+                  <span>Show Silence Siren Button</span>
+                </label>
+              </div>
+
+              <button type="button" class="glass-button btn-primary w-full" style="margin-top: 10px;" onclick="App.saveCustomWidgetStudio()">
+                <span>💾 Save &amp; Refresh All Home Screen Widgets</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- System Footer -->
+      <footer class="system-footer glass-card">
+        <div class="footer-item">
+          <span class="ft-label">RTOS KERNEL:</span>
+          <span class="ft-val">FreeRTOS Tasks</span>
+        </div>
+        <div class="footer-item">
+          <span class="ft-label">CLOUD SYNC:</span>
+          <span id="ftCloudStatus" class="ft-val" style="color:var(--accent-cyan)">Firebase Active</span>
+        </div>
+        <div class="footer-item">
+          <span class="ft-label">TOUCH LOCK:</span>
+          <span class="ft-val">Hardware Filter</span>
+        </div>
+        <div class="footer-item">
+          <span class="ft-label">UPTIME:</span>
+          <span id="espUptime" class="ft-val">00:00:00</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 1: Real-Time Admin Confirmation Popup for Mahi_Gajjar 1-Time Access -->
+  <!-- ========================================================================= -->
+  <div id="adminOneTimeApprovalModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-card modal-highlight-gold">
+      <div class="modal-header">
+        <div class="auth-icon-badge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+        </div>
+        <div>
+          <h3>User Authorization Request</h3>
+          <p class="modal-subtitle">Level 2 user <strong>Mahi_Gajjar</strong> is requesting permission.</p>
+        </div>
+        <button class="close-btn" type="button" onclick="App.dismissAdminApprovalModal()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="req-details-box">
+          <div class="req-row">
+            <span class="req-label">Requesting User:</span>
+            <strong class="text-gold" id="popupReqUser">Mahi_Gajjar</strong>
+          </div>
+          <div class="req-row">
+            <span class="req-label">Requested Action:</span>
+            <strong id="popupReqAction">Trigger Relay Active Cycle (8.0h)</strong>
+          </div>
+          <div class="req-row">
+            <span class="req-label">Session Policy:</span>
+            <span class="badge-single-use">1-Time Only (Destroy Session Immediately)</span>
+          </div>
+        </div>
+
+        <form onsubmit="event.preventDefault(); App.submitAdminApproval();">
+          <div class="form-group" style="margin-top: 14px;">
+            <label class="text-gold">Enter Yash_Gajjar Admin Password to Grant Access:</label>
+            <input type="password" id="popupAdminPassword" placeholder="Enter password to approve" required>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="glass-button btn-secondary" onclick="App.rejectAdminApproval()">Deny
+              Access</button>
+            <button type="submit" class="glass-button btn-gold">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <span>Grant 1-Time Access</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 2: Mahi_Gajjar Waiting for Admin Approval Radar Modal                -->
+  <!-- ========================================================================= -->
+  <div id="userWaitingApprovalModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-card text-center">
+      <div class="radar-spinner">
+        <div class="radar-circle circle-1"></div>
+        <div class="radar-circle circle-2"></div>
+        <div class="radar-circle circle-3"></div>
+        <div class="radar-core">🔒</div>
+      </div>
+      <h3 style="margin-top: 16px;">Waiting for Admin Confirmation</h3>
+      <p class="modal-subtitle" style="margin: 8px auto 16px; max-width: 320px;">
+        A real-time authorization popup has been sent to <strong>Yash_Gajjar</strong>. Your 1-time session will execute
+        immediately once approved.
+      </p>
+      <button class="glass-button btn-secondary" type="button" onclick="App.cancelWaitingRequest()">Cancel
+        Request</button>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 3: Firebase Cloud &amp; Local Network Settings Modal                    -->
+  <!-- ========================================================================= -->
+  <div id="cloudConfigModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <div class="auth-icon-badge" style="background: rgba(6,182,212,0.15); color: var(--accent-cyan);">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </div>
+        <div>
+          <h3>Network &amp; Firebase Cloud Config</h3>
+          <p class="modal-subtitle">Configure worldwide Firebase sync and Local ESP address.</p>
+        </div>
+        <button class="close-btn" type="button" onclick="App.closeCloudConfigModal()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="console-key-banner" style="margin-bottom: 14px; margin-top: 0;">
+          <div class="key-banner-icon">🔑</div>
+          <div class="key-banner-content">
+            <div class="key-banner-title">Service Account: <strong
+                style="color:var(--color-cyan);">cyber-relay-rtos-default-rtdb</strong></div>
+            <div class="key-banner-sub">Key loaded from <code>/Firebase_Auth_Keys</code> folder.</div>
+          </div>
+          <span class="state-badge badge-active" style="font-size:0.65rem;">KEY VALIDATED</span>
+        </div>
+        <form onsubmit="event.preventDefault(); App.saveCloudSettings();">
+          <div class="form-group">
+            <label for="cfgCloudProvider">Worldwide Cloud Engine</label>
+            <select id="cfgCloudProvider" class="custom-select">
+              <option value="mqtt" selected>Alternate MQTT Worldwide (HiveMQ / EMQX Zero-Config - Recommended)</option>
+              <option value="auto">Auto Dual Cloud (MQTT Primary + Firebase Backup)</option>
+              <option value="firebase">Firebase Realtime Database Only</option>
+            </select>
+            <span class="field-hint">MQTT works out-of-the-box without Firebase Console database setup!</span>
+          </div>
+
+          <div class="form-group">
+            <label for="cfgMqttTopic">MQTT Topic Prefix &amp; Multi-Phone Push</label>
+            <input type="text" id="cfgMqttTopic" value="cyberrelay/yash_gajjar_8266" required>
+            <span class="field-hint">Shared channel between ESP8266 and all phones (alerts on
+              ntfy.sh/cyberrelay_yash_8266_alerts)</span>
+          </div>
+
+          <div class="form-group">
+            <label for="cfgFirebaseHost">Firebase Realtime Database Host URL</label>
+            <input type="text" id="cfgFirebaseHost"
+              placeholder="e.g. cyber-relay-rtos-default-rtdb-default-rtdb.firebaseio.com" required>
+            <div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
+              <span class="quick-label" style="align-self: center; font-size: 0.65rem;">Presets:</span>
+              <button type="button" class="quick-pill"
+                onclick="document.getElementById('cfgFirebaseHost').value='cyber-relay-rtos-default-rtdb-default-rtdb.firebaseio.com'">-default-rtdb.firebaseio.com</button>
+              <button type="button" class="quick-pill"
+                onclick="document.getElementById('cfgFirebaseHost').value='cyber-relay-rtos-default-rtdb.firebaseio.com'">.firebaseio.com</button>
+              <button type="button" class="quick-pill"
+                onclick="document.getElementById('cfgFirebaseHost').value='cyber-relay-rtos-default-rtdb.asia-southeast1.firebasedatabase.app'">.asia-southeast1</button>
+            </div>
+            <span class="field-hint">Your Firebase database domain without https://</span>
+          </div>
+
+          <!-- Firebase Setup Instructions Box -->
+          <div class="console-key-banner"
+            style="background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.3); margin-top: 8px; margin-bottom: 12px;">
+            <div class="key-banner-icon" style="background: rgba(245, 158, 11, 0.2);">💡</div>
+            <div class="key-banner-content">
+              <div class="key-banner-title" style="color: #fbbf24;">Firebase RTDB Setup Checklist</div>
+              <div class="key-banner-sub" style="color: #e2e8f0; font-size: 0.72rem; line-height: 1.4;">
+                1. Visit: <a href="https://console.firebase.google.com/project/cyber-relay-rtos-default-rtdb/database"
+                  target="_blank" style="color:var(--accent-cyan); text-decoration: underline;">Firebase Console ->
+                  Realtime Database</a><br>
+                2. Click <strong>"Create Database"</strong> (choose US or Asia location).<br>
+                3. Set Security Rules to <strong>Test Mode</strong> (<code>{ ".read": true, ".write": true }</code>) so
+                the ESP8266 and App can communicate without authorization errors.
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="cfgFirebaseAuth">Firebase Database Secret / Auth Key (Optional)</label>
+            <input type="password" id="cfgFirebaseAuth"
+              placeholder="Enter Database Secret or leave blank for open rules">
+            <span class="field-hint">Required only if Firebase Database rules require authentication.</span>
+          </div>
+
+          <div class="form-group">
+            <label for="cfgEspHost">Local ESP8266 Host URL</label>
+            <input type="text" id="cfgEspHost" placeholder="http://192.168.4.1" required>
+            <span class="field-hint">Default SoftAP IP is http://192.168.4.1</span>
+          </div>
+
+          <div class="form-group">
+            <label for="cfgVercelUrl">Vercel Cloud Server URL (Auth &amp; Telemetry API)</label>
+            <input type="url" id="cfgVercelUrl" placeholder="https://your-cyberrelay.vercel.app">
+            <span class="field-hint">Saves logins, registered accounts, and telemetry on your Vercel serverless backend.</span>
+          </div>
+
+          <div class="test-conn-row">
+            <button type="button" class="glass-button btn-secondary" onclick="App.testCloudConnection()">Test Firebase
+              Ping</button>
+            <button type="button" class="glass-button btn-secondary" onclick="App.testLocalConnection()">Test ESP
+              Ping</button>
+            <button type="button" class="glass-button btn-secondary" onclick="App.testVercelConnection()">Test Vercel
+              API</button>
+          </div>
+
+          <div class="modal-actions" style="margin-top: 18px;">
+            <button type="button" class="glass-button btn-secondary"
+              onclick="App.closeCloudConfigModal()">Cancel</button>
+            <button type="submit" class="glass-button btn-primary">Save Settings</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 4: Local ESP Wi-Fi Disconnected Protection Popup Modal               -->
+  <!-- ========================================================================= -->
+  <div id="localWifiPromptModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-card text-center" style="max-width: 440px;">
+      <div class="auth-icon-badge"
+        style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; margin: 0 auto 12px; width: 62px; height: 62px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 32px; height: 32px;">
+          <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+          <path d="M1.42 9a16 16 0 0 1 21.16 0" />
+          <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+          <line x1="12" y1="20" x2="12.01" y2="20" />
+        </svg>
+      </div>
+      <h3 style="font-size: 1.25rem;">Connect Device Wi-Fi First</h3>
+      <p class="modal-subtitle" style="margin: 10px auto 16px; font-size: 0.85rem; line-height: 1.5;">
+        Your phone cannot reach the ESP8266 at <strong id="modalEspHostText">http://192.168.4.1</strong>.
+        Connect to ESP Wi-Fi (<strong>Xenithra_Tech_Wifi</strong>) — if already connected, turn OFF Mobile Data (4G/5G)
+        so Android routes local Wi-Fi, or switch to <strong>Cloud</strong> mode.
+      </p>
+      <div
+        style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 18px; text-align: left; font-size: 0.76rem; font-family: var(--font-mono);">
+        <div>• Wi-Fi SSID: <strong style="color:var(--accent-amber)">Xenithra_Tech_Wifi</strong></div>
+        <div>• Password: <strong style="color:var(--accent-amber)">XenOS@123</strong></div>
+        <div>• Gateway IP: <strong style="color:var(--accent-cyan)">http://192.168.4.1</strong></div>
+      </div>
+      <div class="modal-actions" style="justify-content: center; gap: 8px;">
+        <button type="button" class="glass-button btn-primary"
+          onclick="App.setConnectionMode('cloud'); App.closeLocalWifiModal();">Switch to Cloud</button>
+        <button type="button" class="glass-button btn-secondary" onclick="App.retryLocalConnection()">Retry
+          Connection</button>
+        <button type="button" class="glass-button" onclick="App.closeLocalWifiModal()">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 5: ESP8266 LittleFS Database Password Reset Modal                   -->
+  <!-- ========================================================================= -->
+  <div id="forgotPasswordModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-card" style="max-width: 480px;">
+      <div class="modal-header">
+        <div class="auth-icon-badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+        </div>
+        <div>
+          <h3>Reset Password</h3>
+          <p class="modal-subtitle">Directly updates ESP8266 chip database</p>
+        </div>
+        <button class="close-btn" type="button" onclick="App.closeForgotPasswordModal()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <form onsubmit="event.preventDefault(); App.submitForgotPassword();">
+          <div class="form-group">
+            <label for="resetTargetUser">Select Account to Recover</label>
+            <div class="input-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <select id="resetTargetUser" class="custom-select" onchange="App.onResetUserChange()">
+                <option value="Yash_Gajjar">Yash_Gajjar (Super Admin)</option>
+                <option value="Mahi_Gajjar">Mahi_Gajjar (Guarded Operator)</option>
+                <option value="Guest">Guest (Guest Analytics)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="resetAuthKey" id="lblResetAuthKey">Admin Password or Master Recovery PIN</label>
+            <div class="input-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon
+                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+              </svg>
+              <input type="password" id="resetAuthKey" placeholder="Admin password or PIN (CYBER-8266-ROOT)" required
+                autocomplete="off">
+              <button type="button" class="btn-toggle-eye"
+                onclick="App.togglePasswordVisibility('resetAuthKey')">👁️</button>
+            </div>
+            <p class="input-helper-text" id="resetAuthKeyHelp"
+              style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Master PIN:
+              <code>CYBER-8266-ROOT</code> or Admin password
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label for="resetNewPassword">New Password</label>
+            <div class="input-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <input type="password" id="resetNewPassword" placeholder="Minimum 6 characters" required
+                autocomplete="new-password">
+              <button type="button" class="btn-toggle-eye"
+                onclick="App.togglePasswordVisibility('resetNewPassword')">👁️</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="resetConfirmPassword">Confirm New Password</label>
+            <div class="input-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <input type="password" id="resetConfirmPassword" placeholder="Re-enter new password" required
+                autocomplete="new-password">
+            </div>
+          </div>
+
+          <div class="modal-actions" style="margin-top: 18px;">
+            <button type="button" class="glass-button btn-secondary"
+              onclick="App.closeForgotPasswordModal()">Cancel</button>
+            <button type="submit" class="glass-button btn-primary" id="btnSubmitPasswordReset">Save on ESP Chip</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 6: Dynamic Multi-Relay Configuration & Hardware Pin Binding Modal   -->
+  <!-- ========================================================================= -->
+  <div id="addRelayModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-card" style="max-width: 520px;">
+      <div class="modal-header">
+        <div class="auth-icon-badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+            <path d="M12 8v8M8 12h8" />
+          </svg>
+        </div>
+        <div>
+          <h3 id="relayModalTitle">Configure Relay Channel</h3>
+          <p class="modal-subtitle">Bind ESP8266 GPIO pins with independent timer countdowns</p>
+        </div>
+        <button class="close-btn" type="button" onclick="App.closeAddRelayModal()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <form onsubmit="event.preventDefault(); App.handleRelayFormSubmit();">
+          <input type="hidden" id="relayFormId" value="0">
+
+          <div class="form-group">
+            <label for="relayFormName">Relay Label / Device Name</label>
+            <div class="input-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+              </svg>
+              <input type="text" id="relayFormName" placeholder="e.g. Relay 2 (Water Pump)" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="relayFormPin">ESP8266 Hardware GPIO Pin Binding</label>
+            <div class="input-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0" />
+              </svg>
+              <select id="relayFormPin" class="custom-select" required>
+                <option value="14">GPIO14 (NodeMCU D5) [Recommended Safe Output]</option>
+                <option value="12">GPIO12 (NodeMCU D6) [Recommended Safe Output]</option>
+                <option value="13">GPIO13 (NodeMCU D7) [Recommended Safe Output]</option>
+                <option value="16">GPIO16 (NodeMCU D0) [Standard Output]</option>
+                <option value="5">GPIO5 (NodeMCU D1) [Primary Relay default]</option>
+                <option value="4">GPIO4 (NodeMCU D2) [Touch Sensor / GPIO]</option>
+                <option value="0">GPIO0 (NodeMCU D3) [Boot Pull-up]</option>
+                <option value="2">GPIO2 (NodeMCU D4) [LED / Pull-up]</option>
+              </select>
+            </div>
+            <p style="font-size: 0.72rem; color: var(--text-muted); margin-top: 3px;">
+              * Note: GPIO15 (D8) is reserved for the hardware acoustic buzzer.
+            </p>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group">
+              <label for="relayFormOnHours">ON Duration (Hours)</label>
+              <input type="number" id="relayFormOnHours" min="0.1" max="72" step="0.5" value="8.0" required>
+            </div>
+            <div class="form-group">
+              <label for="relayFormLockoutDays">Lockout/OFF Duration (Days)</label>
+              <input type="number" id="relayFormLockoutDays" min="0" max="365" step="0.5" value="8.0" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="relayFormActiveLevel">Relay Trigger Logic Level</label>
+            <select id="relayFormActiveLevel" class="custom-select">
+              <option value="0">Active LOW (Standard Relay Modules - Recommended)</option>
+              <option value="1">Active HIGH (High-trigger SSR / Transistor)</option>
+            </select>
+          </div>
+
+          <div class="modal-actions" style="margin-top: 18px;">
+            <button type="button" class="glass-button btn-secondary" onclick="App.closeAddRelayModal()">Cancel</button>
+            <button type="submit" class="glass-button btn-primary" id="btnSaveRelayConfig">Save Relay Hardware</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 7: App Alerts & Notifications Center Drawer Modal                   -->
+  <!-- ========================================================================= -->
+  <div id="notificationsModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-card" style="max-width: 500px;">
+      <div class="modal-header">
+        <div class="auth-icon-badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
+        </div>
+        <div>
+          <h3>Switch Alerts &amp; Notifications</h3>
+          <p class="modal-subtitle">Real-time log of relay ON/OFF transitions &amp; buzzer triggers</p>
+        </div>
+        <button class="close-btn" type="button" onclick="App.closeNotificationsModal()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="console-key-banner" style="margin-top: 0; margin-bottom: 10px;">
+          <div class="key-banner-icon">📲</div>
+          <div class="key-banner-content">
+            <div class="key-banner-title">Phone Background Push Channel Active</div>
+            <div class="key-banner-sub">Push Channel: <strong>ntfy.sh/cyberrelay_yash_8266_alerts</strong> — sends
+              alerts to your phone even when app is closed!</div>
+          </div>
+        </div>
+        <div class="notifications-list" id="notificationsList">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="modal-actions" style="margin-top: 14px; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="glass-button btn-green-start" onclick="App.enableBrowserPushPermission()">📲 Push
+            Test to Phone</button>
+          <button type="button" class="glass-button btn-secondary" onclick="App.clearAllNotifications()">Clear
+            Log</button>
+          <button type="button" class="glass-button btn-primary" onclick="App.closeNotificationsModal()">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 8: 6-DIGIT LOGIN OTP VERIFICATION POPUP MODAL (Req 7)               -->
+  <!-- ========================================================================= -->
+  <!-- MODAL 7B: 4x4 EXTENSION WIDGET POPUP DOCK (Req 7)                         -->
+  <!-- ========================================================================= -->
+  <div id="widget4x4Modal" class="modal-backdrop hidden">
+    <div class="modal-card glass-card" style="max-width: 420px;">
+      <div class="modal-header">
+        <div class="auth-icon-badge ev-obsidian-logo" style="width: 44px; height: 44px; padding: 4px;">
+          <svg viewBox="0 0 64 64" fill="none">
+            <path d="M32 6L54 19v26L32 58L10 45V19z" stroke="#00f5a0" stroke-width="3.6" fill="rgba(0,245,160,0.08)" />
+            <path d="M36 14L27 32h7l-4 17 11-19h-7z" fill="#00f5a0" />
+          </svg>
+        </div>
+        <div>
+          <h3>4x4 / 4x6 Widget Dock</h3>
+          <p class="modal-subtitle">Compact Live Telemetry &amp; Quick Switch</p>
+        </div>
+        <button class="close-btn" type="button" onclick="App.closeWidgetQuickFocus()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label for="modalWidgetMetricSelect">Choose 4x4 Primary Display</label>
+          <select id="modalWidgetMetricSelect" class="custom-select theme-mini-select"
+            onchange="App.setWidgetMetric(this.value)">
+            <option value="all_4x4">4x4 All Telemetry Grid</option>
+            <option value="countdown">Countdown Timer Focus</option>
+            <option value="extra_bank">Extra Time Reserve Bank</option>
+            <option value="ola_energy">Ola EV 4kWh Battery &amp; Weekly Hrs</option>
+            <option value="power_va">Live Voltage, Amps &amp; Watts (W)</option>
+            <option value="hardware_d2">D2 Touch &amp; Relay Switch Status</option>
+          </select>
+        </div>
+        <div class="widget-4x4-board modal-square-4x4" id="modalWidget4x4Board">
+          <div class="w4-cell">
+            <span class="w4-lbl" id="mw4Lbl1">PRIMARY FOCUS</span>
+            <strong class="w4-val" id="mw4Val1">00:00:00</strong>
+            <span class="w4-sub" id="mw4Sub1">Synced</span>
+          </div>
+          <div class="w4-cell">
+            <span class="w4-lbl" id="mw4Lbl2">EXTRA BANK</span>
+            <strong class="w4-val" id="mw4Val2">0.0 hrs</strong>
+            <span class="w4-sub" id="mw4Sub2">Reserve</span>
+          </div>
+          <div class="w4-cell">
+            <span class="w4-lbl" id="mw4Lbl3">BATTERY 4kWh</span>
+            <strong class="w4-val" id="mw4Val3">7.0h/wk</strong>
+            <span class="w4-sub" id="mw4Sub3">0.571 kW</span>
+          </div>
+          <div class="w4-cell">
+            <span class="w4-lbl" id="mw4Lbl4">RELAY / D2</span>
+            <strong class="w4-val" id="mw4Val4">READY</strong>
+            <span class="w4-sub" id="mw4Sub4">Offline OK</span>
+          </div>
+        </div>
+        <div class="modal-actions" style="margin-top: 14px;">
+          <button type="button" class="glass-button btn-green-start" onclick="App.triggerVirtualTouch()">👆 Start /
+            Toggle Relay</button>
+          <button type="button" class="glass-button btn-secondary" onclick="App.closeWidgetQuickFocus()">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 8: 6-DIGIT LOGIN OTP VERIFICATION POPUP MODAL (FIXED HIDDEN WRAP)   -->
+  <!-- ========================================================================= -->
+  <div id="otpVerificationModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-card modal-highlight-gold" style="max-width: 440px;">
+      <div class="modal-header">
+        <div class="auth-icon-badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+        </div>
+        <div>
+          <h3>OTP Security Verification</h3>
+          <p class="modal-subtitle">Verify 6-digit OTP for <strong id="otpTargetUsername">User</strong></p>
+        </div>
+        <button class="close-btn" type="button" onclick="App.cancelOtpLogin()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="console-key-banner" style="margin-top: 0; margin-bottom: 12px;">
+          <div class="key-banner-icon">📲</div>
+          <div class="key-banner-content">
+            <div class="key-banner-title">OTP Dispatched (Expires in <strong id="otpCountdownText">120s</strong>)</div>
+            <div class="key-banner-sub" id="otpDispatchInfo">Sent to Admin Push (ntfy.sh) &amp; ESP8266 Serial/Logs.
+              First Admin login bypassed OTP automatically.</div>
+          </div>
+        </div>
+
+        <form onsubmit="event.preventDefault(); App.verifyLoginOtp();">
+          <div class="form-group">
+            <label for="inputLoginOtp">Enter 6-Digit OTP</label>
+            <input type="text" id="inputLoginOtp" inputmode="numeric" maxlength="6" placeholder="e.g. 482910"
+              style="text-align: center; font-size: 1.35rem; letter-spacing: 0.3em; font-weight: 800;" required>
+          </div>
+
+          <div
+            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-link-forgot" onclick="App.resendLoginOtp()">🔄 Resend OTP
+              Notification</button>
+            <button type="button" id="btnAdminOfflineOtpHint" class="btn-link-forgot"
+              onclick="App.revealOfflineOtpHint()" style="color: var(--accent-cyan);">🔑 Show OTP Code</button>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="glass-button btn-secondary" onclick="App.cancelOtpLogin()">Cancel</button>
+            <button type="submit" class="glass-button btn-green-start">Verify OTP &amp; Login</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>

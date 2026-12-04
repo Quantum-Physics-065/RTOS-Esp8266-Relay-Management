@@ -44,7 +44,8 @@ StateManager::StateManager() :
   _autoSchedMin(0),
   _lastAutoTrigMinute(0),
   _logCount(0),
-  _ackVerified(false)
+  _ackVerified(false),
+  _otaPort500Enabled(OTA_PORT_500_DEFAULT)
 {
   memset(_relays, 0, sizeof(_relays));
   _alertMsg[0] = '\0';
@@ -356,6 +357,11 @@ void StateManager::begin() {
   // Request background SNTP as backup when WiFi internet is connected
   configTime(0, 0, "pool.ntp.org", "time.nist.gov");
 
+  // Restore persisted Admin Port 500 OTA toggle from Flash
+  SystemSettings bootCfg;
+  storageDB.loadSettings(bootCfg);
+  _otaPort500Enabled = bootCfg.otaPort500Enabled;
+
   // Load relays from LittleFS or restore legacy settings
   if (!loadAllRelays()) {
     SystemSettings legacySettings;
@@ -544,6 +550,18 @@ void StateManager::setAutoSchedule(bool enabled, int8_t day, uint8_t hour, uint8
     snprintf(_scheduleNote, sizeof(_scheduleNote), "Ready (ON/OFF Allowed)");
   }
   markPersistPending();
+}
+
+void StateManager::setOtaPort500Enabled(bool enabled) {
+  _otaPort500Enabled = enabled;
+  _telemetryDirty = true;
+  SystemSettings s;
+  storageDB.loadSettings(s);
+  s.onHours = _relays[0].onHours;
+  s.lockoutDays = _relays[0].lockoutDays;
+  s.otaPort500Enabled = enabled;
+  storageDB.saveSettings(s);
+  addSystemLog("OTA_PORT", enabled ? "Admin ENABLED OTA Port 500" : "Admin DISABLED OTA Port 500");
 }
 
 void StateManager::syncDateTime(uint32_t epochSec, int32_t tzOffsetSec, const char* source) {
@@ -1591,6 +1609,8 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   JsonObject cfg = doc.createNestedObject("config");
   cfg["onHours"] = _relays[0].onHours;
   cfg["lockoutDays"] = _relays[0].lockoutDays;
+  doc["otaPort500Enabled"] = _otaPort500Enabled;
+  doc["otaPort"] = OTA_PORT;
 
   // Multi-Relay array with dedicated pins and separate countdowns
   JsonArray relaysArr = doc.createNestedArray("relays");

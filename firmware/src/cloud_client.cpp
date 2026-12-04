@@ -412,6 +412,9 @@ void CloudClient::processCommandPayload(const String& payload) {
     uint8_t hr = doc["hour"] | 22;
     uint8_t mn = doc["minute"] | 0;
     stateManager.setAutoSchedule(en, day, hr, mn);
+  } else if (strcmp(action, "SET_OTA_PORT") == 0 || strcmp(action, "SET_OTA_PORT_500") == 0) {
+    bool en = doc["enabled"] | true;
+    stateManager.setOtaPort500Enabled(en);
   } else if (strcmp(action, "UPSERT_USER") == 0) {
     const char* uName = doc["targetUser"] | (doc["username"] | "");
     const char* uPass = doc["password"] | "";

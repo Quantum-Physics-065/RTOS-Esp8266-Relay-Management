@@ -770,6 +770,7 @@ String StorageDB::getUsersJson() {
 bool StorageDB::loadSettings(SystemSettings& settings) {
   settings.onHours = DEFAULT_ON_HOURS;
   settings.lockoutDays = DEFAULT_LOCKOUT_DAYS;
+  settings.otaPort500Enabled = OTA_PORT_500_DEFAULT;
 
   if (!_fsMounted || !LittleFS.exists("/settings.json")) {
     return false;
@@ -785,6 +786,7 @@ bool StorageDB::loadSettings(SystemSettings& settings) {
 
   settings.onHours = doc["onHours"] | DEFAULT_ON_HOURS;
   settings.lockoutDays = doc["lockoutDays"] | DEFAULT_LOCKOUT_DAYS;
+  settings.otaPort500Enabled = doc.containsKey("otaPort500Enabled") ? (doc["otaPort500Enabled"] | OTA_PORT_500_DEFAULT) : OTA_PORT_500_DEFAULT;
 
   if (settings.onHours < MIN_ON_HOURS) settings.onHours = MIN_ON_HOURS;
   if (settings.onHours > MAX_ON_HOURS) settings.onHours = MAX_ON_HOURS;
@@ -800,6 +802,7 @@ bool StorageDB::saveSettings(const SystemSettings& settings) {
   StaticJsonDocument<256> doc;
   doc["onHours"] = settings.onHours;
   doc["lockoutDays"] = settings.lockoutDays;
+  doc["otaPort500Enabled"] = settings.otaPort500Enabled;
 
   File f = LittleFS.open("/settings.json", "w");
   if (!f) return false;

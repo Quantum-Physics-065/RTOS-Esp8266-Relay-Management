@@ -1,0 +1,49 @@
+name: Build iOS IPA (CyberRelay RTOS)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'web_app/**'
+      - 'ios_app/**'
+      - '.github/workflows/build_ios_ipa.yml'
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync Web App assets into iOS bundle
+        run: |
+          mkdir -p ios_app/CyberRelayApp/web
+          cp web_app/index.html web_app/app.js web_app/style.css ios_app/CyberRelayApp/web/
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build CyberRelay-RTOS.ipa (unsigned sideloadable for AltStore/Sideloadly)
+        run: |
+          cd ios_app
+          xcodegen generate
+          xcodebuild \
+            -project CyberRelay.xcodeproj \
+            -scheme CyberRelay \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/CyberRelay.xcarchive \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+          mkdir -p Payload
+          cp -R build/CyberRelay.xcarchive/Products/Applications/CyberRelay.app Payload/
+          zip -r ../CyberRelay-RTOS.ipa Payload
+
+      - name: Upload CyberRelay-RTOS.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CyberRelay-RTOS-iOS-IPA
+          path: CyberRelay-RTOS.ipa

@@ -120,6 +120,8 @@ public:
   }
   bool isAckVerified() const { return _ackVerified; }
   void setAckVerified(bool v) { _ackVerified = v; }
+  bool isOtaPort500Enabled() const { return _otaPort500Enabled; }
+  void setOtaPort500Enabled(bool enabled);
 
   // Status Getters (Primary Channel 1)
   SystemMode getMode() const { return _relays[0].mode; }
@@ -210,6 +212,7 @@ private:
   SystemLogEntry _systemLogs[MAX_SYSTEM_LOGS];
   int _logCount;
   bool _ackVerified;
+  bool _otaPort500Enabled;
 
   void applyRelayHardware(int index, bool active);
   void transitionRelayTo(int index, SystemMode newMode);

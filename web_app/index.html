@@ -3,8 +3,13 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#08090c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CyberRelay">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <title>CYBER-RELAY RTOS // Smart IoT &amp; Firebase Control</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -738,10 +743,9 @@
               </div>
             </div>
 
-            <!-- Action Controls (Req 4: 2 Start Options — Hardware D2 Touch OR App Button) -->
+            <!-- Action Controls (Simple Single Start / Stop Button + Physical D2 Touch Support) -->
             <div class="dual-start-banner" id="dualStartBanner">
-              <span>⚡ <strong>2 Start Options:</strong> Touch Hardware <strong>D2 Sensor</strong> OR press the App Start
-                button below to start/stop relay:</span>
+              <span>⚡ Tap <strong>Start</strong> below or touch hardware <strong>D2 Sensor</strong> to run relay.</span>
             </div>
             <div class="action-buttons-group" id="controlsGroup">
               <!-- Direct ON/OFF Master Toggle Button -->
@@ -1356,6 +1360,22 @@
               </table>
             </div>
           </div>
+
+          <!-- Admin Only: Wireless OTA Port 500 Enable / Disable Control -->
+          <div id="adminOtaPortSection" class="grid-card glass-card" style="margin-top: 20px; display: none;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">ADMIN SECURITY CONTROL // FIRMWARE OTA PORT 500</span>
+                <h2>📡 Wireless OTA Port 500 Access</h2>
+                <p class="card-subtext">Enable or disable ArduinoOTA &amp; HTTP OTA Listener on <strong>Port 500</strong> (persisted in ESP8266 Flash).</p>
+              </div>
+              <span class="state-badge badge-active" id="adminOtaPortBadge">PORT 500 ENABLED</span>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px;">
+              <button type="button" id="btnAdminEnableOta500" class="glass-button btn-green-start" onclick="App.setOtaPort500(true)">✅ Enable Port 500 (OTA ON)</button>
+              <button type="button" id="btnAdminDisableOta500" class="glass-button btn-danger" onclick="App.setOtaPort500(false)">🛑 Disable Port 500 (OTA OFF)</button>
+            </div>
+          </div>
         </section>
 
         <!-- =================================================================== -->
@@ -1590,14 +1610,18 @@
           <div class="grid-card glass-card" style="margin-top: 20px;">
             <div class="card-header">
               <div class="card-title-group">
-                <span class="eyebrow">WIRELESS FIRMWARE FLASHING (LTS v3.2)</span>
+                <span class="eyebrow">WIRELESS FIRMWARE FLASHING (PORT 500 // LTS v3.2)</span>
                 <h2>📡 Wireless OTA Firmware Update (.bin)</h2>
-                <p class="card-subtext">Flash new ESP8266 firmware wirelessly via HTTP /api/ota or ArduinoOTA (<code>CyberRelay-ESP8266</code>). Plays <strong>3 Crisp Beeps for OK</strong> or <strong>2 Long Beeps for FAIL</strong>.</p>
+                <p class="card-subtext">Flash new ESP8266 firmware wirelessly via HTTP Port 500 (<code>/api/ota</code> or <code>ArduinoOTA</code> <code>CyberRelay-ESP8266:500</code>). Plays <strong>3 Crisp Beeps for OK</strong> or <strong>2 Long Beeps for FAIL</strong>.</p>
               </div>
-              <span class="state-badge badge-active">OTA READY</span>
+              <span class="state-badge badge-active" id="otaPort500Badge">PORT 500 ENABLED</span>
             </div>
 
             <div class="config-controls" style="margin-top: 10px;">
+              <div id="settingsOtaAdminToggle" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                <button type="button" id="btnSettingsEnableOta500" class="glass-button btn-green-start" style="font-size:0.78rem; padding:6px 12px;" onclick="App.setOtaPort500(true)">🔓 Enable Port 500</button>
+                <button type="button" id="btnSettingsDisableOta500" class="glass-button btn-danger" style="font-size:0.78rem; padding:6px 12px;" onclick="App.setOtaPort500(false)">🔒 Disable Port 500</button>
+              </div>
               <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
                 <input type="file" id="otaBinFile" accept=".bin" style="flex: 1; min-width: 190px; padding: 8px; border-radius: 8px;">
                 <button type="button" class="glass-button btn-primary" id="btnUploadOta" onclick="App.uploadOtaFirmware()">
@@ -2458,10 +2482,10 @@
 
           <div
             style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
-            <button type="button" class="btn-link-forgot" onclick="App.resendLoginOtp()">🔄 Request Admin OTP
-              Again</button>
+            <button type="button" class="btn-link-forgot" onclick="App.resendLoginOtp()">🔄 Resend OTP
+              Notification</button>
             <button type="button" id="btnAdminOfflineOtpHint" class="btn-link-forgot"
-              onclick="App.revealOfflineOtpHint()" style="color: var(--accent-cyan);">📡 Admin Recovery OTP</button>
+              onclick="App.revealOfflineOtpHint()" style="color: var(--accent-cyan);">🔑 Show OTP Code</button>
           </div>
 
           <div class="modal-actions">

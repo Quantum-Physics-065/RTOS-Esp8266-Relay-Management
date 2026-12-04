@@ -4,7 +4,11 @@
     { "source": "/", "destination": "/web_app/index.html" },
     { "source": "/index.html", "destination": "/web_app/index.html" },
     { "source": "/app.js", "destination": "/web_app/app.js" },
-    { "source": "/style.css", "destination": "/web_app/style.css" }
+    { "source": "/style.css", "destination": "/web_app/style.css" },
+    { "source": "/manifest.webmanifest", "destination": "/web_app/manifest.webmanifest" },
+    { "source": "/sw.js", "destination": "/web_app/sw.js" },
+    { "source": "/apple-touch-icon.png", "destination": "/web_app/apple-touch-icon.png" },
+    { "source": "/icon-512.png", "destination": "/web_app/icon-512.png" }
   ],
   "headers": [
     {
