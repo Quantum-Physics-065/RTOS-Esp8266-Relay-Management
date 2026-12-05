@@ -216,6 +216,7 @@ void WebServerAPI::setupRoutes() {
       if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
         Update.printError(Serial);
       }
+      ESP.wdtFeed();
       yield();
     } else if (upload.status == UPLOAD_FILE_END) {
       if (!Update.end(true)) {
@@ -230,8 +231,14 @@ void WebServerAPI::setupRoutes() {
   );
 
   // Dedicated Port 500 OTA Web Server routes (enabled/disabled dynamically by Admin)
-  _otaServer.on("/api/ota", HTTP_OPTIONS, sendCORS);
-  _otaServer.on("/update", HTTP_OPTIONS, sendCORS);
+  auto sendOtaCORS = [this]() {
+    _otaServer.sendHeader("Access-Control-Allow-Origin", "*");
+    _otaServer.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    _otaServer.sendHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    _otaServer.send(204);
+  };
+  _otaServer.on("/api/ota", HTTP_OPTIONS, sendOtaCORS);
+  _otaServer.on("/update", HTTP_OPTIONS, sendOtaCORS);
   _otaServer.on("/", HTTP_GET, [this]() {
     _otaServer.send(200, "text/html",
       "<html><body style='font-family:sans-serif;background:#08090c;color:#fff;padding:24px'>"

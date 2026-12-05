@@ -840,6 +840,9 @@ const App = (() => {
     const o = document.getElementById('sidebarOverlay');
     if (s) s.classList.add('open');
     if (o) o.classList.add('active');
+    if (window.innerWidth <= 900 && document.body) {
+      document.body.classList.add('sidebar-open');
+    }
   }
 
   function closeSidebar() {
@@ -847,6 +850,9 @@ const App = (() => {
     const o = document.getElementById('sidebarOverlay');
     if (s) s.classList.remove('open');
     if (o) o.classList.remove('active');
+    if (document.body) {
+      document.body.classList.remove('sidebar-open');
+    }
   }
 
   function switchAuthTab(tab) {
@@ -4576,7 +4582,43 @@ const App = (() => {
       el.className = 'state-badge ' + (enabled ? 'badge-active' : 'badge-off');
     });
     const btnUp = document.getElementById('btnUploadOta');
+    const btnAdminUp = document.getElementById('btnAdminUploadOta');
     if (btnUp) btnUp.disabled = !enabled;
+    if (btnAdminUp) btnAdminUp.disabled = !enabled;
+  }
+
+  function triggerOtaFilePicker() {
+    const fileEl = document.getElementById('otaBinFile');
+    if (!fileEl) return;
+    try {
+      // Allow re-picking the same file or retrying cleanly after cancel
+      fileEl.disabled = false;
+      fileEl.value = '';
+      fileEl.click();
+    } catch (e) {
+      toast('Unable to open firmware picker: ' + e.message, 'error');
+    }
+  }
+
+  function onOtaFileSelected(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    const label = file ? `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)` : 'No file selected';
+    ['otaSelectedFile', 'adminOtaSelectedFile'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = label;
+    });
+    const statusMsg = file
+      ? `Ready to flash: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB). Tap Upload & Flash OTA.`
+      : 'Select compiled firmware .bin while connected on Local AP/Wi-Fi.';
+    ['otaStatusText', 'adminOtaStatusText'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = statusMsg;
+    });
+    if (file && !/\.bin$/i.test(file.name)) {
+      toast('Selected file does not end with .bin — make sure it is a compiled ESP8266 firmware binary', 'warning');
+    } else if (file) {
+      toast(`Selected ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`, 'info');
+    }
   }
 
   async function setOtaPort500(enableFlag) {
@@ -4598,8 +4640,9 @@ const App = (() => {
 
   async function uploadOtaFirmware() {
     const fileEl = document.getElementById('otaBinFile');
-    const statusEl = document.getElementById('otaStatusText');
-    const btn = document.getElementById('btnUploadOta');
+    const statusEls = [document.getElementById('otaStatusText'), document.getElementById('adminOtaStatusText')].filter(Boolean);
+    const setStatus = (txt) => statusEls.forEach(el => { el.textContent = txt; });
+    const btns = [document.getElementById('btnUploadOta'), document.getElementById('btnAdminUploadOta')].filter(Boolean);
     const file = fileEl && fileEl.files && fileEl.files[0];
     if (!state.system.otaPort500Enabled) {
       toast('OTA Port 500 is disabled! Admin must enable Port 500 first.', 'error');
@@ -4607,13 +4650,19 @@ const App = (() => {
     }
     if (!file) {
       toast('Please choose a compiled .bin firmware file first', 'error');
+      triggerOtaFilePicker();
       return;
     }
     if (!state.espHost) {
       toast('Local ESP AP host required for HTTP OTA flash', 'error');
       return;
     }
-    if (btn) btn.disabled = true;
+    btns.forEach(b => { b.disabled = true; });
+    // Returning from Android's file picker Activity pauses & unbinds local Wi-Fi — re-bind cleanly before uploading!
+    if (typeof bindNativeLocalWifi === 'function') {
+      bindNativeLocalWifi(true);
+      await new Promise(r => setTimeout(r, 180));
+    }
     const baseHost = state.espHost.replace(/\/+$/, '');
     const port500Url = (() => {
       try {
@@ -4623,29 +4672,38 @@ const App = (() => {
         return `${baseHost}/api/ota`;
       }
     })();
-    if (statusEl) statusEl.textContent = `Uploading ${file.name} (${Math.round(file.size / 1024)} KB) to Port 500...`;
+    setStatus(`Uploading ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB) to Port 500...`);
     try {
       const fd = new FormData();
       fd.append('firmware', file, file.name);
+      const postWithTimeout = async (url) => {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const tid = ctrl ? setTimeout(() => ctrl.abort(), 45000) : null;
+        try {
+          return await fetch(url, { method: 'POST', body: fd, signal: ctrl ? ctrl.signal : undefined });
+        } finally {
+          if (tid) clearTimeout(tid);
+        }
+      };
       let res = null;
       try {
-        res = await fetch(port500Url, { method: 'POST', body: fd });
+        res = await postWithTimeout(port500Url);
       } catch (e500) {
-        res = await fetch(`${baseHost}/api/ota`, { method: 'POST', body: fd });
+        res = await postWithTimeout(`${baseHost}/api/ota`);
       }
       if (res.ok) {
-        if (statusEl) statusEl.textContent = 'OTA Flash OK! ESP8266 playing 3 crisp beeps and rebooting...';
+        setStatus('OTA Flash OK! ESP8266 playing 3 crisp beeps and rebooting...');
         toast('OTA Firmware Flashed OK! (3 Beeps)', 'success');
       } else {
         const msg = await res.text();
-        if (statusEl) statusEl.textContent = `OTA Failed (${res.status}): ${msg} — ESP played 2 long fail beeps.`;
+        setStatus(`OTA Failed (${res.status}): ${msg} — ESP played 2 long fail beeps.`);
         toast('OTA Failed (2 Long Beeps)', 'error');
       }
     } catch (e) {
-      if (statusEl) statusEl.textContent = `OTA Error: ${e.message}`;
+      setStatus(`OTA Error: ${e.message}`);
       toast('OTA Upload Failed: ' + e.message, 'error');
     } finally {
-      if (btn) btn.disabled = !state.system.otaPort500Enabled;
+      btns.forEach(b => { b.disabled = !state.system.otaPort500Enabled; });
     }
   }
 
@@ -5864,6 +5922,7 @@ const App = (() => {
       controls.forEach(ctrl => {
         if (ctrl.id === 'btnOpenCloudCfg' || ctrl.id === 'btnDarkLightToggle' ||
             ctrl.id === 'btnTestLocal' || ctrl.id === 'btnTestCloud' ||
+            ctrl.id === 'otaBinFile' || ctrl.id === 'btnChooseOtaFile' || ctrl.id === 'btnAdminChooseOtaFile' ||
             (ctrl.classList && (ctrl.classList.contains('theme-chip') || ctrl.classList.contains('btn-dark-white-toggle')))) {
           return;
         }
@@ -6225,6 +6284,8 @@ const App = (() => {
     testLocalConnection,
     testVercelConnection,
     uploadOtaFirmware,
+    triggerOtaFilePicker,
+    onOtaFileSelected,
     setOtaPort500,
     testOtaBeeps,
     openInstallModal,

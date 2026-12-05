@@ -7,11 +7,14 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
+import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Network;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -20,6 +23,7 @@ import android.view.Window;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -31,7 +35,9 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private static final String TAG = "CyberRelay-App";
+    private static final int FILE_CHOOSER_REQ_CODE = 2048;
     private WebView webView;
+    private ValueCallback<Uri[]> filePathCallback;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -119,6 +125,7 @@ public class MainActivity extends Activity {
         }
 
         webView.setBackgroundColor(Color.parseColor("#07090E"));
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         // Hardware acceleration for 60-120fps butter-smooth rendering
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
 
@@ -155,7 +162,96 @@ public class MainActivity extends Activity {
                         consoleMessage.sourceId());
                 return true;
             }
+
+            @Override
+            public boolean onShowFileChooser(WebView view,
+                                             ValueCallback<Uri[]> callback,
+                                             FileChooserParams fileChooserParams) {
+                if (filePathCallback != null) {
+                    try {
+                        filePathCallback.onReceiveValue(null);
+                    } catch (Exception ignored) {
+                    }
+                    filePathCallback = null;
+                }
+                filePathCallback = callback;
+
+                boolean imagesOnly = false;
+                if (fileChooserParams != null && fileChooserParams.getAcceptTypes() != null) {
+                    String[] accepts = fileChooserParams.getAcceptTypes();
+                    if (accepts.length > 0) {
+                        boolean hasImage = false;
+                        boolean hasNonImage = false;
+                        for (String a : accepts) {
+                            if (a == null || a.trim().isEmpty()) continue;
+                            String lower = a.trim().toLowerCase();
+                            if (lower.startsWith("image/")) {
+                                hasImage = true;
+                            } else {
+                                hasNonImage = true;
+                            }
+                        }
+                        imagesOnly = hasImage && !hasNonImage;
+                    }
+                }
+
+                Intent pickIntent = new Intent(Intent.ACTION_GET_CONTENT);
+                pickIntent.addCategory(Intent.CATEGORY_OPENABLE);
+                // Android OEM file pickers often hide .bin files under strict MIME filters, so use */* for firmware
+                pickIntent.setType(imagesOnly ? "image/*" : "*/*");
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT && !imagesOnly) {
+                    pickIntent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/octet-stream", "*/*"});
+                }
+                Intent chooserIntent = Intent.createChooser(
+                        pickIntent, imagesOnly ? "Select QR / Image File" : "Select ESP8266 Firmware (.bin)"
+                );
+                try {
+                    startActivityForResult(chooserIntent, FILE_CHOOSER_REQ_CODE);
+                    return true;
+                } catch (Exception e) {
+                    Log.e(TAG, "Unable to open file chooser: " + e.getMessage());
+                    if (filePathCallback != null) {
+                        filePathCallback.onReceiveValue(null);
+                        filePathCallback = null;
+                    }
+                    Toast.makeText(MainActivity.this, "No file manager found to pick .bin file", Toast.LENGTH_LONG).show();
+                    return false;
+                }
+            }
         });
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != FILE_CHOOSER_REQ_CODE || filePathCallback == null) {
+            return;
+        }
+        Uri[] results = null;
+        try {
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                Uri dataUri = data.getData();
+                if (dataUri != null) {
+                    results = new Uri[]{dataUri};
+                } else if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                    ClipData clip = data.getClipData();
+                    results = new Uri[clip.getItemCount()];
+                    for (int i = 0; i < clip.getItemCount(); i++) {
+                        results[i] = clip.getItemAt(i).getUri();
+                    }
+                } else {
+                    results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "File chooser result error: " + e.getMessage());
+            results = null;
+        }
+        try {
+            filePathCallback.onReceiveValue(results);
+        } finally {
+            filePathCallback = null;
+        }
     }
 
     @Override
