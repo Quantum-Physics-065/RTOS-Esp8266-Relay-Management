@@ -7,10 +7,13 @@
 
 ModbusTCPServer modbusServer;
 
-ModbusTCPServer::ModbusTCPServer() : _server(MODBUS_TCP_PORT), _running(false) {
+ModbusTCPServer::ModbusTCPServer()
+  : _server(MODBUS_TCP_PORT), _running(false), _pendingPowerCmd(0), _pendingPowerAtMs(0) {
   for (int i = 0; i < MAX_MB_CLIENTS; i++) {
     _clientLastMs[i] = 0;
   }
+  strncpy(_pendingPowerSrc, "MODBUS_81", sizeof(_pendingPowerSrc) - 1);
+  _pendingPowerSrc[sizeof(_pendingPowerSrc) - 1] = '\0';
 }
 
 void ModbusTCPServer::begin() {
@@ -19,11 +22,18 @@ void ModbusTCPServer::begin() {
     _server.begin();
     _server.setNoDelay(true);
     _running = true;
-    Serial.printf("[MODBUS] Modbus TCP Server active on Port %d (Slave ID %d, %d registers)\n",
-      MODBUS_TCP_PORT, MODBUS_SLAVE_ID, MB_REG_COUNT);
-    stateManager.addSystemLog("MODBUS", "Modbus TCP Port 81 server online");
+    Serial.printf("[MODBUS] Modbus TCP Server active on Port %d (Slave ID %d, %d coils, %d registers)\n",
+      MODBUS_TCP_PORT, MODBUS_SLAVE_ID, MB_COIL_COUNT, MB_REG_COUNT);
+    stateManager.addSystemLog("MODBUS", "Modbus TCP Port 81 server online (Full ESP control)");
   }
   #endif
+}
+
+void ModbusTCPServer::schedulePowerCmd(uint8_t cmd, const char* src) {
+  _pendingPowerCmd = cmd;
+  _pendingPowerAtMs = millis() + 260UL;
+  strncpy(_pendingPowerSrc, src ? src : "MODBUS_81", sizeof(_pendingPowerSrc) - 1);
+  _pendingPowerSrc[sizeof(_pendingPowerSrc) - 1] = '\0';
 }
 
 bool ModbusTCPServer::readCoil(uint16_t addr) const {
@@ -35,12 +45,15 @@ bool ModbusTCPServer::readCoil(uint16_t addr) const {
       const RelayChannel* ch = stateManager.getRelay((int)addr);
       return (ch && ch->enabled) ? ch->relayActive : false;
     }
-    case MB_COIL_OTA_PORT_500:
-      return stateManager.isOtaPort500Enabled();
-    case MB_COIL_SIREN_MUTE:
-      return !stateManager.isSirenActive();
-    default:
-      return false;
+    case MB_COIL_OTA_PORT_500:    return stateManager.isOtaPort500Enabled();
+    case MB_COIL_SIREN_MUTE:      return !stateManager.isSirenActive();
+    case MB_COIL_SUNDAY_SCHED:    return stateManager.isSundayScheduleEnabled();
+    case MB_COIL_AUTO_SCHED:      return stateManager.isAutoScheduleEnabled();
+    case MB_COIL_RESET_COOLDOWN:  return !stateManager.isLockoutActive();
+    case MB_COIL_MQTT_RECONNECT:  return cloudClient.isConnected();
+    case MB_COIL_RESTART_ESP:     return (_pendingPowerCmd == 1);
+    case MB_COIL_SHUTDOWN_ESP:    return (_pendingPowerCmd == 2);
+    default:                      return false;
   }
 }
 
@@ -100,7 +113,227 @@ uint16_t ModbusTCPServer::readRegister(uint16_t addr) const {
     case MB_REG_TOTAL_CYCLES:      return (uint16_t)(an.totalCyclesCount & 0xFFFF);
     case MB_REG_WDT_FEEDS_LOW:     return (uint16_t)(stateManager.getWdtFeedCount() & 0xFFFF);
     case MB_REG_EXTRA_REM_MIN:     return (uint16_t)(stateManager.getExtraTimeRemainingSec() / 60UL);
+    case MB_REG_RESTART_CMD:       return (_pendingPowerCmd == 1) ? 1 : 0;
+    case MB_REG_SHUTDOWN_CMD:      return (_pendingPowerCmd == 2) ? 1 : 0;
+    case MB_REG_EXTRA_TIME_MIN:    return (uint16_t)(stateManager.getExtraTimeTotalSec() / 60UL);
+    case MB_REG_RELAY_MASK: {
+      uint16_t mask = 0;
+      for (int i = 0; i < 4; i++) {
+        const RelayChannel* ch = stateManager.getRelay(i);
+        if (ch && ch->enabled && ch->relayActive) mask |= (1U << i);
+      }
+      return mask;
+    }
+    case MB_REG_AUTO_SCHED_HM:
+      return (uint16_t)(stateManager.getAutoSchedHour() * 100U + stateManager.getAutoSchedMin());
+    case MB_REG_BUZZER_TEST:       return stateManager.isSirenActive() ? 9 : 0;
+    case MB_REG_SYS_CTRL:          return (uint16_t)_pendingPowerCmd;
     default:                       return 0;
+  }
+}
+
+bool ModbusTCPServer::writeCoil(uint16_t addr, bool wantOn, String& msgOut) {
+  if (addr >= MB_COIL_COUNT) {
+    msgOut = "Invalid coil address";
+    return false;
+  }
+  if (addr <= MB_COIL_RELAY_4) {
+    uint8_t relayId = (uint8_t)(addr + 1);
+    bool ok = wantOn ? stateManager.triggerRelay(relayId, "MODBUS_81")
+                     : stateManager.cancelRelay(relayId, "MODBUS_81");
+    msgOut = String("Relay ") + relayId + (wantOn ? " ON" : " OFF") + (ok ? " OK" : " rejected");
+    return true;
+  }
+  switch (addr) {
+    case MB_COIL_OTA_PORT_500:
+      stateManager.setOtaPort500Enabled(wantOn);
+      msgOut = wantOn ? "OTA Port 500 ENABLED" : "OTA Port 500 DISABLED";
+      return true;
+    case MB_COIL_SIREN_MUTE:
+      if (wantOn) stateManager.stopSiren();
+      msgOut = wantOn ? "Siren muted" : "Siren mute cleared";
+      return true;
+    case MB_COIL_SUNDAY_SCHED:
+      stateManager.setSundayScheduleEnabled(wantOn);
+      msgOut = wantOn ? "Sunday schedule lock ENABLED" : "Sunday schedule lock DISABLED";
+      return true;
+    case MB_COIL_AUTO_SCHED:
+      stateManager.setAutoSchedule(wantOn, stateManager.getAutoSchedDay(),
+        stateManager.getAutoSchedHour(), stateManager.getAutoSchedMin());
+      msgOut = wantOn ? "Auto-schedule ARMED" : "Auto-schedule PAUSED";
+      return true;
+    case MB_COIL_RESET_COOLDOWN:
+      if (wantOn) stateManager.resetRelayLockout(1, "MODBUS_81");
+      msgOut = "Cooldown lockout reset";
+      return true;
+    case MB_COIL_MQTT_RECONNECT:
+      if (wantOn && WiFi.status() == WL_CONNECTED) {
+        cloudClient.publishTelemetryNow();
+        stateManager.addSystemLog("MODBUS_MQTT", "Modbus requested Cloud MQTT sync");
+      }
+      msgOut = "Cloud MQTT sync triggered";
+      return true;
+    case MB_COIL_RESTART_ESP:
+      if (wantOn) {
+        schedulePowerCmd(1, "MODBUS_COIL10");
+        msgOut = "Restarting ESP8266 cleanly in 260ms...";
+      } else {
+        msgOut = "Write 1 to Restart coil (10) to reboot";
+      }
+      return true;
+    case MB_COIL_SHUTDOWN_ESP:
+      if (wantOn) {
+        schedulePowerCmd(2, "MODBUS_COIL11");
+        msgOut = "Shutting down ESP8266 (All Relays OFF + Persist + DeepSleep)...";
+      } else {
+        msgOut = "Write 1 to Shutdown coil (11) to shut down";
+      }
+      return true;
+    default:
+      msgOut = "Unsupported coil";
+      return false;
+  }
+}
+
+bool ModbusTCPServer::writeRegister(uint16_t addr, uint16_t val, uint8_t* exCodeOut, String& msgOut) {
+  auto setEx = [exCodeOut](uint8_t c) { if (exCodeOut) *exCodeOut = c; };
+  switch (addr) {
+    case MB_REG_RELAY1_STATE: {
+      bool on = (val != 0);
+      if (on) stateManager.triggerRelay(1, "MODBUS_81");
+      else    stateManager.cancelRelay(1, "MODBUS_81");
+      msgOut = on ? "Relay 1 turned ON" : "Relay 1 turned OFF";
+      return true;
+    }
+    case MB_REG_ON_HOURS_TENTHS: {
+      float newH = (float)val / 10.0f;
+      if (newH < MIN_ON_HOURS || newH > MAX_ON_HOURS) {
+        setEx(0x03);
+        msgOut = "ON hours out of range (1..480 = 0.1..48.0h)";
+        return false;
+      }
+      stateManager.updateTimers(newH, stateManager.getLockoutDays());
+      msgOut = String("Configured ON Hours -> ") + String(newH, 1) + "h";
+      return true;
+    }
+    case MB_REG_LOCKOUT_DAYS_HUND: {
+      float newD = (float)val / 100.0f;
+      if (newD < MIN_LOCKOUT_DAYS || newD > MAX_LOCKOUT_DAYS) {
+        setEx(0x03);
+        msgOut = "Cooldown days out of range (1..3000 = 0.01..30.0d)";
+        return false;
+      }
+      stateManager.updateTimers(stateManager.getOnHours(), newD);
+      msgOut = String("Configured Cooldown Days -> ") + String(newD, 2) + "d";
+      return true;
+    }
+    case MB_REG_RESTART_CMD: {
+      if (val == 1 || val == 0x55AA) {
+        schedulePowerCmd(1, "MODBUS_REG25");
+        msgOut = "Restart command accepted (Reg 25) -> ESP8266 rebooting in 260ms";
+        return true;
+      }
+      setEx(0x03);
+      msgOut = "Write 1 (or 0x55AA) to Reg 25 to Restart ESP8266";
+      return false;
+    }
+    case MB_REG_SHUTDOWN_CMD: {
+      if (val == 1 || val == 0xDEAD) {
+        schedulePowerCmd(2, "MODBUS_REG26");
+        msgOut = "Shutdown command accepted (Reg 26) -> Relays OFF, Flash saved, entering DeepSleep";
+        return true;
+      }
+      setEx(0x03);
+      msgOut = "Write 1 (or 0xDEAD) to Reg 26 to Shutdown ESP8266";
+      return false;
+    }
+    case MB_REG_EXTRA_TIME_MIN: {
+      if (val < 1 || val > 720) {
+        setEx(0x03);
+        msgOut = "Extra Time minutes must be 1..720";
+        return false;
+      }
+      stateManager.grantExtraTime(val, "MODBUS_81", "Modbus Emergency Extra Grant");
+      msgOut = String("Granted ") + val + " min Extra Time via Modbus Reg 27";
+      return true;
+    }
+    case MB_REG_RELAY_MASK: {
+      if (val > 15) {
+        setEx(0x03);
+        msgOut = "Relay bitmask must be 0..15 (bits 0..3)";
+        return false;
+      }
+      for (int i = 0; i < 4; i++) {
+        const RelayChannel* ch = stateManager.getRelay(i);
+        if (!ch || !ch->enabled) continue;
+        bool want = (val & (1U << i)) != 0;
+        if (want && !ch->relayActive) stateManager.triggerRelay(ch->id, "MODBUS_MASK");
+        else if (!want && ch->relayActive) stateManager.cancelRelay(ch->id, "MODBUS_MASK");
+      }
+      msgOut = String("Applied Relays 1-4 Bitmask = 0x") + String(val, HEX);
+      return true;
+    }
+    case MB_REG_AUTO_SCHED_HM: {
+      uint16_t hh = val / 100U;
+      uint16_t mm = val % 100U;
+      if (hh > 23 || mm > 59) {
+        setEx(0x03);
+        msgOut = "Auto-schedule HHMM must be valid 0000..2359";
+        return false;
+      }
+      stateManager.setAutoSchedule(true, stateManager.getAutoSchedDay(), (uint8_t)hh, (uint8_t)mm);
+      msgOut = String("Auto-schedule armed at ") + (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+      return true;
+    }
+    case MB_REG_BUZZER_TEST: {
+      if (val == 1)      { stateManager.soundAckBuzzer(); msgOut = "Played 3-tone ACK chime"; }
+      else if (val == 2) { stateManager.soundOtaOkBeeps(false); msgOut = "Played 3 OTA OK beeps"; }
+      else if (val == 3) { stateManager.soundOtaFailBeeps(false); msgOut = "Played 2 long OTA Fail beeps"; }
+      else if (val == 4) { stateManager.stopSiren(); msgOut = "Silenced active siren"; }
+      else {
+        setEx(0x03);
+        msgOut = "Buzzer register accepts 1=ACK, 2=OTA_OK, 3=OTA_FAIL, 4=Mute";
+        return false;
+      }
+      return true;
+    }
+    case MB_REG_SYS_CTRL: {
+      if (val == 1) {
+        WiFi.reconnect();
+        stateManager.addSystemLog("MODBUS_WIFI", "Wi-Fi STA reconnect requested via Modbus Reg 31");
+        msgOut = "Wi-Fi STA reconnect triggered";
+      } else if (val == 2) {
+        cloudClient.publishTelemetryNow();
+        msgOut = "Cloud MQTT publish triggered";
+      } else if (val == 3) {
+        stateManager.persistNow();
+        msgOut = "Persisted all state & analytics to Flash";
+      } else if (val == 4) {
+        for (int i = 0; i < stateManager.getRelayCount(); i++) {
+          const RelayChannel* ch = stateManager.getRelay(i);
+          if (ch && ch->enabled) stateManager.cancelRelay(ch->id, "MODBUS_ALL_OFF");
+        }
+        msgOut = "Emergency ALL Relays OFF executed";
+      } else if (val == 5) {
+        stateManager.resetRelayLockout(1, "MODBUS_81");
+        msgOut = "Cooldown reset";
+      } else if (val == 6) {
+        schedulePowerCmd(1, "MODBUS_REG31");
+        msgOut = "Restarting ESP8266 via Reg 31...";
+      } else if (val == 7) {
+        schedulePowerCmd(2, "MODBUS_REG31");
+        msgOut = "Shutting down ESP8266 via Reg 31...";
+      } else {
+        setEx(0x03);
+        msgOut = "SysCtrl accepts 1=WiFiReconn, 2=MqttSync, 3=SaveFlash, 4=AllOff, 5=ResetLock, 6=Restart, 7=Shutdown";
+        return false;
+      }
+      return true;
+    }
+    default:
+      setEx(0x02);
+      msgOut = String("Register ") + addr + " is read-only or invalid";
+      return false;
   }
 }
 
@@ -182,45 +415,21 @@ void ModbusTCPServer::processFrame(WiFiClient& client, const uint8_t* frame, siz
   }
 
   if (fc == 0x05) {
-    if (startAddr >= MB_COIL_COUNT) {
+    String msg;
+    if (!writeCoil(startAddr, qtyOrVal == 0xFF00, msg)) {
       sendException(client, txId, unitId, fc, 0x02);
       return;
     }
-    bool wantOn = (qtyOrVal == 0xFF00);
-    if (startAddr <= MB_COIL_RELAY_4) {
-      uint8_t relayId = (uint8_t)(startAddr + 1);
-      if (wantOn) stateManager.triggerRelay(relayId, "MODBUS_81");
-      else        stateManager.cancelRelay(relayId, "MODBUS_81");
-    } else if (startAddr == MB_COIL_OTA_PORT_500) {
-      stateManager.setOtaPort500Enabled(wantOn);
-    } else if (startAddr == MB_COIL_SIREN_MUTE && wantOn) {
-      stateManager.stopSiren();
-    }
-    // Echo 12-byte FC05 acknowledgement
     memcpy(out, frame, 12);
     client.write(out, 12);
     return;
   }
 
   if (fc == 0x06) {
-    if (startAddr == MB_REG_ON_HOURS_TENTHS) {
-      float newH = (float)qtyOrVal / 10.0f;
-      if (newH >= MIN_ON_HOURS && newH <= MAX_ON_HOURS) {
-        stateManager.updateTimers(newH, stateManager.getLockoutDays());
-      } else {
-        sendException(client, txId, unitId, fc, 0x03);
-        return;
-      }
-    } else if (startAddr == MB_REG_LOCKOUT_DAYS_HUND) {
-      float newD = (float)qtyOrVal / 100.0f;
-      if (newD >= MIN_LOCKOUT_DAYS && newD <= MAX_LOCKOUT_DAYS) {
-        stateManager.updateTimers(stateManager.getOnHours(), newD);
-      } else {
-        sendException(client, txId, unitId, fc, 0x03);
-        return;
-      }
-    } else {
-      sendException(client, txId, unitId, fc, 0x02);
+    uint8_t ex = 0x02;
+    String msg;
+    if (!writeRegister(startAddr, qtyOrVal, &ex, msg)) {
+      sendException(client, txId, unitId, fc, ex);
       return;
     }
     memcpy(out, frame, 12);
@@ -235,6 +444,13 @@ void ModbusTCPServer::handleClient() {
   #if !MODBUS_TCP_ENABLED
     return;
   #endif
+  if (_pendingPowerCmd != 0 && (long)(millis() - _pendingPowerAtMs) >= 0) {
+    uint8_t cmd = _pendingPowerCmd;
+    _pendingPowerCmd = 0;
+    if (cmd == 1)      stateManager.safeRestart(_pendingPowerSrc);
+    else if (cmd == 2) stateManager.safeShutdown(_pendingPowerSrc);
+    return;
+  }
   if (!_running || stateManager.isOtaInProgress()) return;
 
   if (_server.hasClient()) {
@@ -251,7 +467,6 @@ void ModbusTCPServer::handleClient() {
       }
     }
     if (!placed) {
-      // Recycle slot 0 if busy
       _clients[0].stop();
       _clients[0] = incoming;
       _clients[0].setNoDelay(true);
@@ -279,7 +494,7 @@ void ModbusTCPServer::handleClient() {
 }
 
 String ModbusTCPServer::getMappingJson() const {
-  DynamicJsonDocument doc(2048);
+  DynamicJsonDocument doc(3072);
   doc["enabled"] = (bool)MODBUS_TCP_ENABLED;
   doc["port"] = MODBUS_TCP_PORT;
   doc["slaveId"] = MODBUS_SLAVE_ID;
@@ -288,8 +503,16 @@ String ModbusTCPServer::getMappingJson() const {
   JsonObject coils = doc.createNestedObject("coils");
   coils["0_relay1"] = readCoil(MB_COIL_RELAY_1);
   coils["1_relay2"] = readCoil(MB_COIL_RELAY_2);
+  coils["2_relay3"] = readCoil(MB_COIL_RELAY_3);
+  coils["3_relay4"] = readCoil(MB_COIL_RELAY_4);
   coils["4_otaPort500"] = readCoil(MB_COIL_OTA_PORT_500);
   coils["5_sirenMute"] = readCoil(MB_COIL_SIREN_MUTE);
+  coils["6_sundaySched"] = readCoil(MB_COIL_SUNDAY_SCHED);
+  coils["7_autoSched"] = readCoil(MB_COIL_AUTO_SCHED);
+  coils["8_resetCooldown"] = readCoil(MB_COIL_RESET_COOLDOWN);
+  coils["9_mqttReconnect"] = readCoil(MB_COIL_MQTT_RECONNECT);
+  coils["10_restartEsp"] = readCoil(MB_COIL_RESTART_ESP);
+  coils["11_shutdownEsp"] = readCoil(MB_COIL_SHUTDOWN_ESP);
 
   JsonObject discrete = doc.createNestedObject("discreteInputs");
   discrete["0_relay1Active"] = readDiscreteInput(MB_DI_RELAY_1_ACTIVE);
@@ -301,33 +524,40 @@ String ModbusTCPServer::getMappingJson() const {
   discrete["6_sirenActive"] = readDiscreteInput(MB_DI_SIREN_ACTIVE);
 
   JsonArray regs = doc.createNestedArray("registers");
-  struct RegMeta { uint16_t addr; const char* name; const char* unit; };
+  struct RegMeta { uint16_t addr; const char* name; const char* unit; bool rw; };
   static const RegMeta meta[] = {
-    { MB_REG_SYSTEM_MODE,       "SYSTEM_MODE",       "0=IDLE,1=ON,2=LOCK" },
-    { MB_REG_RELAY1_STATE,      "RELAY1_STATE",      "0=OFF,1=ON" },
-    { MB_REG_ON_REM_HIGH,       "ON_REM_SEC_HI",     "s>>16" },
-    { MB_REG_ON_REM_LOW,        "ON_REM_SEC_LO",     "s&0xFFFF" },
-    { MB_REG_LOCK_REM_HIGH,     "LOCK_REM_SEC_HI",   "s>>16" },
-    { MB_REG_LOCK_REM_LOW,      "LOCK_REM_SEC_LO",   "s&0xFFFF" },
-    { MB_REG_VOLTAGE_DV,        "MAINS_VOLTAGE",     "0.1 V" },
-    { MB_REG_CURRENT_MA,        "LOAD_CURRENT",      "mA" },
-    { MB_REG_WATTS_W,           "LOAD_POWER",        "W" },
-    { MB_REG_SESSION_WH,        "SESSION_ENERGY",    "Wh" },
-    { MB_REG_ESP_TOTAL_MWH10,   "ESP_TOTAL_WH_X100", "0.01 Wh" },
-    { MB_REG_ESP_CORE_MV,       "ESP_CORE_MV",       "mV" },
-    { MB_REG_WIFI_RSSI_ABS,     "WIFI_RSSI_ABS",     "|dBm|" },
-    { MB_REG_SOFTAP_STATIONS,   "SOFTAP_STATIONS",   "count" },
-    { MB_REG_FREE_HEAP_DIV100,  "FREE_HEAP_100B",    "x100 B" },
-    { MB_REG_UPTIME_HIGH,       "UPTIME_SEC_HI",     "s>>16" },
-    { MB_REG_UPTIME_LOW,        "UPTIME_SEC_LO",     "s&0xFFFF" },
-    { MB_REG_EPOCH_HIGH,        "EPOCH_SEC_HI",      "s>>16" },
-    { MB_REG_EPOCH_LOW,         "EPOCH_SEC_LO",      "s&0xFFFF" },
-    { MB_REG_TIME_SOURCE,       "TIME_SOURCE",       "0=Wait,1=Phone,2=NTP" },
-    { MB_REG_ON_HOURS_TENTHS,   "ON_HOURS_X10_RW",   "0.1 h" },
-    { MB_REG_LOCKOUT_DAYS_HUND, "LOCK_DAYS_X100_RW", "0.01 d" },
-    { MB_REG_TOTAL_CYCLES,      "TOTAL_CYCLES",      "count" },
-    { MB_REG_WDT_FEEDS_LOW,     "WDT_FEEDS_LO",      "count" },
-    { MB_REG_EXTRA_REM_MIN,     "EXTRA_BANK_MIN",    "min" }
+    { MB_REG_SYSTEM_MODE,       "SYSTEM_MODE",       "0=IDLE,1=ON,2=LOCK",   false },
+    { MB_REG_RELAY1_STATE,      "RELAY1_STATE",      "0=OFF,1=ON",           true  },
+    { MB_REG_ON_REM_HIGH,       "ON_REM_SEC_HI",     "s>>16",                false },
+    { MB_REG_ON_REM_LOW,        "ON_REM_SEC_LO",     "s&0xFFFF",             false },
+    { MB_REG_LOCK_REM_HIGH,     "LOCK_REM_SEC_HI",   "s>>16",                false },
+    { MB_REG_LOCK_REM_LOW,      "LOCK_REM_SEC_LO",   "s&0xFFFF",             false },
+    { MB_REG_VOLTAGE_DV,        "MAINS_VOLTAGE",     "0.1 V",                false },
+    { MB_REG_CURRENT_MA,        "LOAD_CURRENT",      "mA",                   false },
+    { MB_REG_WATTS_W,           "LOAD_POWER",        "W",                    false },
+    { MB_REG_SESSION_WH,        "SESSION_ENERGY",    "Wh",                   false },
+    { MB_REG_ESP_TOTAL_MWH10,   "ESP_TOTAL_WH_X100", "0.01 Wh",              false },
+    { MB_REG_ESP_CORE_MV,       "ESP_CORE_MV",       "mV",                   false },
+    { MB_REG_WIFI_RSSI_ABS,     "WIFI_RSSI_ABS",     "|dBm|",                false },
+    { MB_REG_SOFTAP_STATIONS,   "SOFTAP_STATIONS",   "count",                false },
+    { MB_REG_FREE_HEAP_DIV100,  "FREE_HEAP_100B",    "x100 B",               false },
+    { MB_REG_UPTIME_HIGH,       "UPTIME_SEC_HI",     "s>>16",                false },
+    { MB_REG_UPTIME_LOW,        "UPTIME_SEC_LO",     "s&0xFFFF",             false },
+    { MB_REG_EPOCH_HIGH,        "EPOCH_SEC_HI",      "s>>16",                false },
+    { MB_REG_EPOCH_LOW,         "EPOCH_SEC_LO",      "s&0xFFFF",             false },
+    { MB_REG_TIME_SOURCE,       "TIME_SOURCE",       "0=Wait,1=Phone,2=NTP", false },
+    { MB_REG_ON_HOURS_TENTHS,   "ON_HOURS_X10",      "0.1 h (1..480)",       true  },
+    { MB_REG_LOCKOUT_DAYS_HUND, "LOCK_DAYS_X100",    "0.01 d (1..3000)",     true  },
+    { MB_REG_TOTAL_CYCLES,      "TOTAL_CYCLES",      "count",                false },
+    { MB_REG_WDT_FEEDS_LOW,     "WDT_FEEDS_LO",      "count",                false },
+    { MB_REG_EXTRA_REM_MIN,     "EXTRA_BANK_MIN",    "min",                  false },
+    { MB_REG_RESTART_CMD,       "ESP_RESTART_CMD",   "1 / 0x55AA = Reboot",  true  },
+    { MB_REG_SHUTDOWN_CMD,      "ESP_SHUTDOWN_CMD",  "1 / 0xDEAD = Sleep",   true  },
+    { MB_REG_EXTRA_TIME_MIN,    "GRANT_EXTRA_MIN",   "1..720 min",           true  },
+    { MB_REG_RELAY_MASK,        "RELAYS_1_4_MASK",   "bit0..3 (0..15)",      true  },
+    { MB_REG_AUTO_SCHED_HM,     "AUTO_SCHED_HHMM",   "HHMM (e.g. 2230)",     true  },
+    { MB_REG_BUZZER_TEST,       "BUZZER_TEST",       "1=ACK,2=OK,3=Fail,4=Mute", true },
+    { MB_REG_SYS_CTRL,          "WHOLE_ESP_CTRL",    "1=WiFi,2=MQTT,3=Save,4=AllOff,6=Rst,7=Off", true }
   };
   for (size_t i = 0; i < sizeof(meta) / sizeof(meta[0]); i++) {
     JsonObject r = regs.createNestedObject();
@@ -335,10 +565,11 @@ String ModbusTCPServer::getMappingJson() const {
     r["name"] = meta[i].name;
     r["val"] = readRegister(meta[i].addr);
     r["unit"] = meta[i].unit;
+    r["rw"] = meta[i].rw;
   }
 
   String out;
-  out.reserve(1700);
+  out.reserve(2400);
   serializeJson(doc, out);
   return out;
 }

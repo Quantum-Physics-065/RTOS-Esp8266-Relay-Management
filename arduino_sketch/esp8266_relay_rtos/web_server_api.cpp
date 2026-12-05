@@ -79,6 +79,7 @@ void WebServerAPI::setupRoutes() {
   _server.on("/api/analytics", HTTP_OPTIONS, sendCORS);
   _server.on("/api/logs", HTTP_OPTIONS, sendCORS);
   _server.on("/api/modbus", HTTP_OPTIONS, sendCORS);
+  _server.on("/api/modbus/write", HTTP_OPTIONS, sendCORS);
 
   // Main UI route
   _server.on("/", HTTP_GET, std::bind(&WebServerAPI::handleRoot, this));
@@ -105,9 +106,41 @@ void WebServerAPI::setupRoutes() {
     sendJsonResponse(200, out);
   });
 
-  // Modbus TCP Port 81 Live Register Map & Coil Snapshot Endpoint
+  // Modbus TCP Port 81 Live Register Map & Coil Snapshot + Write Endpoint
   _server.on("/api/modbus", HTTP_GET, [this]() {
     sendJsonResponse(200, modbusServer.getMappingJson());
+  });
+  _server.on("/api/modbus/write", HTTP_POST, [this]() {
+    if (!_server.hasArg("plain")) {
+      sendError(400, "Missing Modbus write payload");
+      return;
+    }
+    StaticJsonDocument<256> doc;
+    DeserializationError err = deserializeJson(doc, _server.arg("plain"));
+    if (err) {
+      sendError(400, "Invalid JSON payload");
+      return;
+    }
+    const char* kind = doc["type"] | "reg"; // "coil" or "reg"
+    uint16_t addr = (uint16_t)(doc["addr"] | 0);
+    int32_t rawVal = doc["value"] | 0;
+    String msg;
+    bool ok = false;
+    if (strcmp(kind, "coil") == 0) {
+      ok = modbusServer.writeCoil(addr, rawVal != 0, msg);
+    } else {
+      uint8_t ex = 0;
+      uint16_t uval = (rawVal < 0) ? 0 : (uint16_t)(rawVal & 0xFFFF);
+      ok = modbusServer.writeRegister(addr, uval, &ex, msg);
+    }
+    StaticJsonDocument<256> resp;
+    resp["success"] = ok;
+    resp["type"] = kind;
+    resp["addr"] = addr;
+    resp["message"] = msg;
+    String out;
+    serializeJson(resp, out);
+    sendJsonResponse(ok ? 200 : 400, out);
   });
 
   // Fast Performance Ping & Live RTOS Power/Timer route (compact JSON for 0-stall 4s sync)

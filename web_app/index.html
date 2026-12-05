@@ -1705,17 +1705,46 @@
                 </button>
                 <span id="modbusEndpointHint" style="font-size: 0.75rem; color: var(--text-muted);">Host: 192.168.4.1:81 • Slave ID: 1</span>
               </div>
-              <div id="modbusCoilsSummary" style="font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 8px;">
-                Coils (FC01/05) &amp; Discrete Inputs (FC02) ready — tap Refresh to pull live values from ESP8266.
+
+              <!-- Quick Whole-ESP Modbus Register & Coil Controls -->
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                <button type="button" class="glass-button btn-green-start" style="font-size:0.76rem; padding:6px 11px;" onclick="App.writeModbusCmd('coil', 0, 1)">⚡ Coil 0: R1 ON</button>
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.76rem; padding:6px 11px;" onclick="App.writeModbusCmd('coil', 0, 0)">⏹ Coil 0: R1 OFF</button>
+                <button type="button" class="glass-button btn-warning" style="font-size:0.76rem; padding:6px 11px;" onclick="App.writeModbusCmd('reg', 31, 4)">🛑 Reg 31: All Relays OFF</button>
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.76rem; padding:6px 11px;" onclick="App.writeModbusCmd('reg', 31, 3)">💾 Reg 31: Save Flash</button>
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.76rem; padding:6px 11px;" onclick="App.writeModbusCmd('reg', 31, 1)">📶 Reg 31: Wi-Fi Reconn</button>
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.76rem; padding:6px 11px;" onclick="App.writeModbusCmd('reg', 31, 2)">☁️ Reg 31: MQTT Sync</button>
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.76rem; padding:6px 11px;" onclick="App.writeModbusCmd('coil', 8, 1)">⏭ Coil 8: Skip Cooldown</button>
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.76rem; padding:6px 11px;" onclick="App.writeModbusCmd('reg', 30, 1)">🔊 Reg 30: ACK Beeps</button>
+                <button type="button" class="glass-button btn-secondary" style="font-size:0.76rem; padding:6px 11px;" onclick="App.writeModbusCmd('coil', 5, 1)">🔇 Coil 5: Mute Siren</button>
+                <button type="button" class="glass-button btn-warning" style="font-size:0.76rem; padding:6px 11px;" onclick="App.writeModbusCmd('reg', 25, 1, 'Restart ESP8266 now?')">🔄 Reg 25: Restart ESP</button>
+                <button type="button" class="glass-button btn-danger" style="font-size:0.76rem; padding:6px 11px;" onclick="App.writeModbusCmd('reg', 26, 1, 'Shutdown ESP8266 cleanly (All relays OFF + Save Flash + DeepSleep until Reset)?')">⏻ Reg 26: Shutdown ESP</button>
               </div>
-              <div style="max-height: 240px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: 10px;">
+
+              <!-- Direct Modbus Register / Coil Writer (FC05 / FC06) -->
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; padding:10px; border-radius:10px; border:1px solid var(--border-subtle); background:rgba(255,255,255,0.03);">
+                <select id="mbWriteType" class="custom-select" style="min-width:130px; padding:6px 10px; font-size:0.78rem;">
+                  <option value="reg">Holding Reg (FC06)</option>
+                  <option value="coil">Coil (FC05)</option>
+                </select>
+                <input type="number" id="mbWriteAddr" min="0" max="31" value="25" placeholder="Addr" style="width:76px; padding:6px 8px; border-radius:8px; font-size:0.78rem;" title="Register or Coil Address">
+                <input type="number" id="mbWriteVal" min="0" max="65535" value="1" placeholder="Value" style="width:92px; padding:6px 8px; border-radius:8px; font-size:0.78rem;" title="Value (0-65535)">
+                <button type="button" class="glass-button btn-primary" style="font-size:0.78rem; padding:6px 12px;" onclick="App.submitCustomModbusWrite()">
+                  <span>✍️ Write Modbus</span>
+                </button>
+              </div>
+
+              <div id="modbusCoilsSummary" style="font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 8px;">
+                Coils (0–11) &amp; Discrete Inputs (0–6) ready — tap Read Modbus Port 81 Registers to inspect &amp; control.
+              </div>
+              <div style="max-height: 280px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: 10px;">
                 <table class="data-table" style="margin: 0; font-size: 0.74rem;">
                   <thead>
                     <tr>
                       <th>Addr</th>
                       <th>Register Name</th>
                       <th>Value</th>
-                      <th>Unit / Scale</th>
+                      <th>Unit / Mode</th>
                     </tr>
                   </thead>
                   <tbody id="modbusTableBody">

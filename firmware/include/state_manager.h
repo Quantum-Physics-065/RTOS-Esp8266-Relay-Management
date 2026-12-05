@@ -99,6 +99,12 @@ public:
   void setSundayScheduleEnabled(bool enabled);
   void setAutoSchedule(bool enabled, int8_t day, uint8_t hour, uint8_t minute);
   bool isAutoScheduleEnabled() const { return _autoSchedEnabled; }
+  int8_t getAutoSchedDay() const { return _autoSchedDay; }
+  uint8_t getAutoSchedHour() const { return _autoSchedHour; }
+  uint8_t getAutoSchedMin() const { return _autoSchedMin; }
+  void persistNow() { persistAllRelays(); }
+  void safeRestart(const char* source = "MODBUS_81");
+  void safeShutdown(const char* source = "MODBUS_81");
 
   // Admin Emergency Extra Time Bank (3-5 hours Out-of-Battery Override, Req 2, 3, 4, 5)
   bool grantExtraTime(uint16_t minutes, const char* grantedBy = "Yash_Gajjar", const char* reason = "Out of Battery Emergency");

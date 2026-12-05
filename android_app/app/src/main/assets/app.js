@@ -4758,12 +4758,12 @@ const App = (() => {
     }
   }
 
-  async function fetchModbusSnapshot() {
+  async function fetchModbusSnapshot(silent = false) {
     const tbody = document.getElementById('modbusTableBody');
     const summaryEl = document.getElementById('modbusCoilsSummary');
     const hintEl = document.getElementById('modbusEndpointHint');
     if (state.connectionMode !== 'local') {
-      toast('Switch to Local AP mode to query ESP8266 Modbus TCP Port 81 registers directly', 'info');
+      if (!silent) toast('Switch to Local AP mode to query ESP8266 Modbus TCP Port 81 registers directly', 'info');
       return;
     }
     const baseHost = (state.espHost || 'http://192.168.4.1').replace(/\/+$/, '');
@@ -4776,22 +4776,65 @@ const App = (() => {
       if (summaryEl && mb.coils && mb.discreteInputs) {
         const c = mb.coils;
         const d = mb.discreteInputs;
-        summaryEl.innerHTML = `<strong>Coils:</strong> R1=${c['0_relay1'] ? 'ON' : 'OFF'}, R2=${c['1_relay2'] ? 'ON' : 'OFF'}, OTA500=${c['4_otaPort500'] ? 'ON' : 'OFF'} &nbsp;|&nbsp; <strong>Discrete Inputs:</strong> Touch=${d['1_touchAllowed'] ? '1' : '0'}, Sync=${d['2_timeSynced'] ? '1' : '0'}, NTP=${d['3_ntpVerified'] ? '1' : '0'}, WiFi=${d['4_wifiStaConnected'] ? '1' : '0'}, MQTT=${d['5_mqttConnected'] ? '1' : '0'}`;
+        summaryEl.innerHTML = `<strong>Coils:</strong> R1=${c['0_relay1'] ? 'ON' : 'OFF'}, R2=${c['1_relay2'] ? 'ON' : 'OFF'}, OTA500=${c['4_otaPort500'] ? 'ON' : 'OFF'}, Sun=${c['6_sundaySched'] ? '1' : '0'}, Auto=${c['7_autoSched'] ? '1' : '0'}, Rst=${c['10_restartEsp'] ? '1' : '0'}, Off=${c['11_shutdownEsp'] ? '1' : '0'}<br><strong>Discrete:</strong> Touch=${d['1_touchAllowed'] ? '1' : '0'}, Sync=${d['2_timeSynced'] ? '1' : '0'}, NTP=${d['3_ntpVerified'] ? '1' : '0'}, WiFi=${d['4_wifiStaConnected'] ? '1' : '0'}, MQTT=${d['5_mqttConnected'] ? '1' : '0'}`;
       }
       if (tbody && Array.isArray(mb.registers)) {
         tbody.innerHTML = mb.registers.map(reg => `
           <tr>
             <td><strong>${reg.addr}</strong></td>
-            <td><code>${escapeHtml(reg.name)}</code></td>
+            <td><code>${escapeHtml(reg.name)}</code> ${reg.rw ? '<span style="color:#34d399; font-weight:700;">[RW]</span>' : ''}</td>
             <td><strong>${reg.val}</strong></td>
             <td>${escapeHtml(reg.unit || '')}</td>
           </tr>
         `).join('');
       }
-      toast(`Modbus TCP Port ${mb.port || 81} registers refreshed (${mb.registers?.length || 0} regs)`, 'success');
+      if (!silent) toast(`Modbus TCP Port ${mb.port || 81} registers refreshed (${mb.registers?.length || 0} regs)`, 'success');
     } catch (e) {
-      toast('Modbus snapshot error: ' + e.message, 'error');
+      if (!silent) toast('Modbus snapshot error: ' + e.message, 'error');
     }
+  }
+
+  async function writeModbusCmd(type, addr, value, confirmMsg = '') {
+    if (state.connectionMode !== 'local') {
+      toast('Switch to Local AP mode to write ESP8266 Modbus registers directly', 'warning');
+      return false;
+    }
+    if (confirmMsg && !window.confirm(confirmMsg)) {
+      return false;
+    }
+    if (typeof bindNativeLocalWifi === 'function') bindNativeLocalWifi(true);
+    const baseHost = (state.espHost || 'http://192.168.4.1').replace(/\/+$/, '');
+    try {
+      const res = await fetch(`${baseHost}/api/modbus/write`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, addr: parseInt(addr, 10) || 0, value: parseInt(value, 10) || 0 })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        toast(`Modbus write failed: ${data.message || 'HTTP ' + res.status}`, 'error');
+        return false;
+      }
+      toast(`Modbus ${type === 'coil' ? 'Coil' : 'Reg'} ${addr} = ${value}: ${data.message || 'OK'}`, 'success');
+      if (!((type === 'reg' && (addr === 25 || addr === 26 || (addr === 31 && (value === 6 || value === 7)))) ||
+            (type === 'coil' && (addr === 10 || addr === 11)))) {
+        setTimeout(() => { fetchModbusSnapshot(true); fetchStatus(); }, 250);
+      }
+      return true;
+    } catch (e) {
+      toast('Modbus write error: ' + e.message, 'error');
+      return false;
+    }
+  }
+
+  function submitCustomModbusWrite() {
+    const type = document.getElementById('mbWriteType')?.value || 'reg';
+    const addr = parseInt(document.getElementById('mbWriteAddr')?.value || '0', 10);
+    const val = parseInt(document.getElementById('mbWriteVal')?.value || '0', 10);
+    const isPowerOp = (type === 'reg' && (addr === 25 || addr === 26 || (addr === 31 && (val === 6 || val === 7)))) ||
+                      (type === 'coil' && (addr === 10 || addr === 11) && val !== 0);
+    const msg = isPowerOp ? `Confirm power control write (${type} ${addr} = ${val}) on ESP8266?` : '';
+    writeModbusCmd(type, addr, val, msg);
   }
 
   async function testOtaBeeps(isOk) {
@@ -6384,6 +6427,8 @@ const App = (() => {
     onOtaFileSelected,
     setOtaPort500,
     fetchModbusSnapshot,
+    writeModbusCmd,
+    submitCustomModbusWrite,
     testOtaBeeps,
     openInstallModal,
     closeInstallModal,

@@ -575,6 +575,35 @@ void StateManager::setAutoSchedule(bool enabled, int8_t day, uint8_t hour, uint8
   markPersistPending();
 }
 
+void StateManager::safeRestart(const char* source) {
+  addSystemLog("REBOOT", (String("Controlled ESP8266 restart requested by ") + (source ? source : "CMD")).c_str());
+  persistAllRelays();
+  Serial.printf("[SYS] Safe Restart triggered by %s -> Rebooting...\n", source ? source : "CMD");
+  delay(80);
+  ESP.restart();
+}
+
+void StateManager::safeShutdown(const char* source) {
+  addSystemLog("SHUTDOWN", (String("Controlled Shutdown requested by ") + (source ? source : "CMD")).c_str());
+  stopSiren();
+  for (int i = 0; i < _relayCount; i++) {
+    if (_relays[i].enabled) {
+      _relays[i].mode = MODE_IDLE;
+      _relays[i].onRemainingSec = 0;
+      _relays[i].lockoutRemainingSec = 0;
+      applyRelayHardware(i, false);
+    }
+  }
+  _targetEndEpoch = 0;
+  persistAllRelays();
+  Serial.printf("[SYS] Safe Shutdown triggered by %s -> All relays OFF, Flash saved, entering DeepSleep...\n",
+    source ? source : "CMD");
+  WiFi.softAPdisconnect(true);
+  WiFi.disconnect(true);
+  delay(80);
+  ESP.deepSleep(0);
+}
+
 void StateManager::setOtaPort500Enabled(bool enabled) {
   _otaPort500Enabled = enabled;
   _telemetryDirty = true;

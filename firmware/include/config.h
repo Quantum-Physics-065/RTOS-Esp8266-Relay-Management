@@ -90,7 +90,13 @@
 #define MB_COIL_RELAY_4           3        // Relay 4 ON(1) / OFF(0)
 #define MB_COIL_OTA_PORT_500      4        // Admin OTA Port 500 Enable(1) / Disable(0)
 #define MB_COIL_SIREN_MUTE        5        // Write 1 to silence active tamper siren
-#define MB_COIL_COUNT             6
+#define MB_COIL_SUNDAY_SCHED      6        // Sunday Schedule Lock Enable(1) / Disable(0)
+#define MB_COIL_AUTO_SCHED        7        // Auto Daily/Weekly Schedule Enable(1) / Pause(0)
+#define MB_COIL_RESET_COOLDOWN    8        // Write 1 to Skip/Reset Cooldown Lockout
+#define MB_COIL_MQTT_RECONNECT    9        // Write 1 to Force Cloud MQTT Reconnect
+#define MB_COIL_RESTART_ESP       10       // Write 1 (0xFF00) to Restart ESP8266 safely
+#define MB_COIL_SHUTDOWN_ESP      11       // Write 1 (0xFF00) to Shutdown ESP (Relays OFF + Persist + DeepSleep)
+#define MB_COIL_COUNT             12
 
 // Modbus Discrete Inputs (FC 0x02 Read-Only Bit Status)
 #define MB_DI_RELAY_1_ACTIVE      0        // Physical Relay 1 Active
@@ -128,7 +134,14 @@
 #define MB_REG_TOTAL_CYCLES       22       // Total Relay Cycles Counter
 #define MB_REG_WDT_FEEDS_LOW      23       // Hardware Watchdog Feeds (Low 16-bit word)
 #define MB_REG_EXTRA_REM_MIN      24       // Extra Time Bank Remaining (Minutes)
-#define MB_REG_COUNT              25
+#define MB_REG_RESTART_CMD        25       // Holding RW: Write 1 (or 0x55AA) to Restart ESP8266
+#define MB_REG_SHUTDOWN_CMD       26       // Holding RW: Write 1 (or 0xDEAD) to Shutdown ESP8266
+#define MB_REG_EXTRA_TIME_MIN     27       // Holding RW: Write 1..720 mins to Grant Extra Time
+#define MB_REG_RELAY_MASK         28       // Holding RW: Relays 1-4 Bitmask (bit0=R1..bit3=R4)
+#define MB_REG_AUTO_SCHED_HM      29       // Holding RW: Auto-Schedule HHMM (e.g. 2230 = 22:30)
+#define MB_REG_BUZZER_TEST        30       // Holding RW: 1=ACK, 2=OTA_OK, 3=OTA_FAIL, 4=Mute Siren
+#define MB_REG_SYS_CTRL           31       // Holding RW: 1=WiFiReconn, 2=MqttReconn, 3=SaveFlash, 4=AllOff, 5=ResetLock, 6=Restart, 7=Shutdown
+#define MB_REG_COUNT              32
 
 // Station mode to connect ESP8266 to Home/Internet Wi-Fi for Firebase Cloud Control
 #define ENABLE_INTERNET_WIFI      true
