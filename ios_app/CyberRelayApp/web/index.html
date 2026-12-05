@@ -276,6 +276,10 @@
       </div>
 
       <!-- App Info Footer inside Auth Card -->
+      <div style="margin-top:12px;">
+        <button type="button" class="glass-button btn-secondary w-full" style="font-size:0.82rem; padding:9px 12px;"
+          onclick="App.openInstallModal()">📲 Install App on iPhone (.ipa / Home Screen) &amp; Android</button>
+      </div>
       <div class="auth-footer-meta">
         <span>Protected by Hardware RTOS &amp; AES Session Engine</span>
         <span class="security-badge">● ENCRYPTED</span>
@@ -435,6 +439,18 @@
             <span>Alerts &amp; Notifications</span>
           </div>
           <span class="nav-badge" id="navNotifBadge">0 New</span>
+        </button>
+
+        <button type="button" class="nav-item" id="navInstallApp" onclick="App.openInstallModal()">
+          <div class="nav-item-left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Install iPhone / Android App</span>
+          </div>
+          <span class="nav-badge" style="background:rgba(56,189,248,0.18); color:#38bdf8;">IPA / APK</span>
         </button>
 
         <button type="button" class="nav-item" id="navSettings" onclick="App.switchView('settings')">
@@ -2493,6 +2509,58 @@
             <button type="submit" class="glass-button btn-green-start">Verify OTP &amp; Login</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MOBILE INSTALL HUB MODAL (iPhone 1-Tap PWA / AltStore / Signed IPA / APK) -->
+  <!-- ========================================================================= -->
+  <div id="mobileInstallModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-card" style="max-width: 470px;">
+      <div class="modal-header">
+        <div class="auth-icon-badge" style="background: rgba(56, 189, 248, 0.16); color: #38bdf8;">📲</div>
+        <div>
+          <h3>Install CyberRelay App</h3>
+          <p class="modal-subtitle">iPhone (.ipa / 1-Tap Web App) &amp; Android (.apk)</p>
+        </div>
+        <button class="close-btn" type="button" onclick="App.closeInstallModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="console-key-banner" style="margin:0;">
+          <div class="key-banner-icon">🍎</div>
+          <div class="key-banner-content">
+            <div class="key-banner-title">1-Tap iPhone App (Zero Certificate &bull; Never Expires)</div>
+            <div class="key-banner-sub">On iPhone Safari, tap <strong>Share (&uarr;) &rarr; Add to Home Screen</strong> to install the full-screen icon cleanly with zero 7-day certificate limits.</div>
+          </div>
+        </div>
+        <button type="button" class="glass-button btn-green-start w-full" onclick="App.triggerOneTapInstall()">📲 Install Full-Screen App Now</button>
+
+        <div class="console-key-banner" style="margin:4px 0 0; background: rgba(56,189,248,0.08); border-color: rgba(56,189,248,0.28);">
+          <div class="key-banner-icon">📦</div>
+          <div class="key-banner-content">
+            <div class="key-banner-title">Direct .IPA Sideload / AltStore / Certificate OTA</div>
+            <div class="key-banner-sub">Unsigned <code>CyberRelay-RTOS.ipa</code> needs AltStore / SideStore / Sideloadly or an Apple Developer <code>.p12</code> certificate to pass iOS verification.</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="glass-button btn-primary" style="flex:1;" onclick="App.openAltStoreSource()">⚡ Open in AltStore / SideStore</button>
+          <a class="glass-button btn-secondary" style="flex:1; text-align:center; text-decoration:none;" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/download/v3.2.0/CyberRelay-RTOS.ipa" target="_blank" rel="noopener">⬇️ Download .IPA</a>
+        </div>
+
+        <div class="form-group" style="margin:4px 0 0;">
+          <label for="inputSignedIpaOtaUrl">Signed .IPA HTTPS URL (for direct iOS OTA install):</label>
+          <div style="display:flex; gap:8px;">
+            <input type="url" id="inputSignedIpaOtaUrl" placeholder="https://.../signed-CyberRelay-RTOS.ipa" style="flex:1;">
+            <button type="button" class="glass-button btn-secondary" onclick="App.installSignedIpaOta()">Install OTA</button>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
+          <a class="glass-button btn-secondary" style="flex:1; text-align:center; text-decoration:none;" href="/install.html" target="_blank" rel="noopener">🌐 Open Installer Web Page</a>
+          <a class="glass-button btn-secondary" style="flex:1; text-align:center; text-decoration:none;" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/download/v3.2.0/CyberRelay-RTOS.apk" target="_blank" rel="noopener">🤖 Download .APK</a>
+        </div>
       </div>
     </div>
   </div>

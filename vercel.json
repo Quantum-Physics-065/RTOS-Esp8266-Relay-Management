@@ -3,6 +3,9 @@
   "rewrites": [
     { "source": "/", "destination": "/web_app/index.html" },
     { "source": "/index.html", "destination": "/web_app/index.html" },
+    { "source": "/install", "destination": "/web_app/install.html" },
+    { "source": "/install.html", "destination": "/web_app/install.html" },
+    { "source": "/altstore-source.json", "destination": "/web_app/altstore-source.json" },
     { "source": "/app.js", "destination": "/web_app/app.js" },
     { "source": "/style.css", "destination": "/web_app/style.css" },
     { "source": "/manifest.webmanifest", "destination": "/web_app/manifest.webmanifest" },

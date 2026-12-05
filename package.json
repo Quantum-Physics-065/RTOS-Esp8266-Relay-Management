@@ -8,6 +8,6 @@
   },
   "scripts": {
     "pack-web": "node scripts/pack_web.js",
-    "check": "node --check web_app/app.js && node --check api/auth.js && node --check api/telemetry.js && node --check api/command.js && node --check api/health.js"
+    "check": "node --check web_app/app.js && node --check api/auth.js && node --check api/telemetry.js && node --check api/command.js && node --check api/health.js && node --check api/ios-manifest.js"
   }
 }

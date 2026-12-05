@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#08090c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CyberRelay">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Install CyberRelay RTOS (iPhone &amp; Android)</title>
+  <style>
+    :root { --bg:#08090c; --card:#101521; --border:rgba(255,255,255,0.12); --green:#10b981; --cyan:#38bdf8; --amber:#fbbf24; --text:#f8fafc; --muted:#94a3b8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--text); padding:20px 14px 48px; }
+    .wrap { max-width:540px; margin:0 auto; display:flex; flex-direction:column; gap:16px; }
+    .hero { display:flex; align-items:center; gap:14px; background:var(--card); border:1px solid var(--border); border-radius:18px; padding:18px; }
+    .hero img { width:64px; height:64px; border-radius:16px; }
+    h1 { margin:0 0 4px; font-size:1.25rem; }
+    .sub { color:var(--muted); font-size:0.84rem; margin:0; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:18px; }
+    .tag { display:inline-block; font-size:0.68rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; padding:3px 9px; border-radius:999px; background:rgba(16,185,129,0.16); color:#34d399; margin-bottom:8px; }
+    .tag.cyan { background:rgba(56,189,248,0.16); color:var(--cyan); }
+    .tag.amber { background:rgba(251,191,36,0.16); color:var(--amber); }
+    h2 { margin:0 0 6px; font-size:1.05rem; }
+    p { color:var(--muted); font-size:0.84rem; line-height:1.5; margin:0 0 12px; }
+    .btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:13px 16px; border-radius:12px; font-weight:700; font-size:0.9rem; border:none; cursor:pointer; text-decoration:none; color:#fff; background:linear-gradient(135deg,#059669,#10b981); margin-top:8px; }
+    .btn.secondary { background:#1e293b; border:1px solid var(--border); color:#e2e8f0; }
+    .btn.cyan { background:linear-gradient(135deg,#0284c7,#06b6d4); }
+    input[type="url"] { width:100%; padding:10px 12px; border-radius:10px; background:#090d16; border:1px solid var(--border); color:#fff; font-size:0.84rem; margin-top:4px; }
+    .note { background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.28); border-radius:12px; padding:12px; font-size:0.78rem; color:#fde68a; line-height:1.45; margin-top:10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <img src="/apple-touch-icon.png" alt="CyberRelay Icon">
+      <div>
+        <h1>CyberRelay RTOS Installer</h1>
+        <p class="sub">v3.2.0 • One-Tap iPhone &amp; Android Install Hub</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="tag">RECOMMENDED • ZERO CERTIFICATE • NEVER EXPIRES</span>
+      <h2>🍎 1-Tap iPhone App (No PC / No Mac Needed)</h2>
+      <p>Installs CyberRelay onto your iPhone Home Screen with full-screen UI, offline cache, dark icon &amp; ntfy/Cloud push notifications — never expires after 7 days.</p>
+      <button type="button" class="btn" id="btnInstantInstall" onclick="installInstant()">📲 Install CyberRelay App Now</button>
+      <div class="note" id="iosGuideNote">
+        On <strong>iPhone Safari</strong>: tap the <strong>Share (⬆️)</strong> button at the bottom bar → tap <strong>"Add to Home Screen"</strong> → tap <strong>Add</strong>.
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="tag cyan">SIDELOAD / CERTIFICATE INSTALL (.IPA)</span>
+      <h2>📦 Native iPhone .IPA (AltStore / SideStore / Sideloadly / Signed OTA)</h2>
+      <p>Because Apple iOS rejects self-signed non-Apple certificates on OTA links, use one of these 3 direct ways to install <strong>CyberRelay-RTOS.ipa</strong>:</p>
+      <a class="btn cyan" id="btnAltStore" href="#">⚡ 1-Tap Open in AltStore / SideStore</a>
+      <a class="btn secondary" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/download/v3.2.0/CyberRelay-RTOS.ipa">⬇️ Download CyberRelay-RTOS.ipa (Unsigned)</a>
+
+      <div style="margin-top:14px;">
+        <label for="signedIpaUrl" style="font-size:0.78rem;color:var(--muted);">Have a Certificate-Signed .ipa HTTPS URL (from Sideloadly / ESign / Apple Dev)?</label>
+        <input type="url" id="signedIpaUrl" placeholder="https://.../signed-CyberRelay-RTOS.ipa">
+        <button type="button" class="btn secondary" onclick="installSignedOta()">🍎 Direct OTA Install (itms-services://)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="tag amber">ANDROID &amp; ESP8266 BINARIES</span>
+      <h2>🤖 Android APK &amp; ESP8266 OTA Firmware</h2>
+      <a class="btn secondary" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/download/v3.2.0/CyberRelay-RTOS.apk">🤖 Download Android CyberRelay-RTOS.apk</a>
+      <a class="btn secondary" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/download/v3.2.0/CyberRelay-OTA-v3.2.0.bin">📡 Download ESP8266 CyberRelay-OTA-v3.2.0.bin</a>
+      <a class="btn secondary" href="/">🚀 Open Live Web Dashboard</a>
+    </div>
+  </div>
+
+  <script>
+    const originUrl = window.location.origin;
+    const altBtn = document.getElementById('btnAltStore');
+    if (altBtn) {
+      altBtn.href = 'altstore://source?url=' + encodeURIComponent(originUrl + '/altstore-source.json');
+    }
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+    });
+    function installInstant() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt = null;
+        return;
+      }
+      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      alert(isIos
+        ? 'On iPhone Safari:\n1. Tap the Share button (box with arrow up)\n2. Scroll down and tap "Add to Home Screen"\n3. Tap "Add" — CyberRelay icon appears on your Home Screen!'
+        : 'In Chrome/Edge menu (⋮), tap "Install App" or "Add to Home Screen", or download CyberRelay-RTOS.apk below.');
+    }
+    function installSignedOta() {
+      const custom = (document.getElementById('signedIpaUrl').value || '').trim();
+      const manifestUrl = originUrl + '/api/ios-manifest' + (custom ? ('?ipa=' + encodeURIComponent(custom)) : '');
+      window.location.href = 'itms-services://?action=download-manifest&url=' + encodeURIComponent(manifestUrl);
+    }
+  </script>
+</body>
+</html>

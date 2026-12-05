@@ -4400,6 +4400,71 @@ const App = (() => {
     }
   }
 
+    // Store deferred browser install prompt (Chrome / Android / Desktop PWA)
+    let _deferredInstallPrompt = null;
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('beforeinstallprompt', (e) => {
+        try { e.preventDefault(); } catch (err) {}
+        _deferredInstallPrompt = e;
+      });
+    }
+
+    function openInstallModal() {
+      const m = document.getElementById('mobileInstallModal');
+      if (m) m.classList.remove('hidden');
+      closeSidebar();
+    }
+
+    function closeInstallModal() {
+      const m = document.getElementById('mobileInstallModal');
+      if (m) m.classList.add('hidden');
+    }
+
+    async function triggerOneTapInstall() {
+      if (typeof _deferredInstallPrompt !== 'undefined' && _deferredInstallPrompt) {
+        try {
+          _deferredInstallPrompt.prompt();
+          _deferredInstallPrompt = null;
+          return;
+        } catch (e) {}
+      }
+      const isIos = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+      if (isIos) {
+        toast('On iPhone Safari: Tap Share (⬆️) -> Add to Home Screen -> Add!', 'info');
+      } else {
+        toast('Tap browser menu -> "Install App" / "Add to Home Screen", or open /install.html', 'info');
+      }
+    }
+
+    function openAltStoreSource() {
+      const base = (state.vercelUrl && state.vercelUrl.startsWith('http'))
+        ? state.vercelUrl.replace(/\/+$/, '')
+        : ((typeof window !== 'undefined' && window.location && window.location.protocol && window.location.protocol.startsWith('http'))
+          ? window.location.origin.replace(/\/+$/, '')
+          : 'https://raw.githubusercontent.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/main/web_app');
+      const srcUrl = `${base}/altstore-source.json`;
+      if (typeof window !== 'undefined' && window.location) {
+        window.location.href = `altstore://source?url=${encodeURIComponent(srcUrl)}`;
+      }
+    }
+
+    function installSignedIpaOta() {
+      const ipaInput = (document.getElementById('inputSignedIpaOtaUrl')?.value || '').trim();
+      const base = (state.vercelUrl && state.vercelUrl.startsWith('http'))
+        ? state.vercelUrl.replace(/\/+$/, '')
+        : ((typeof window !== 'undefined' && window.location && window.location.protocol && window.location.protocol.startsWith('http'))
+          ? window.location.origin.replace(/\/+$/, '')
+          : '');
+      if (!base) {
+        toast('Deploy on Vercel first so HTTPS Apple OTA manifest (/api/ios-manifest) can serve iOS!', 'error');
+        return;
+      }
+      const manifestUrl = `${base}/api/ios-manifest${ipaInput ? `?ipa=${encodeURIComponent(ipaInput)}` : ''}`;
+      if (typeof window !== 'undefined' && window.location) {
+        window.location.href = `itms-services://?action=download-manifest&url=${encodeURIComponent(manifestUrl)}`;
+      }
+    }
+
   async function testVercelConnection() {
     const u = (document.getElementById('cfgVercelUrl')?.value || state.vercelUrl || '').trim().replace(/\/+$/, '');
     if (!u) { toast('Enter Vercel Cloud Server URL first', 'error'); return; }
@@ -6058,6 +6123,11 @@ const App = (() => {
     uploadOtaFirmware,
     setOtaPort500,
     testOtaBeeps,
+    openInstallModal,
+    closeInstallModal,
+    triggerOneTapInstall,
+    openAltStoreSource,
+    installSignedIpaOta,
     saveCustomWidgetStudio,
     pinAndroidWidget,
     openForgotPasswordModal,

@@ -1,0 +1,36 @@
+{
+  "name": "CyberRelay RTOS Official Source",
+  "subtitle": "ESP8266 RTOS EV Relay Controller & Widgets",
+  "description": "Direct AltStore & SideStore source for installing CyberRelay RTOS on iPhone.",
+  "iconURL": "https://raw.githubusercontent.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/main/web_app/icon-512.png",
+  "website": "https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management",
+  "apps": [
+    {
+      "name": "CyberRelay RTOS",
+      "bundleIdentifier": "com.cyberrelay.app",
+      "developerName": "Yash Gajjar",
+      "subtitle": "ESP8266 EV Charger & Smart Relay Hub",
+      "localizedDescription": "Control ESP8266 RTOS relay timers, Extra Time Reserve, Cloud/AP sync, OTA Port 500, and Home Screen Widgets.",
+      "iconURL": "https://raw.githubusercontent.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/main/web_app/icon-512.png",
+      "tintColor": "#10B981",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "3.2.0",
+          "date": "2026-12-05T10:00:00+05:30",
+          "localizedDescription": "LTS v3.2.0 with OTA Port 500 Admin control, Cloud OTP notifications, Stored ESP Wh, and WidgetKit.",
+          "downloadURL": "https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/download/v3.2.0/CyberRelay-RTOS.ipa",
+          "size": 2288345
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.security.application-groups"
+        ],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "Connects directly to ESP8266 SoftAP (192.168.4.1) and local Wi-Fi controller."
+        }
+      }
+    }
+  ]
+}
