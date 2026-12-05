@@ -1,6 +1,7 @@
 #include "web_server_api.h"
 #include "state_manager.h"
 #include "storage_db.h"
+#include "cloud_client.h"
 #include "modbus_server.h"
 #include "web_assets.h"
 #include <ESP8266WiFi.h>
@@ -281,6 +282,7 @@ void WebServerAPI::setupRoutes() {
       stateManager.setOtaInProgress(true);
       s_otaBytesWritten = 0;
       s_otaBegan = false;
+      cloudClient.stopForOta();
       WiFiUDP::stopAll();
       if (Update.isRunning()) {
         Update.end(false);

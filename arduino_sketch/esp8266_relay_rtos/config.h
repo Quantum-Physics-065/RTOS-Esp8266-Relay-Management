@@ -52,7 +52,8 @@
 #define DEFAULT_LOCKOUT_DAYS      7.0f     // 7.0 days Sunday-to-Sunday schedule (when ENABLE_LOCKDOWN_COOLDOWN true)
 #define MIN_LOCKOUT_DAYS          0.01f    // Minimum (~15 mins for fast testing)
 #define MAX_LOCKOUT_DAYS          30.0f    // Maximum 30 days
-#define ENABLE_LOCKDOWN_COOLDOWN  false    // Commented/disabled by default: returns to READY instead of multi-day lockdown
+#define ENABLE_LOCKDOWN_COOLDOWN  true     // Sunday-to-Sunday cooldown active (Mon-Sat blue countdown until Sunday 00:00)
+#define ENABLE_FIREBASE_BEARSSL   false    // Keep false so binary stays <460KB for wireless OTA; MQTT+ntfy run BearSSL-free
 
 #define OTA_HOSTNAME              "AetherVolt-8266-OTA"
 #define OTA_PASSWORD              ""       // Optional password for ArduinoOTA wireless flashing

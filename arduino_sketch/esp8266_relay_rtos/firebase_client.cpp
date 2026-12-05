@@ -4,7 +4,9 @@
 #include "storage_db.h"
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
+#if ENABLE_FIREBASE_BEARSSL
 #include <WiFiClientSecure.h>
+#endif
 #include <ArduinoJson.h>
 
 FirebaseClient firebaseClient;
@@ -62,6 +64,7 @@ void FirebaseClient::update() {
 
   if (!_wifiConnected || firebaseDisabled404) return;
 
+#if ENABLE_FIREBASE_BEARSSL
   // Never stall SoftAP clients or active MQTT loop with blocking BearSSL TLS handshakes
   if (WiFi.softAPgetStationNum() > 0 || cloudClient.isConnected()) {
     return;
@@ -81,9 +84,11 @@ void FirebaseClient::update() {
       pollFirebaseCommands();
     }
   }
+#endif
 }
 
 void FirebaseClient::syncToFirebase() {
+#if ENABLE_FIREBASE_BEARSSL
   WiFiClientSecure client;
   client.setInsecure(); // Allows fast HTTPS without maintaining dynamic root certificates
   client.setBufferSizes(2048, 512); // Lower RAM footprint; safe alongside heap guard
@@ -140,9 +145,11 @@ void FirebaseClient::syncToFirebase() {
     }
     http.end();
   }
+#endif
 }
 
 void FirebaseClient::pollFirebaseCommands() {
+#if ENABLE_FIREBASE_BEARSSL
   WiFiClientSecure client;
   client.setInsecure();
   client.setBufferSizes(4096, 512); // CRITICAL ESP8266 RAM optimization
@@ -265,4 +272,5 @@ void FirebaseClient::pollFirebaseCommands() {
     }
     http.end();
   }
+#endif
 }

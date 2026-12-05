@@ -810,6 +810,23 @@ void StateManager::recalculateScheduleOnTimeSync(bool hadStoredSchedule, uint32_
       _targetEndEpoch = _currentEpoch + _relays[0].lockoutRemainingSec;
     }
   } else {
+    #if ENABLE_LOCKDOWN_COOLDOWN
+    if (_sundayScheduleEnabled && wday != 0 && (!hadStoredSchedule || storedTargetEnd == 0)) {
+      uint32_t nextSun = computeNextSundayEpoch(_currentEpoch, _tzOffsetSec, false);
+      uint32_t rem = (nextSun > _currentEpoch) ? (nextSun - _currentEpoch) : 0;
+      if (rem > 0) {
+        _relays[0].mode = MODE_LOCKOUT;
+        applyRelayHardware(0, false);
+        _targetEndEpoch = nextSun;
+        _relays[0].totalLockoutSec = 7UL * 86400UL;
+        _relays[0].lockoutRemainingSec = rem;
+        snprintf(_scheduleNote, sizeof(_scheduleNote), "%s wait: %ud %uh until Sunday 7h window",
+          WEEKDAY_NAMES[wday], rem / 86400UL, (rem % 86400UL) / 3600UL);
+        addSystemLog("SCHED_CALC", _scheduleNote);
+        return;
+      }
+    }
+    #endif
     snprintf(_scheduleNote, sizeof(_scheduleNote), "Ready (%s %s) - Touch D2 or Press Start",
       WEEKDAY_NAMES[wday], getCurrentDateStr().c_str());
   }

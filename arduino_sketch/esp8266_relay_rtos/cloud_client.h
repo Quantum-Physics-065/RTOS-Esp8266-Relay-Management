@@ -12,6 +12,7 @@ public:
   bool isConnected() const { return _mqttConnected; }
   const char* getActiveBroker() const { return _useFallback ? MQTT_BROKER_FALLBACK : MQTT_BROKER_PRIMARY; }
   void publishTelemetryNow();
+  void stopForOta() { _tcp.stop(); _mqttConnected = false; }
 
 private:
   WiFiClient _tcp;
