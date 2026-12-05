@@ -54,10 +54,13 @@
 #define MAX_LOCKOUT_DAYS          30.0f    // Maximum 30 days
 #define ENABLE_LOCKDOWN_COOLDOWN  false    // Commented/disabled by default: returns to READY instead of multi-day lockdown
 
-#define OTA_HOSTNAME              "CyberRelay-ESP8266"
+#define OTA_HOSTNAME              "AetherVolt-8266-OTA"
 #define OTA_PASSWORD              ""       // Optional password for ArduinoOTA wireless flashing
 #define OTA_PORT                  500      // Dedicated Admin-Controlled OTA Port (ArduinoOTA + HTTP :500)
 #define OTA_PORT_500_DEFAULT      true     // Default state persisted in Flash (/settings.json)
+#define DEVICE_NAME               "AetherVolt-Core-8266"
+#define WATCHDOG_TIMEOUT_SEC      8        // ESP8266 Hardware Watchdog (8 seconds)
+#define MIN_SAFE_HEAP_BYTES       5200     // Software Watchdog heap floor protection
 
 #define SIREN_DURATION_MS         10000    // 10 seconds alarm if disabled D2 touch pressed in lockdown
 #define PERSIST_INTERVAL_MS       30000    // Commit state to Flash every 30s
@@ -65,7 +68,7 @@
 // -------------------------------------------------------------------------
 // 3. WI-FI ACCESS POINT & INTERNET STATION CONFIGURATION
 // -------------------------------------------------------------------------
-#define WIFI_AP_SSID              "Xenithra_Tech_Wifi"
+#define WIFI_AP_SSID              "AetherVolt_RTOS_AP"
 #define WIFI_AP_PASSWORD          "XenOS@123"      // SoftAP password
 #define WIFI_AP_CHANNEL           1
 #define WIFI_AP_MAX_CONN          8
@@ -116,4 +119,6 @@
 #define USER3_ROLE                "guest_analytics"
 
 #define MAX_USERS                 8
-#define FIRMWARE_VERSION          "3.2.0-OTA-RTOS"
+#define INCODE_MASTER_OTP         "170826" // Built-in in-code Admin / Offline verification OTP
+#define INCODE_OPERATOR_OTP       "202607" // Built-in in-code Operator fallback OTP
+#define FIRMWARE_VERSION          "3.2.5-WDT-LWT"

@@ -79,6 +79,11 @@ public:
   void triggerOneMinuteSiren() { triggerSuspiciousAlarm(); }
   void stopSiren();                     // Silence siren immediately
   void updateSiren();                   // Non-blocking pitch alternator and 30s timeout
+  void updateWatchdog();                // Hardware WDT feed & Software Task/Heap Watchdog
+  uint32_t getWdtFeedCount() const { return _wdtFeedCount; }
+  uint32_t getWdtRecoveries() const { return _wdtRecoveries; }
+  uint32_t getMinFreeHeap() const { return _minFreeHeap; }
+  bool isNtpVerified() const { return _ntpVerified; }
   bool isSirenActive() const { return _sirenActive; }
   uint32_t getSirenRemainingSec() const;
 
@@ -160,8 +165,8 @@ public:
   };
   LivePowerSnapshot getLivePowerSnapshot() const;
 
-  // JSON summary for API and Firebase
-  String getStatusJson(const char* currentUsername = nullptr, const char* userRole = nullptr);
+  // JSON summary for API and Firebase (includeLogs=false keeps Serial/Syslogs Local AP only)
+  String getStatusJson(const char* currentUsername = nullptr, const char* userRole = nullptr, bool includeLogs = true);
 
 private:
   RelayChannel _relays[MAX_RELAYS];
@@ -213,6 +218,13 @@ private:
   int _logCount;
   bool _ackVerified;
   bool _otaPort500Enabled;
+  bool _ntpVerified;
+  char _timeSource[20];
+  uint32_t _wdtFeedCount;
+  uint32_t _wdtRecoveries;
+  uint32_t _minFreeHeap;
+  unsigned long _wifiDownSinceMs;
+  unsigned long _lowHeapSinceMs;
 
   void applyRelayHardware(int index, bool active);
   void transitionRelayTo(int index, SystemMode newMode);

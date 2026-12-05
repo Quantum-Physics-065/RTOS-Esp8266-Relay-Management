@@ -100,7 +100,7 @@ void FirebaseClient::syncToFirebase() {
   if (http.begin(client, url)) {
     http.addHeader("Content-Type", "application/json");
 
-    String payload = stateManager.getStatusJson();
+    String payload = stateManager.getStatusJson(nullptr, nullptr, false);
     int httpCode = http.PUT(payload);
     if (httpCode == 200) {
       firebaseFailCount = 0;

@@ -45,8 +45,16 @@ StateManager::StateManager() :
   _lastAutoTrigMinute(0),
   _logCount(0),
   _ackVerified(false),
-  _otaPort500Enabled(OTA_PORT_500_DEFAULT)
+  _otaPort500Enabled(OTA_PORT_500_DEFAULT),
+  _ntpVerified(false),
+  _wdtFeedCount(0),
+  _wdtRecoveries(0),
+  _minFreeHeap(81920),
+  _wifiDownSinceMs(0),
+  _lowHeapSinceMs(0)
 {
+  strncpy(_timeSource, "WAIT_SYNC", sizeof(_timeSource) - 1);
+  _timeSource[sizeof(_timeSource) - 1] = '\0';
   memset(_relays, 0, sizeof(_relays));
   _alertMsg[0] = '\0';
   strncpy(_extraGrantedBy, "Yash_Gajjar", sizeof(_extraGrantedBy) - 1);
@@ -564,6 +572,48 @@ void StateManager::setOtaPort500Enabled(bool enabled) {
   addSystemLog("OTA_PORT", enabled ? "Admin ENABLED OTA Port 500" : "Admin DISABLED OTA Port 500");
 }
 
+void StateManager::updateWatchdog() {
+  ESP.wdtFeed();
+  _wdtFeedCount++;
+  uint32_t heapNow = ESP.getFreeHeap();
+  if (heapNow < _minFreeHeap) {
+    _minFreeHeap = heapNow;
+  }
+
+  unsigned long nowMs = millis();
+  // Software Heap Floor Watchdog: protect against fragmentation exhaustion
+  if (heapNow < MIN_SAFE_HEAP_BYTES) {
+    if (_lowHeapSinceMs == 0) {
+      _lowHeapSinceMs = nowMs;
+    } else if (nowMs - _lowHeapSinceMs > 3000UL) {
+      addSystemLog("WDT_HEAP", "Low heap threshold breached -> persisting state & safe reboot");
+      persistAllRelays();
+      delay(80);
+      ESP.restart();
+    }
+  } else {
+    _lowHeapSinceMs = 0;
+  }
+
+  // Network STA Watchdog: auto-recover if Wi-Fi STA stalls >45s when configured
+  #if ENABLE_INTERNET_WIFI
+  if (strlen(WIFI_STA_SSID) > 0 && strcmp(WIFI_STA_SSID, "Home_WiFi_Name") != 0) {
+    if (WiFi.status() == WL_CONNECTED) {
+      _wifiDownSinceMs = 0;
+    } else {
+      if (_wifiDownSinceMs == 0) {
+        _wifiDownSinceMs = nowMs;
+      } else if (nowMs - _wifiDownSinceMs > 45000UL) {
+        _wifiDownSinceMs = nowMs;
+        _wdtRecoveries++;
+        addSystemLog("WDT_WIFI", "Wi-Fi STA stall detected -> Watchdog triggering reconnect");
+        WiFi.reconnect();
+      }
+    }
+  }
+  #endif
+}
+
 void StateManager::syncDateTime(uint32_t epochSec, int32_t tzOffsetSec, const char* source) {
   if (epochSec < 1700000000UL) return;
 
@@ -571,9 +621,25 @@ void StateManager::syncDateTime(uint32_t epochSec, int32_t tzOffsetSec, const ch
   bool hadStored = storageDB.loadScheduleTime(stored);
 
   bool firstSyncSinceBoot = !_timeSynced;
+  bool isNtp = (source && strstr(source, "NTP") != nullptr);
+  if (!firstSyncSinceBoot && isNtp && !_ntpVerified) {
+    int32_t delta = (int32_t)epochSec - (int32_t)_currentEpoch;
+    if (abs(delta) > 4 && abs(delta) < 86400L * 30L) {
+      if (_targetEndEpoch > 1700000000UL) _targetEndEpoch = (uint32_t)((int32_t)_targetEndEpoch + delta);
+      if (_savedLockoutEndEpoch > 1700000000UL) _savedLockoutEndEpoch = (uint32_t)((int32_t)_savedLockoutEndEpoch + delta);
+    }
+  }
+
   _currentEpoch = epochSec;
   _tzOffsetSec = tzOffsetSec;
   _timeSynced = true;
+  if (isNtp) {
+    _ntpVerified = true;
+    strncpy(_timeSource, "NTP_INTERNET", sizeof(_timeSource) - 1);
+  } else if (!_ntpVerified) {
+    strncpy(_timeSource, "PHONE_OFFLINE", sizeof(_timeSource) - 1);
+  }
+  _timeSource[sizeof(_timeSource) - 1] = '\0';
   _telemetryDirty = true;
 
   // Sync month rollover for month-end brief report
@@ -584,14 +650,14 @@ void StateManager::syncDateTime(uint32_t epochSec, int32_t tzOffsetSec, const ch
   if (firstSyncSinceBoot) {
     addSystemLog("TIME_SYNC", (String("Clock synced by ") + source + ": " + getDayOfWeekName() + " " + getCurrentDateStr()).c_str());
     recalculateScheduleOnTimeSync(hadStored && stored.valid, stored.targetEndEpoch, stored.savedLockoutEndEpoch);
+  } else if (isNtp) {
+    addSystemLog("NTP_UPG", (String("Internet NTP updated phone clock: ") + getCurrentDateStr()).c_str());
   }
-  // Always keep schedule deadline & note fresh if phone updates clock again
-  // Defer LittleFS flash write by 250ms so HTTP POST /api/control responds in <5ms without AP stall
   markPersistPending();
 }
 
 void StateManager::tryNtpTimeSync() {
-  if (_timeSynced) return;
+  if (_ntpVerified || WiFi.status() != WL_CONNECTED) return;
   time_t now = time(nullptr);
   if ((uint32_t)now > 1700000000UL) {
     syncDateTime((uint32_t)now, _tzOffsetSec, "NTP_INTERNET");
@@ -1501,7 +1567,7 @@ StateManager::LivePowerSnapshot StateManager::getLivePowerSnapshot() const {
   return snap;
 }
 
-String StateManager::getStatusJson(const char* currentUsername, const char* userRole) {
+String StateManager::getStatusJson(const char* currentUsername, const char* userRole, bool includeLogs) {
   DynamicJsonDocument doc(2560);
 
   // Primary Channel 1 telemetry for legacy UI & cloud compatibility
@@ -1611,6 +1677,15 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   cfg["lockoutDays"] = _relays[0].lockoutDays;
   doc["otaPort500Enabled"] = _otaPort500Enabled;
   doc["otaPort"] = OTA_PORT;
+  doc["deviceName"] = DEVICE_NAME;
+  doc["ntpVerified"] = _ntpVerified;
+  doc["timeSource"] = _timeSource;
+  JsonObject wdtObj = doc.createNestedObject("watchdog");
+  wdtObj["hwTimeoutSec"] = WATCHDOG_TIMEOUT_SEC;
+  wdtObj["feeds"] = _wdtFeedCount;
+  wdtObj["recoveries"] = _wdtRecoveries;
+  wdtObj["minHeap"] = _minFreeHeap;
+  wdtObj["resetReason"] = ESP.getResetReason();
 
   // Multi-Relay array with dedicated pins and separate countdowns
   JsonArray relaysArr = doc.createNestedArray("relays");
@@ -1723,14 +1798,16 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   ackObj["staIp"] = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "0.0.0.0";
   ackObj["buzzerChimes"] = 3;
 
-  // System & Wireless Event Logs (cap inline to latest 4 entries; full logs available via /api/logs)
-  JsonArray logsArr = doc.createNestedArray("systemLogs");
-  int logStart = (_logCount > 4) ? (_logCount - 4) : 0;
-  for (int i = logStart; i < _logCount; i++) {
-    JsonObject lObj = logsArr.createNestedObject();
-    lObj["uptime"] = _systemLogs[i].uptime;
-    lObj["tag"] = _systemLogs[i].tag;
-    lObj["msg"] = _systemLogs[i].msg;
+  // System & Wireless Event Logs (Local AP only — omitted in Cloud mode!)
+  if (includeLogs) {
+    JsonArray logsArr = doc.createNestedArray("systemLogs");
+    int logStart = (_logCount > 4) ? (_logCount - 4) : 0;
+    for (int i = logStart; i < _logCount; i++) {
+      JsonObject lObj = logsArr.createNestedObject();
+      lObj["uptime"] = _systemLogs[i].uptime;
+      lObj["tag"] = _systemLogs[i].tag;
+      lObj["msg"] = _systemLogs[i].msg;
+    }
   }
 
   String output;

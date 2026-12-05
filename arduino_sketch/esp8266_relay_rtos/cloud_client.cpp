@@ -50,27 +50,38 @@ bool CloudClient::connectMqtt() {
 
   String mac = WiFi.macAddress();
   mac.replace(":", "");
-  String clientId = "cyberrelay_esp_" + mac;
+  String clientId = "aethervolt_esp_" + mac;
+  String lwtTopic = String(MQTT_TOPIC_PREFIX) + "/lwt";
+  String lwtMsg = String("{\"online\":false,\"connectionLost\":true,\"device\":\"") + DEVICE_NAME + "\",\"reason\":\"MQTT_LWT_ESP_DISCONNECTED\"}";
 
-  // Build MQTT 3.1.1 CONNECT packet
+  // Build MQTT 3.1.1 CONNECT packet WITH Last Will & Testament (LWT Flag 0x04 | Retain 0x20 | Clean 0x02 = 0x26)
   uint8_t varHeader[10] = {
     0x00, 0x04, 'M', 'Q', 'T', 'T',
     0x04,       // Protocol level 4 (3.1.1)
-    0x02,       // Clean session
-    0x00, 0x2D  // Keepalive 45s
+    0x26,       // Clean session + Will Flag + Will Retain
+    0x00, 0x1E  // Keepalive 30s (faster disconnect detection)
   };
   uint16_t cidLen = clientId.length();
-  uint32_t remLen = sizeof(varHeader) + 2 + cidLen;
+  uint16_t wtLen = lwtTopic.length();
+  uint16_t wmLen = lwtMsg.length();
+  uint32_t remLen = sizeof(varHeader) + (2 + cidLen) + (2 + wtLen) + (2 + wmLen);
 
   uint8_t headerBuf[6];
   headerBuf[0] = 0x10; // CONNECT
   size_t rlBytes = encodeRemainingLength(&headerBuf[1], remLen);
 
+  auto writeLenStr = [&](const String& s) {
+    uint16_t n = s.length();
+    uint8_t lb[2] = { (uint8_t)(n >> 8), (uint8_t)(n & 0xFF) };
+    _tcp.write(lb, 2);
+    _tcp.write((const uint8_t*)s.c_str(), n);
+  };
+
   _tcp.write(headerBuf, 1 + rlBytes);
   _tcp.write(varHeader, sizeof(varHeader));
-  uint8_t lenBuf[2] = { (uint8_t)(cidLen >> 8), (uint8_t)(cidLen & 0xFF) };
-  _tcp.write(lenBuf, 2);
-  _tcp.write((const uint8_t*)clientId.c_str(), cidLen);
+  writeLenStr(clientId);
+  writeLenStr(lwtTopic);
+  writeLenStr(lwtMsg);
   _tcp.flush();
 
   // Wait briefly for CONNACK while keeping SoftAP HTTP server responsive (prevents AP 10s disconnect!)
@@ -106,6 +117,10 @@ bool CloudClient::connectMqtt() {
     stateManager.setAckVerified(true);
     stateManager.soundAckBuzzer();
   }
+
+  // Clear LWT offline flag by publishing ONLINE ACK to <prefix>/lwt (retained)
+  String onlineAck = String("{\"online\":true,\"connectionLost\":false,\"device\":\"") + DEVICE_NAME + "\"}";
+  mqttPublish(lwtTopic.c_str(), onlineAck, true);
 
   publishTelemetryNow();
   return true;
@@ -167,7 +182,8 @@ void CloudClient::sendPingReq() {
 
 void CloudClient::publishTelemetryNow() {
   if (!_mqttConnected || !_tcp.connected()) return;
-  String json = stateManager.getStatusJson();
+  // Pass includeLogs=false so Serial/Syslogs stay Local AP only!
+  String json = stateManager.getStatusJson(nullptr, nullptr, false);
   String topic = String(MQTT_TOPIC_PREFIX) + "/telemetry";
   mqttPublish(topic.c_str(), json, true);
   stateManager.clearTelemetryDirty();

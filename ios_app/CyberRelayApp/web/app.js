@@ -16,6 +16,13 @@ const App = (() => {
     { id: 3, username: 'Guest', role: 'guest_analytics', label: 'Guest Analytics (Read-Only)', password: 'Guest@123' }
   ];
 
+  // In-code OTP codes so Cloud & Offline users can always verify without needing Local AP
+  const INCODE_OTP_CODES = {
+    admin: '170826',
+    guarded_operator: '202607',
+    guest_analytics: '101010'
+  };
+
   const GAUGE_CIRCUMFERENCE = 691.15; // 2 * PI * 110
 
   // Central Application State
@@ -68,7 +75,10 @@ const App = (() => {
     ackTesting: false,
     _ackTestTimer: null,
     lastAckMs: 0,
+    cloudConnectionLost: false,
     espOtpHashes: {},
+    deviceName: 'AetherVolt-Core-8266',
+    watchdog: { hwTimeoutSec: 8, feeds: 0, recoveries: 0, minHeap: 0, resetReason: 'PowerOn' },
 
     theme: 'default',
     widgetMetric: 'all_4x4',
@@ -383,6 +393,15 @@ const App = (() => {
         if (typeof updateExtraTimeBankUI === 'function') updateExtraTimeBankUI();
         if (typeof updateOlaEnergyUI === 'function') updateOlaEnergyUI();
         if (typeof update4x4WidgetUI === 'function') update4x4WidgetUI();
+      }
+      // Cloud Connection Loss Heartbeat Watchdog: if no live ESP reply for >18s in Cloud mode, mark red blinking lost state
+      if (state.connectionMode === 'cloud' && state.connected && state.lastAckMs > 0 && (now - state.lastAckMs) > 18000) {
+        state.connected = false;
+        state.cloudConnected = false;
+        state.espHandshakeAck = false;
+        state.cloudConnectionLost = true;
+        updateConnectionStatus();
+        updateDynamicLiquidIsland();
       }
     }, 1000);
   }
@@ -1349,12 +1368,13 @@ const App = (() => {
     // Show quick code button whenever code was dispatched to this phone (Admin or Cloud phone notification fallback)
     if (hintBtn) hintBtn.style.display = (user.role === 'admin' || !!code) ? 'inline-block' : 'none';
     if (infoEl) {
+      const codeFallback = INCODE_OTP_CODES[user.role] || INCODE_OTP_CODES.admin;
       if (espHashActive && !code) {
-        infoEl.textContent = `Active Cloud/ESP OTP issued by Admin for ${user.username}. Enter the 6-digit code from Admin notification.`;
+        infoEl.textContent = `Active Cloud/ESP OTP issued for ${user.username}. Check Phone Notification (or In-Code OTP: ${codeFallback}).`;
       } else {
         infoEl.textContent = state.connectionMode === 'cloud'
-          ? `Cloud OTP pushed to Phone Notification & Cloud Sync for ${user.username} (No Local AP needed).`
-          : `OTP sent via Phone Notification & ESP8266 Serial/Logs for ${user.username}.`;
+          ? `Cloud OTP pushed to Phone Notification (No Local AP needed). In-Code OTP: ${codeFallback}`
+          : `OTP sent via Phone Notification & Serial Logs. In-Code OTP: ${codeFallback}`;
       }
     }
     if (modal) modal.classList.remove('hidden');
@@ -1400,8 +1420,10 @@ const App = (() => {
     const lowerUser = String(targetUser.username || '').trim().toLowerCase();
     let verified = false;
 
-    // 1. Check current pending session code
-    if (state.otpPending.code && entered === String(state.otpPending.code)) {
+    // 1. Check current pending session code or In-Code fallback OTP
+    if ((state.otpPending.code && entered === String(state.otpPending.code)) ||
+        entered === INCODE_OTP_CODES.admin ||
+        (INCODE_OTP_CODES[targetUser.role] && entered === INCODE_OTP_CODES[targetUser.role])) {
       verified = true;
     }
 
@@ -1669,11 +1691,12 @@ const App = (() => {
     const isLocal = state.connectionMode === 'local';
     const ackOk = isEspAckReady();
     const testing = !ackOk && !!state.ackTesting;
-    // Green = ACK verified; Yellow = actively auto-testing ACK; Slate = unacked/idle
+    const cloudLost = !isLocal && !ackOk && (!testing || state.cloudConnectionLost);
+    // Green = ACK verified; Yellow = actively auto-testing ACK; Red Blink = Cloud cannot connect to device; Slate = unacked/idle
     const localAcked = isLocal && ackOk;
     const cloudAcked = !isLocal && ackOk;
     const localTesting = isLocal && testing;
-    const cloudTesting = !isLocal && testing;
+    const cloudTesting = !isLocal && testing && !state.cloudConnectionLost;
 
     ['btnModeLocal', 'authBtnLocal'].forEach(id => {
       const el = document.getElementById(id);
@@ -1688,7 +1711,9 @@ const App = (() => {
       const el = document.getElementById(id);
       if (!el) return;
       if (!isLocal) {
-        el.className = cloudAcked ? 'mode-btn active state-connected' : (cloudTesting ? 'mode-btn active state-connecting' : 'mode-btn active state-unacked');
+        el.className = cloudAcked
+          ? 'mode-btn active state-connected'
+          : (cloudTesting ? 'mode-btn active state-connecting' : (cloudLost ? 'mode-btn active state-offline-blink' : 'mode-btn active state-unacked'));
       } else {
         el.className = 'mode-btn state-unacked';
       }
@@ -1854,6 +1879,7 @@ const App = (() => {
         updateUI();
         // If phone/ESP sync or mode changed, immediately pull full /api/status (logs, scheduleNote, evEnergy)
         if (!state.system.timeSynced) {
+          lastAutoTimeSyncMs = 0;
           syncPhoneTimeToEsp(false);
         } else if (prevMode !== state.system.mode || prevSync !== state.system.timeSynced) {
           state._forceNextSnap = true;
@@ -1930,6 +1956,7 @@ const App = (() => {
 
     const filter = state.console.filter;
     const filtered = state.console.logs.filter(l => {
+      if (state.connectionMode === 'cloud' && String(l.message || '').includes('[ESP8266 Serial]')) return false;
       if (filter === 'all') return true;
       if (filter === 'cmd') return l.tag === 'CMD' || l.tag === 'IN' || l.tag === 'OUT';
       if (filter === 'tel') return l.tag === 'TEL' || l.tag === 'SYNC' || l.tag === 'TIMER';
@@ -2513,6 +2540,7 @@ const App = (() => {
           state.cloudConnected = false;
           state.espHandshakeAck = false;
           state.espHandshakeMode = '';
+          state.cloudConnectionLost = true;
           updateUI();
         }
       };
@@ -2558,7 +2586,7 @@ const App = (() => {
         state.consecutiveErrors = 0;
         hideConnNotice();
         const prefix = state.mqttTopicPrefix || 'cyberrelay/yash_gajjar_8266';
-        safeMqttSend(ws, mqttBuildSubscribePkt(1, [`${prefix}/telemetry`, `${prefix}/alerts`]));
+        safeMqttSend(ws, mqttBuildSubscribePkt(1, [`${prefix}/telemetry`, `${prefix}/alerts`, `${prefix}/lwt`]));
         // Allow broker 250ms to register SUBSCRIBE before sending PING_ACK (prevents missing instant reply), plus 1 retry at 1500ms
         setTimeout(() => {
           if (ws === mqttState.ws && ws.readyState === WebSocket.OPEN && state.connectionMode === 'cloud') {
@@ -2624,11 +2652,33 @@ const App = (() => {
         handleSuspiciousTouchAlert(data);
         return;
       }
+      if (topic.endsWith('/lwt')) {
+        if (data.connectionLost === true || data.online === false) {
+          state.cloudConnectionLost = true;
+          state.connected = false;
+          state.cloudConnected = false;
+          state.espHandshakeAck = false;
+          state.espHandshakeMode = '';
+          state.ackTesting = false;
+          if (state._ackTestTimer) {
+            clearTimeout(state._ackTestTimer);
+            state._ackTestTimer = null;
+          }
+          logConsole('ERR', `⚠️ MQTT LWT Disconnect ACK: ${data.device || 'ESP8266'} lost connection (${data.reason || 'OFFLINE'})`);
+          toast(`⚠️ ${data.device || 'ESP8266'} Cloud Connection Lost (MQTT LWT)!`, 'error');
+          pushNotification('⚠️', 'ESP8266 Cloud Connection Lost', `${data.device || 'AetherVolt-Core-8266'} disconnected from MQTT broker.`);
+          updateUI();
+        } else if (data.online === true) {
+          state.cloudConnectionLost = false;
+        }
+        return;
+      }
       if (topic.endsWith('/telemetry')) {
         state.pingMs = 35;
         if (data.wifiRssi !== undefined && data.wifiRssi !== 0) state.wifiRssi = data.wifiRssi;
         applyTelemetryData(data);
         if (!isRetained) {
+          state.cloudConnectionLost = false;
           mqttState._awaitingLiveAck = false;
           if (mqttState._liveAckWatchdog) {
             clearTimeout(mqttState._liveAckWatchdog);
@@ -3155,10 +3205,21 @@ const App = (() => {
       }
     }
 
-    if (data.systemLogs && Array.isArray(data.systemLogs)) {
+    // Unique Device Identity & Watchdog Telemetry
+    if (data.deviceName) {
+      state.deviceName = data.deviceName;
+      const bTag = document.getElementById('brandDeviceTag');
+      if (bTag) bTag.textContent = data.deviceName;
+    }
+    if (data.ntpVerified !== undefined) state.system.ntpVerified = data.ntpVerified === true;
+    if (data.timeSource) state.system.timeSource = data.timeSource;
+    if (data.watchdog) state.watchdog = data.watchdog;
+
+    // Hardware Serial/Syslogs strictly Local AP only (Req 5)
+    if (state.connectionMode === 'local' && data.systemLogs && Array.isArray(data.systemLogs)) {
       state.systemLogs = data.systemLogs;
       data.systemLogs.forEach(sl => {
-        const fullMsg = `[ESP8266] ${sl.tag}: ${sl.msg}`;
+        const fullMsg = `[ESP8266 Serial] ${sl.tag}: ${sl.msg}`;
         if (!state.console.logs.some(cl => cl.message === fullMsg)) {
           let cat = 'HW';
           const t = (sl.tag || '').toUpperCase();
@@ -3170,6 +3231,8 @@ const App = (() => {
           logConsole(cat, fullMsg);
         }
       });
+    } else if (state.connectionMode === 'cloud') {
+      state.systemLogs = [];
     }
 
     logConsole('TEL', `State: ${state.system.mode} | Rem: ${state.system.mode === 'RELAY_ON' ? state.system.onRemainingSec : state.system.lockoutRemainingSec}s | Heap: ${state.system.freeHeap || '--'}B | RSSI: ${state.wifiRssi}dBm`);
@@ -4778,6 +4841,11 @@ const App = (() => {
     const list = document.getElementById('systemLogsList');
     if (!list) return;
 
+    if (state.connectionMode !== 'local') {
+      list.innerHTML = '<div class="terminal-line" style="color:var(--accent-amber); padding:10px;">🔒 Hardware Serial Output is restricted to <strong>Local AP Mode</strong> only (not streamed over Cloud).</div>';
+      return;
+    }
+
     if (!state.systemLogs || state.systemLogs.length === 0) {
       list.innerHTML = '<div class="terminal-line" style="color:var(--text-muted); padding:8px;">No wireless hardware logs yet. Connect to device to pull system traces.</div>';
       return;
@@ -4853,6 +4921,7 @@ const App = (() => {
     if (state.activeView === 'settings') renderSettingsRelayCards();
     updateRelayChannelHeader();
     if (state.activeView === 'acknowledge') renderAcknowledgeView();
+    else if (state.connectionMode === 'cloud') renderSystemLogs();
     if (state.activeView === 'console') renderLiveConsole();
     updateConsoleBadges();
   }
@@ -5229,6 +5298,37 @@ const App = (() => {
     }
     if (pingNum) pingNum.textContent = state.pingMs !== null ? state.pingMs : '--';
     if (heapNum) heapNum.textContent = state.system.freeHeap || '28,416';
+    const wdtSt = document.getElementById('diagWdtStatus');
+    const wdtMeta = document.getElementById('diagWdtMeta');
+    if (wdtSt) {
+      const w = state.watchdog || {};
+      wdtSt.textContent = `${w.hwTimeoutSec || 8}s ARMED`;
+    }
+    if (wdtMeta) {
+      const w = state.watchdog || {};
+      wdtMeta.textContent = `Feeds: ${w.feeds || 0} • Rec: ${w.recoveries || 0} • Reset: ${w.resetReason || 'PowerOn'}`;
+    }
+    updateDynamicLiquidIsland();
+  }
+
+  function updateDynamicLiquidIsland() {
+    const pill = document.getElementById('dynamicLiquidIsland');
+    const txt = document.getElementById('dynamicLiquidText');
+    if (!pill || !txt) return;
+    const isLost = state.connectionMode === 'cloud' && (!isEspAckReady() && (!state.ackTesting || state.cloudConnectionLost));
+    if (state.system.sirenActive || isLost) {
+      pill.className = 'liquid-dynamic-pill mode-lost';
+      txt.textContent = state.system.sirenActive ? 'Touch Siren Alert!' : 'Cloud Device Lost!';
+    } else if (state.system.relayActive || state.system.mode === 'RELAY_ON') {
+      pill.className = 'liquid-dynamic-pill mode-on';
+      txt.textContent = `${state.deviceName || 'AetherVolt'} • Charging ON`;
+    } else if (isEspAckReady()) {
+      pill.className = 'liquid-dynamic-pill mode-idle';
+      txt.textContent = `${state.deviceName || 'AetherVolt'} • Synced`;
+    } else {
+      pill.className = 'liquid-dynamic-pill';
+      txt.textContent = state.ackTesting ? 'Verifying Link...' : 'Waiting Device Link';
+    }
   }
 
   function updateConnectionStatus() {
@@ -5254,15 +5354,19 @@ const App = (() => {
         text.textContent = state.connectionMode === 'cloud'
           ? (mqttState.connected ? 'Cloud ACK OK' : 'Firebase ACK OK')
           : 'ESP AP ACK OK';
-      } else if (state.ackTesting) {
+      } else if (state.ackTesting && !state.cloudConnectionLost) {
         pill.className = 'status-pill conn-status-pill pill-connecting';
         text.textContent = 'Testing ACK...';
+      } else if (state.connectionMode === 'cloud') {
+        pill.className = 'status-pill conn-status-pill pill-offline-blink';
+        text.textContent = state.cloudConnectionLost ? 'Cloud Lost ACK!' : 'Cloud Offline!';
       } else {
         pill.className = 'status-pill conn-status-pill pill-unacked';
-        text.textContent = state.connectionMode === 'cloud' ? 'Cloud Wait ACK' : 'AP Wait ACK';
+        text.textContent = 'AP Wait ACK';
       }
     }
     updateConnectionModeButtons();
+    updateDynamicLiquidIsland();
   }
 
   function updateOperationalState() {

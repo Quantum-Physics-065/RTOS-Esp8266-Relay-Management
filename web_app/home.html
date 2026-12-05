@@ -23,8 +23,8 @@
   <!-- Frosted Glass Navigation Bar -->
   <header class="site-nav prism-card">
     <a href="/" class="nav-brand">
-      <img src="/apple-touch-icon.png" alt="CyberRelay">
-      <span>CYBER-RELAY RTOS</span>
+      <img src="/apple-touch-icon.png" alt="AetherVolt">
+      <span>AETHERVOLT RTOS</span>
     </a>
     <nav class="nav-links">
       <a href="#how-it-works">How It Works</a>
@@ -68,13 +68,13 @@
         <div class="pipeline-nodes">
           <div class="node-tile">
             <div>📡</div>
-            <strong>ESP8266 RTOS</strong>
-            <small id="nodeEspLabel">AP 192.168.4.1</small>
+            <strong>AetherVolt-Core-8266</strong>
+            <small id="nodeEspLabel">AP: AetherVolt_RTOS_AP</small>
           </div>
           <div class="node-tile">
-            <div>⚡</div>
-            <strong id="nodeLinkTitle">4ms SoftAP</strong>
-            <small id="nodeLinkSub">Port 500 OTA</small>
+            <div>🛡️</div>
+            <strong id="nodeLinkTitle">8s Watchdog + SoftAP</strong>
+            <small id="nodeLinkSub">Port 500 OTA &bull; MQTT LWT</small>
           </div>
           <div class="node-tile">
             <div>📱</div>
@@ -115,8 +115,8 @@
         </article>
         <article class="prism-card feature-card">
           <div class="feature-icon">🛡️</div>
-          <h3>4. 3-Tier Roles &amp; Port 500 OTA</h3>
-          <p>Super Admin, Guarded Operator (Cloud OTP / QR pass), and Guest Analytics, plus Admin toggle to Enable/Disable Wireless OTA Port 500 anytime.</p>
+          <h3>4. Hardware Watchdog &amp; LWT</h3>
+          <p>8-second Hardware WDT + heap guard auto-recover freezes, MQTT LWT notifies Cloud apps instantly on disconnect, plus Admin Port 500 OTA toggle.</p>
         </article>
       </div>
     </section>
@@ -258,15 +258,15 @@
       const linkSub = document.getElementById('nodeLinkSub');
       const caption = document.getElementById('connLiveCaption');
       if (mode === 'cloud') {
-        if (espLbl) espLbl.textContent = 'STA Online Wi-Fi';
+        if (espLbl) espLbl.textContent = 'STA + LWT Guard';
         if (linkTitle) linkTitle.textContent = 'MQTT + Vercel';
-        if (linkSub) linkSub.textContent = 'Cloud OTP & Sync';
-        if (caption) caption.textContent = 'Worldwide Phone ↔ Cloud Broker + Vercel Serverless API';
+        if (linkSub) linkSub.textContent = 'Disconnect ACK + OTP';
+        if (caption) caption.textContent = 'Worldwide Phone ↔ Cloud Broker (Blinking Red if Lost) + Vercel API';
       } else {
-        if (espLbl) espLbl.textContent = 'AP 192.168.4.1';
-        if (linkTitle) linkTitle.textContent = '4ms SoftAP';
-        if (linkSub) linkSub.textContent = 'Port 500 OTA';
-        if (caption) caption.textContent = 'Direct Phone ↔ ESP8266 SoftAP (Zero Internet Required)';
+        if (espLbl) espLbl.textContent = 'AP: AetherVolt_RTOS_AP';
+        if (linkTitle) linkTitle.textContent = '8s Watchdog + SoftAP';
+        if (linkSub) linkSub.textContent = 'Port 500 OTA & Local Serial';
+        if (caption) caption.textContent = 'Direct Phone ↔ AetherVolt_RTOS_AP (Phone Offline Time -> NTP Upgrade)';
       }
     }
 

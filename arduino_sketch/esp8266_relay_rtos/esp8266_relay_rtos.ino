@@ -135,13 +135,18 @@ void setup() {
   rtosScheduler.registerTask("Diagnostics", 60000, taskDiagnosticLog);
   rtosScheduler.begin();
 
+  // Enable 8-second ESP8266 Hardware Watchdog Timer (auto-reset on infinite loops/hangs)
+  ESP.wdtDisable();
+  ESP.wdtEnable(WDTO_8S);
+
   // Play Drone Controller Startup Tune on D8 Buzzer!
   stateManager.soundDroneStartupTune();
 
-  Serial.println(F("[SYSTEM] Setup completed. System ready for operation."));
+  Serial.printf("[SYSTEM] %s setup completed. Hardware WDT (8s) + RTOS ready.\n", DEVICE_NAME);
 }
 
 void loop() {
   rtosScheduler.run();
   stateManager.updateSiren();
+  stateManager.updateWatchdog();
 }

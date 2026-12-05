@@ -314,8 +314,8 @@
             </svg>
           </div>
           <div>
-            <h2>CYBER-RELAY</h2>
-            <span class="brand-tag">EV RTOS v3.5</span>
+            <h2>AETHER-VOLT</h2>
+            <span class="brand-tag" id="brandDeviceTag">AetherVolt-Core-8266</span>
           </div>
         </div>
         <button class="btn-close-sidebar" type="button" onclick="App.closeSidebar()"
@@ -522,8 +522,15 @@
           </button>
           <div class="view-heading-group">
             <h1 id="headerViewTitle">Relay Control</h1>
-            <span class="view-subheading hidden-mobile" id="headerViewSubtitle">Channel 1</span>
+            <span class="view-subheading hidden-mobile" id="headerViewSubtitle">AetherVolt-Core-8266 &bull; AP: AetherVolt_RTOS_AP</span>
           </div>
+        </div>
+
+        <!-- iPhone-Style Apple Liquid Dynamic Display Island (Works identically on Android & iOS) -->
+        <div id="dynamicLiquidIsland" class="liquid-dynamic-pill mode-idle" title="Live Hardware State & Connection Pulse" onclick="App.requestEspAckNow()">
+          <span class="ldi-dot"></span>
+          <span class="ldi-text" id="dynamicLiquidText">AetherVolt Standby</span>
+          <span class="ldi-wave" aria-hidden="true"><i></i><i></i><i></i></span>
         </div>
 
         <div class="top-bar-right">
@@ -1565,6 +1572,14 @@
                   <span class="metric-unit">bytes</span>
                 </div>
                 <span class="metric-label">RAM Free</span>
+              </div>
+
+              <div class="metric-box box-cycles">
+                <span class="eyebrow">HARDWARE WATCHDOG</span>
+                <div class="metric-data">
+                  <span class="metric-num" id="diagWdtStatus">8s ARMED</span>
+                </div>
+                <span class="metric-label" id="diagWdtMeta">Feeds: -- &bull; Reset: --</span>
               </div>
             </div>
 

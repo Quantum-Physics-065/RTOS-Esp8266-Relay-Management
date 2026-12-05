@@ -5192,6 +5192,122 @@ body.theme-light .data-table td {
   50% { box-shadow: 0 0 0 8px rgba(251, 191, 36, 0); }
 }
 
+/* Cloud Offline Red Blinking Alert Pill (Req 7) */
+.mode-btn.state-offline-blink,
+.conn-status-pill.pill-offline-blink {
+  background: rgba(244, 63, 94, 0.24) !important;
+  color: #fecdd3 !important;
+  border-color: rgba(244, 63, 94, 0.85) !important;
+  animation: cloudRedBlink 0.95s ease-in-out infinite !important;
+}
+
+.mode-btn.state-offline-blink .mode-dot,
+.conn-status-pill.pill-offline-blink .pulsing-dot {
+  background: #f43f5e !important;
+  box-shadow: 0 0 10px #f43f5e !important;
+}
+
+@keyframes cloudRedBlink {
+  0%, 100% {
+    background: rgba(244, 63, 94, 0.28);
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    opacity: 1;
+  }
+  50% {
+    background: rgba(225, 29, 72, 0.52);
+    box-shadow: 0 0 18px 4px rgba(244, 63, 94, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    opacity: 0.72;
+  }
+}
+
+/* iPhone-Style Apple Liquid Display Dynamic Island Capsule (Android + Web + iOS) */
+.liquid-dynamic-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 41, 59, 0.72));
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.26);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #f8fafc;
+  cursor: pointer;
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  max-width: 240px;
+}
+
+.liquid-dynamic-pill .ldi-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #38bdf8;
+  flex-shrink: 0;
+}
+
+.liquid-dynamic-pill .ldi-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.liquid-dynamic-pill .ldi-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+}
+
+.liquid-dynamic-pill .ldi-wave i {
+  display: block;
+  width: 2.5px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.75;
+  animation: ldiWave 1.1s ease-in-out infinite;
+}
+
+.liquid-dynamic-pill .ldi-wave i:nth-child(2) { animation-delay: 0.18s; }
+.liquid-dynamic-pill .ldi-wave i:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes ldiWave {
+  0%, 100% { height: 4px; opacity: 0.45; }
+  50% { height: 12px; opacity: 1; }
+}
+
+.liquid-dynamic-pill.mode-on {
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #6ee7b7;
+  box-shadow: 0 10px 28px rgba(16, 185, 129, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+  transform: scale(1.03);
+}
+.liquid-dynamic-pill.mode-on .ldi-dot { background: #10b981; box-shadow: 0 0 10px #10b981; }
+
+.liquid-dynamic-pill.mode-lost {
+  border-color: rgba(244, 63, 94, 0.75);
+  color: #fecdd3;
+  animation: cloudRedBlink 0.95s ease-in-out infinite;
+}
+.liquid-dynamic-pill.mode-lost .ldi-dot { background: #f43f5e; }
+
+/* Fluid spring card reveal animation */
+.view-page.active .glass-card {
+  animation: liquidSpringIn 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes liquidSpringIn {
+  0% { opacity: 0.65; transform: translateY(10px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 720px) {
+  .liquid-dynamic-pill { display: none; }
+}
+
 
 
 
