@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#05070e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CyberRelay">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>CYBER-RELAY RTOS // Smart ESP8266 EV &amp; Relay Cloud Platform</title>
+  <link rel="stylesheet" href="/home.css">
+</head>
+<body>
+  <!-- Animated Liquid Glassy Prism Background Layer -->
+  <div class="liquid-scene" aria-hidden="true">
+    <div class="liquid-blob blob-1"></div>
+    <div class="liquid-blob blob-2"></div>
+    <div class="liquid-blob blob-3"></div>
+  </div>
+
+  <!-- Frosted Glass Navigation Bar -->
+  <header class="site-nav prism-card">
+    <a href="/" class="nav-brand">
+      <img src="/apple-touch-icon.png" alt="CyberRelay">
+      <span>CYBER-RELAY RTOS</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#how-it-works">How It Works</a>
+      <a href="#where-it-works">Where It Works</a>
+      <a href="#open-source">Open Source</a>
+      <a href="#downloads">Download APK / IPA</a>
+    </nav>
+    <a href="/app" class="btn-liquid" style="padding:9px 16px; font-size:0.84rem;">Open Web App &rarr;</a>
+  </header>
+
+  <main class="container">
+    <!-- HERO & ANIMATED CONNECTION PIPELINE -->
+    <section class="hero">
+      <div>
+        <div class="pill-live">
+          <span class="pulse-ring"></span>
+          <span id="vercelHealthBadge">Checking Vercel Cloud Server...</span>
+        </div>
+        <h1>Smart <span>Liquid Glass</span> EV &amp; Relay RTOS Automation</h1>
+        <p>
+          Full-stack ESP8266 RTOS controller built for high-load EV chargers and home/industrial relays.
+          Works offline over local SoftAP Wi-Fi (<code>192.168.4.1</code>) or worldwide via Cloud MQTT, Firebase &amp; Vercel APIs.
+        </p>
+        <div class="hero-cta">
+          <a href="/app" class="btn-liquid">⚡ Launch Live Control App</a>
+          <a href="#downloads" class="btn-glass">📲 Download Android APK / iPhone IPA</a>
+          <a href="#open-source" class="btn-glass">💻 Open Source Code</a>
+        </div>
+      </div>
+
+      <!-- Live Animated Connection Prism -->
+      <div class="prism-card conn-showcase">
+        <div class="conn-header">
+          <strong style="font-size:0.95rem;">Live Connection Pipeline</strong>
+          <div class="conn-mode-switch">
+            <button type="button" class="conn-tab active" onclick="setConnPreview('ap', this)">Local AP Wi-Fi</button>
+            <button type="button" class="conn-tab" onclick="setConnPreview('cloud', this)">Cloud Worldwide</button>
+          </div>
+        </div>
+
+        <div class="pipeline-nodes">
+          <div class="node-tile">
+            <div>📡</div>
+            <strong>ESP8266 RTOS</strong>
+            <small id="nodeEspLabel">AP 192.168.4.1</small>
+          </div>
+          <div class="node-tile">
+            <div>⚡</div>
+            <strong id="nodeLinkTitle">4ms SoftAP</strong>
+            <small id="nodeLinkSub">Port 500 OTA</small>
+          </div>
+          <div class="node-tile">
+            <div>📱</div>
+            <strong>Phone &amp; Widgets</strong>
+            <small>APK / IPA / Web</small>
+          </div>
+        </div>
+
+        <div class="liquid-wire-bar"><div class="liquid-wire-pulse"></div></div>
+        <div style="display:flex; justify-content:space-between; font-size:0.76rem; color:var(--muted);">
+          <span id="connLiveCaption">Direct Phone &harr; ESP8266 SoftAP (Zero Internet Required)</span>
+          <span style="color:#34d399; font-weight:700;">ACK SYNCED</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section id="how-it-works" class="section">
+      <span class="section-eyebrow">SYSTEM ARCHITECTURE</span>
+      <h2 class="section-title">How CyberRelay Works End-to-End</h2>
+      <p class="section-sub">Cooperative real-time scheduling on ESP8266 paired with dual-path networking and persistent Flash storage.</p>
+
+      <div class="grid-4">
+        <article class="prism-card feature-card">
+          <div class="feature-icon">🔌</div>
+          <h3>1. Hardware &amp; Touch Engine</h3>
+          <p>Drives Relay GPIO (<code>D1/GPIO5</code>), Capacitive Touch Switch (<code>D2/GPIO4</code>), and Acoustic Buzzer (<code>D8/GPIO15</code>) with 3 beeps OK &amp; 2 long fail tones.</p>
+        </article>
+        <article class="prism-card feature-card">
+          <div class="feature-icon">⏱️</div>
+          <h3>2. Persistent RTOS Timers</h3>
+          <p>Tracks ON countdown, Extra Time Reserve bank, Auto-Start weekly schedule, and cumulative stored ESP energy (<code>Wh</code>) safely in LittleFS Flash.</p>
+        </article>
+        <article class="prism-card feature-card">
+          <div class="feature-icon">☁️</div>
+          <h3>3. Zero-Drop Dual Cloud</h3>
+          <p>Connect locally over SoftAP or remotely worldwide via MQTT (HiveMQ/EMQX), Firebase RTDB, ntfy OTP notifications &amp; Vercel Serverless APIs.</p>
+        </article>
+        <article class="prism-card feature-card">
+          <div class="feature-icon">🛡️</div>
+          <h3>4. 3-Tier Roles &amp; Port 500 OTA</h3>
+          <p>Super Admin, Guarded Operator (Cloud OTP / QR pass), and Guest Analytics, plus Admin toggle to Enable/Disable Wireless OTA Port 500 anytime.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- WHERE IT WORKS -->
+    <section id="where-it-works" class="section">
+      <span class="section-eyebrow">DEPLOYMENT ENVIRONMENTS</span>
+      <h2 class="section-title">Where the System Works Best</h2>
+      <p class="section-sub">Engineered to run seamlessly with or without router internet connectivity.</p>
+
+      <div class="grid-3">
+        <article class="prism-card feature-card">
+          <div class="feature-icon">🛵</div>
+          <h3>EV &amp; Ola Electric Chargers</h3>
+          <p>Automates 4.0 kWh charging cutoffs, calculates real-time watts, and gives riders an emergency Extra Time Reserve button when out of battery.</p>
+        </article>
+        <article class="prism-card feature-card">
+          <div class="feature-icon">🏢</div>
+          <h3>Basement Garages (No Internet)</h3>
+          <p>Built-in ESP8266 SoftAP (<code>Xenithra_Tech_Wifi</code>) ensures full control, timer sync, and Home Screen widgets even in underground dead zones.</p>
+        </article>
+        <article class="prism-card feature-card">
+          <div class="feature-icon">🏭</div>
+          <h3>Shared Homes &amp; Smart Panels</h3>
+          <p>Expand up to 4 dynamic GPIO relays with Cloud OTP phone notifications, per-user logs, and wireless OTA firmware updates on Port 500.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- OPEN SOURCE CODE -->
+    <section id="open-source" class="section">
+      <div class="prism-card" style="padding: 28px;">
+        <span class="section-eyebrow">OPEN SOURCE REPOSITORY</span>
+        <h2 class="section-title">100% Open-Source Firmware, Apps &amp; Serverless Backend</h2>
+        <p class="section-sub" style="margin-bottom:14px;">Inspect, customize, flash, or deploy your own instance directly from GitHub.</p>
+
+        <div class="code-pill">
+          <code id="gitCloneCmd">git clone https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management.git</code>
+          <button type="button" class="btn-glass" style="padding:6px 12px; font-size:0.78rem;" onclick="copyCloneCmd()">Copy</button>
+        </div>
+
+        <div class="folder-grid">
+          <a class="folder-chip" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/tree/main/arduino_sketch/esp8266_relay_rtos" target="_blank" rel="noopener">
+            <strong>⚡ Firmware (.ino)</strong>
+            <span>RTOS + Port 500 OTA</span>
+          </a>
+          <a class="folder-chip" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/tree/main/android_app" target="_blank" rel="noopener">
+            <strong>🤖 Android Studio</strong>
+            <span>WebView + 4 Widgets</span>
+          </a>
+          <a class="folder-chip" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/tree/main/ios_app" target="_blank" rel="noopener">
+            <strong>🍎 iOS Xcode (Swift)</strong>
+            <span>WKWebView + WidgetKit</span>
+          </a>
+          <a class="folder-chip" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/tree/main/web_app" target="_blank" rel="noopener">
+            <strong>🌐 Web &amp; PWA</strong>
+            <span>Liquid Prism UI</span>
+          </a>
+          <a class="folder-chip" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/tree/main/api" target="_blank" rel="noopener">
+            <strong>▲ Vercel APIs</strong>
+            <span>Auth, Telemetry &amp; OTA</span>
+          </a>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
+          <a class="btn-liquid" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management" target="_blank" rel="noopener">⭐ Browse Code on GitHub</a>
+          <a class="btn-glass" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/archive/refs/heads/main.zip">📦 Download Full Source (.zip)</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD FOR ANDROID, IPHONE & ESP8266 -->
+    <section id="downloads" class="section">
+      <span class="section-eyebrow">DIRECT INSTALL &amp; BINARY RELEASES (v3.2.0)</span>
+      <h2 class="section-title">Download for Android, iPhone &amp; ESP8266</h2>
+      <p class="section-sub">Ready-to-install mobile binaries plus one-tap browser installation.</p>
+
+      <div class="grid-3">
+        <!-- ANDROID APK CARD -->
+        <article class="prism-card dl-card">
+          <span class="dl-badge">ANDROID (.APK SIGNED)</span>
+          <h3>🤖 Android App</h3>
+          <ul class="dl-list">
+            <li>• 4 Home Screen Widgets (1x1, 1x2, 2x2, 4x4)</li>
+            <li>• Auto Wi-Fi binding for ESP8266 SoftAP</li>
+            <li>• Native Status Bar OTP Push Alerts</li>
+          </ul>
+          <a class="btn-liquid" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/download/v3.2.0/CyberRelay-RTOS.apk">⬇️ Download CyberRelay-RTOS.apk</a>
+        </article>
+
+        <!-- IPHONE IPA + DIRECT INSTALL CARD -->
+        <article class="prism-card dl-card">
+          <span class="dl-badge ios">IPHONE (.IPA + DIRECT INSTALL)</span>
+          <h3>🍎 iPhone App</h3>
+          <ul class="dl-list">
+            <li>• Native Swift ARM64 + WidgetKit Extension</li>
+            <li>• One-tap Home Screen Web App (Zero Cert)</li>
+            <li>• AltStore / SideStore / Signed OTA support</li>
+          </ul>
+          <button type="button" class="btn-liquid" onclick="installIosInstant()">📲 Direct Install on iPhone (1-Tap Web App)</button>
+          <a class="btn-glass" id="btnHomeAltStore" href="#">⚡ Open in AltStore / SideStore</a>
+          <a class="btn-glass" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/download/v3.2.0/CyberRelay-RTOS.ipa">⬇️ Download CyberRelay-RTOS.ipa</a>
+          <input class="dl-input" type="url" id="homeSignedIpaUrl" placeholder="Optional signed .ipa URL for Apple OTA (itms-services)">
+          <button type="button" class="btn-glass" onclick="installHomeSignedOta()">🍎 Direct OTA Install (Signed Certificate)</button>
+        </article>
+
+        <!-- ESP8266 FIRMWARE OTA CARD -->
+        <article class="prism-card dl-card">
+          <span class="dl-badge ota">ESP8266 FIRMWARE (.BIN / .INO)</span>
+          <h3>📡 Hardware Firmware</h3>
+          <ul class="dl-list">
+            <li>• Cooperative RTOS + Flash DB persistence</li>
+            <li>• Wireless OTA on Port 500 (Admin toggleable)</li>
+            <li>• 3 Beeps OK / 2 Long Beeps Fail buzzer tones</li>
+          </ul>
+          <a class="btn-glass" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/download/v3.2.0/CyberRelay-OTA-v3.2.0.bin">⬇️ Download Firmware OTA (.bin)</a>
+          <a class="btn-glass" href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/blob/main/arduino_sketch/esp8266_relay_rtos/esp8266_relay_rtos.ino" target="_blank" rel="noopener">📄 View esp8266_relay_rtos.ino</a>
+        </article>
+      </div>
+    </section>
+
+    <footer class="footer">
+      CyberRelay RTOS v3.2.0 &bull; Built by Yash Gajjar &bull; Hosted on Vercel &bull; Open Source MIT
+    </footer>
+  </main>
+
+  <script>
+    const originUrl = window.location.origin;
+    const altBtn = document.getElementById('btnHomeAltStore');
+    if (altBtn) {
+      altBtn.href = 'altstore://source?url=' + encodeURIComponent(originUrl + '/altstore-source.json');
+    }
+
+    function setConnPreview(mode, btn) {
+      document.querySelectorAll('.conn-tab').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      const espLbl = document.getElementById('nodeEspLabel');
+      const linkTitle = document.getElementById('nodeLinkTitle');
+      const linkSub = document.getElementById('nodeLinkSub');
+      const caption = document.getElementById('connLiveCaption');
+      if (mode === 'cloud') {
+        if (espLbl) espLbl.textContent = 'STA Online Wi-Fi';
+        if (linkTitle) linkTitle.textContent = 'MQTT + Vercel';
+        if (linkSub) linkSub.textContent = 'Cloud OTP & Sync';
+        if (caption) caption.textContent = 'Worldwide Phone ↔ Cloud Broker + Vercel Serverless API';
+      } else {
+        if (espLbl) espLbl.textContent = 'AP 192.168.4.1';
+        if (linkTitle) linkTitle.textContent = '4ms SoftAP';
+        if (linkSub) linkSub.textContent = 'Port 500 OTA';
+        if (caption) caption.textContent = 'Direct Phone ↔ ESP8266 SoftAP (Zero Internet Required)';
+      }
+    }
+
+    function copyCloneCmd() {
+      const cmd = document.getElementById('gitCloneCmd').textContent;
+      navigator.clipboard?.writeText(cmd).then(() => alert('Copied git clone command!')).catch(() => {});
+    }
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+    });
+
+    function installIosInstant() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt = null;
+        return;
+      }
+      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (isIos) {
+        alert('To install on iPhone Home Screen:\n1. Tap Share (⬆️ box icon in Safari)\n2. Tap "Add to Home Screen"\n3. Tap "Add" — CyberRelay launches full-screen!');
+      } else {
+        window.location.href = '/install.html';
+      }
+    }
+
+    function installHomeSignedOta() {
+      const custom = (document.getElementById('homeSignedIpaUrl')?.value || '').trim();
+      const manifestUrl = originUrl + '/api/ios-manifest' + (custom ? ('?ipa=' + encodeURIComponent(custom)) : '');
+      window.location.href = 'itms-services://?action=download-manifest&url=' + encodeURIComponent(manifestUrl);
+    }
+
+    fetch('/api/health').then(r => r.json()).then(d => {
+      const badge = document.getElementById('vercelHealthBadge');
+      if (badge && d && d.ok) {
+        badge.textContent = `Vercel Server ONLINE • v${d.version || '3.2.0'} (${d.storageBackend || 'ready'})`;
+      }
+    }).catch(() => {
+      const badge = document.getElementById('vercelHealthBadge');
+      if (badge) badge.textContent = 'CyberRelay RTOS v3.2.0 • Ready for Vercel';
+    });
+  </script>
+</body>
+</html>

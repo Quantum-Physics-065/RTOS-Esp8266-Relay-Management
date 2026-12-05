@@ -1,9 +1,14 @@
-const CACHE_NAME = 'cyberrelay-rtos-v32';
+const CACHE_NAME = 'cyberrelay-rtos-v33';
 const SHELL_ASSETS = [
   '/',
+  '/home.html',
+  '/home.css',
+  '/app',
   '/index.html',
   '/app.js',
   '/style.css',
+  '/install.html',
+  '/altstore-source.json',
   '/manifest.webmanifest',
   '/apple-touch-icon.png'
 ];

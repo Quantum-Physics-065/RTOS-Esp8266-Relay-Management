@@ -1,0 +1,14 @@
+android_app/
+ios_app/
+arduino_sketch/
+firmware/
+Backup_Zip/
+docs/
+Firebase_Auth_Keys/
+scripts/
+*.apk
+*.ipa
+*.bin
+*.bat
+*.txt
+*.md

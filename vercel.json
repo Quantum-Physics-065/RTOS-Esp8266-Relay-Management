@@ -1,7 +1,14 @@
 {
   "version": 2,
   "rewrites": [
-    { "source": "/", "destination": "/web_app/index.html" },
+    { "source": "/", "destination": "/web_app/home.html" },
+    { "source": "/home", "destination": "/web_app/home.html" },
+    { "source": "/home.html", "destination": "/web_app/home.html" },
+    { "source": "/home.css", "destination": "/web_app/home.css" },
+    { "source": "/app", "destination": "/web_app/index.html" },
+    { "source": "/app.html", "destination": "/web_app/index.html" },
+    { "source": "/login", "destination": "/web_app/index.html" },
+    { "source": "/dashboard", "destination": "/web_app/index.html" },
     { "source": "/index.html", "destination": "/web_app/index.html" },
     { "source": "/install", "destination": "/web_app/install.html" },
     { "source": "/install.html", "destination": "/web_app/install.html" },

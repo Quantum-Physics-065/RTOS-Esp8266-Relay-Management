@@ -2,7 +2,7 @@
   "name": "CyberRelay RTOS",
   "short_name": "CyberRelay",
   "description": "ESP8266 RTOS EV Charger & Smart Relay Controller",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
