@@ -1,6 +1,7 @@
 #include "web_server_api.h"
 #include "state_manager.h"
 #include "storage_db.h"
+#include "modbus_server.h"
 #include "web_assets.h"
 #include <ESP8266WiFi.h>
 #include <Updater.h>
@@ -77,6 +78,7 @@ void WebServerAPI::setupRoutes() {
   _server.on("/api/auth/reject_grant", HTTP_OPTIONS, sendCORS);
   _server.on("/api/analytics", HTTP_OPTIONS, sendCORS);
   _server.on("/api/logs", HTTP_OPTIONS, sendCORS);
+  _server.on("/api/modbus", HTTP_OPTIONS, sendCORS);
 
   // Main UI route
   _server.on("/", HTTP_GET, std::bind(&WebServerAPI::handleRoot, this));
@@ -101,6 +103,11 @@ void WebServerAPI::setupRoutes() {
     String out;
     serializeJson(doc, out);
     sendJsonResponse(200, out);
+  });
+
+  // Modbus TCP Port 81 Live Register Map & Coil Snapshot Endpoint
+  _server.on("/api/modbus", HTTP_GET, [this]() {
+    sendJsonResponse(200, modbusServer.getMappingJson());
   });
 
   // Fast Performance Ping & Live RTOS Power/Timer route (compact JSON for 0-stall 4s sync)
@@ -133,8 +140,12 @@ void WebServerAPI::setupRoutes() {
     const MonthlyAnalytics& anP = storageDB.getAnalytics();
     p["eWh"] = serialized(String(anP.espTotalWh + (anP.espWattSecAcc / 3600.0f), 3));
     p["ota500"] = stateManager.isOtaPort500Enabled();
+    p["tOn"] = stateManager.getTotalOnSec();
+    p["wifiSta"] = (WiFi.status() == WL_CONNECTED);
+    p["ntp"] = stateManager.isNtpVerified();
+    p["mbPort"] = MODBUS_TCP_PORT;
     String out;
-    out.reserve(480);
+    out.reserve(540);
     serializeJson(p, out);
     sendJsonResponse(200, out);
   });
@@ -184,20 +195,47 @@ void WebServerAPI::setupRoutes() {
   _server.on("/api/auth/login", HTTP_POST, std::bind(&WebServerAPI::handleAuthLogin, this));
   _server.on("/api/auth/register", HTTP_POST, std::bind(&WebServerAPI::handleAuthRegister, this));
   _server.on("/api/auth/save_data", HTTP_POST, std::bind(&WebServerAPI::handleAuthRegister, this));
+  static size_t s_otaBytesWritten = 0;
+  static bool s_otaBegan = false;
+
   auto handleOtaFinish = [this](ESP8266WebServer& srv) {
+    stateManager.setOtaInProgress(false);
     srv.sendHeader("Access-Control-Allow-Origin", "*");
+    srv.sendHeader("Connection", "close");
     if (!stateManager.isOtaPort500Enabled()) {
       stateManager.soundOtaFailBeeps(false);
       srv.send(403, "application/json", "{\"success\":false,\"message\":\"OTA Port 500 is disabled by Admin\"}");
       return;
     }
-    if (Update.hasError()) {
-      stateManager.addSystemLog("OTA_ERR", "HTTP Wireless OTA update failed");
-      srv.send(500, "application/json", "{\"error\":\"Wireless OTA failed (2 long beeps)\"}");
+    if (!s_otaBegan || s_otaBytesWritten == 0 || Update.hasError()) {
+      String errReason = Update.getErrorString();
+      errReason.trim();
+      if (errReason.length() == 0) {
+        errReason = (s_otaBytesWritten == 0) ? "No firmware payload received" : "Firmware verification failed";
+      }
+      if (Update.isRunning()) {
+        Update.end(false);
+      }
+      char logMsg[96];
+      snprintf(logMsg, sizeof(logMsg), "OTA fail (%u B, err=%d): %s",
+        (unsigned)s_otaBytesWritten, (int)Update.getError(), errReason.c_str());
+      stateManager.addSystemLog("OTA_ERR", logMsg);
+      StaticJsonDocument<256> errDoc;
+      errDoc["success"] = false;
+      errDoc["error"] = String("Wireless OTA failed: ") + errReason + " (" + String((unsigned)s_otaBytesWritten) + " B)";
+      errDoc["bytesWritten"] = (uint32_t)s_otaBytesWritten;
+      errDoc["freeHeap"] = ESP.getFreeHeap();
+      String out;
+      serializeJson(errDoc, out);
+      srv.send(500, "application/json", out);
+      s_otaBegan = false;
+      s_otaBytesWritten = 0;
       stateManager.soundOtaFailBeeps(true);
     } else {
       stateManager.addSystemLog("OTA_OK", "HTTP Wireless OTA firmware flashed -> Rebooting");
       srv.send(200, "application/json", "{\"success\":true,\"message\":\"OTA Firmware Updated (3 beeps OK)! Rebooting ESP8266...\"}");
+      s_otaBegan = false;
+      s_otaBytesWritten = 0;
       stateManager.soundOtaOkBeeps(true);
       delay(250);
       ESP.restart();
@@ -207,21 +245,47 @@ void WebServerAPI::setupRoutes() {
     HTTPUpload& upload = srv.upload();
     if (!stateManager.isOtaPort500Enabled()) return;
     if (upload.status == UPLOAD_FILE_START) {
+      stateManager.setOtaInProgress(true);
+      s_otaBytesWritten = 0;
+      s_otaBegan = false;
       WiFiUDP::stopAll();
+      if (Update.isRunning()) {
+        Update.end(false);
+      }
       uint32_t maxSketchSpace = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
-      if (!Update.begin(maxSketchSpace)) {
+      ESP.wdtFeed();
+      if (Update.begin(maxSketchSpace)) {
+        s_otaBegan = true;
+        Serial.printf("[OTA] Stream start '%s' (maxSpace=%u, heap=%u)\n",
+          upload.filename.c_str(), (unsigned)maxSketchSpace, (unsigned)ESP.getFreeHeap());
+      } else {
         Update.printError(Serial);
       }
     } else if (upload.status == UPLOAD_FILE_WRITE) {
-      if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
-        Update.printError(Serial);
+      if (s_otaBegan && upload.currentSize > 0) {
+        if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
+          Update.printError(Serial);
+        } else {
+          s_otaBytesWritten += upload.currentSize;
+        }
       }
       ESP.wdtFeed();
       yield();
     } else if (upload.status == UPLOAD_FILE_END) {
-      if (!Update.end(true)) {
+      if (s_otaBegan && !Update.end(true)) {
         Update.printError(Serial);
       }
+      Serial.printf("[OTA] Stream end: %u bytes, hasError=%d\n",
+        (unsigned)s_otaBytesWritten, Update.hasError() ? 1 : 0);
+    } else if (upload.status == UPLOAD_FILE_ABORTED) {
+      if (Update.isRunning()) {
+        Update.end(false);
+      }
+      s_otaBegan = false;
+      s_otaBytesWritten = 0;
+      stateManager.setOtaInProgress(false);
+      stateManager.addSystemLog("OTA_ABORT", "OTA stream aborted by client");
+      stateManager.soundOtaFailBeeps(true);
     }
   };
 

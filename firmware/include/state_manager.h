@@ -127,6 +127,8 @@ public:
   void setAckVerified(bool v) { _ackVerified = v; }
   bool isOtaPort500Enabled() const { return _otaPort500Enabled; }
   void setOtaPort500Enabled(bool enabled);
+  bool isOtaInProgress() const { return _otaInProgress; }
+  void setOtaInProgress(bool active) { _otaInProgress = active; }
 
   // Status Getters (Primary Channel 1)
   SystemMode getMode() const { return _relays[0].mode; }
@@ -218,6 +220,7 @@ private:
   int _logCount;
   bool _ackVerified;
   bool _otaPort500Enabled;
+  bool _otaInProgress;
   bool _ntpVerified;
   char _timeSource[20];
   uint32_t _wdtFeedCount;

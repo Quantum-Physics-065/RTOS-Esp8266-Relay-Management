@@ -56,11 +56,13 @@
 
 #define OTA_HOSTNAME              "AetherVolt-8266-OTA"
 #define OTA_PASSWORD              ""       // Optional password for ArduinoOTA wireless flashing
-#define OTA_PORT                  500      // Dedicated Admin-Controlled OTA Port (ArduinoOTA + HTTP :500)
+#define OTA_PORT                  500      // Dedicated Admin-Controlled HTTP OTA Port (:500)
+#define ARDUINO_OTA_PORT          8266     // Dedicated ArduinoIDE OTA Port (avoids TCP 500 port collision)
 #define OTA_PORT_500_DEFAULT      true     // Default state persisted in Flash (/settings.json)
 #define DEVICE_NAME               "AetherVolt-Core-8266"
 #define WATCHDOG_TIMEOUT_SEC      8        // ESP8266 Hardware Watchdog (8 seconds)
 #define MIN_SAFE_HEAP_BYTES       5200     // Software Watchdog heap floor protection
+#define TIME_WIFI_PRIORITY_SEC    10       // Priority 1: allow Wi-Fi NTP 10s before falling back to Phone AP time
 
 #define SIREN_DURATION_MS         10000    // 10 seconds alarm if disabled D2 touch pressed in lockdown
 #define PERSIST_INTERVAL_MS       30000    // Commit state to Flash every 30s
@@ -73,6 +75,60 @@
 #define WIFI_AP_CHANNEL           1
 #define WIFI_AP_MAX_CONN          8
 #define HTTP_SERVER_PORT          80
+
+// -------------------------------------------------------------------------
+// 3B. MODBUS TCP SERVER & REGISTER MAPPING (PORT 81)
+// -------------------------------------------------------------------------
+#define MODBUS_TCP_ENABLED        true
+#define MODBUS_TCP_PORT           81       // Dedicated Modbus TCP listener on Port 81
+#define MODBUS_SLAVE_ID           1        // Modbus Unit / Slave ID
+
+// Modbus Coils (FC 0x01 Read / FC 0x05 Write Single Coil)
+#define MB_COIL_RELAY_1           0        // Relay 1 ON(1) / OFF(0)
+#define MB_COIL_RELAY_2           1        // Relay 2 ON(1) / OFF(0)
+#define MB_COIL_RELAY_3           2        // Relay 3 ON(1) / OFF(0)
+#define MB_COIL_RELAY_4           3        // Relay 4 ON(1) / OFF(0)
+#define MB_COIL_OTA_PORT_500      4        // Admin OTA Port 500 Enable(1) / Disable(0)
+#define MB_COIL_SIREN_MUTE        5        // Write 1 to silence active tamper siren
+#define MB_COIL_COUNT             6
+
+// Modbus Discrete Inputs (FC 0x02 Read-Only Bit Status)
+#define MB_DI_RELAY_1_ACTIVE      0        // Physical Relay 1 Active
+#define MB_DI_TOUCH_ALLOWED       1        // D2 Touch Switch Allowed
+#define MB_DI_TIME_SYNCED         2        // Clock Synced (Wi-Fi NTP or Phone AP)
+#define MB_DI_NTP_VERIFIED        3        // Priority 1 Wi-Fi NTP Verified
+#define MB_DI_WIFI_STA_CONNECTED  4        // Router Wi-Fi Connected
+#define MB_DI_MQTT_CONNECTED      5        // Cloud MQTT Connected
+#define MB_DI_SIREN_ACTIVE        6        // Tamper Siren Active
+#define MB_DI_COUNT               7
+
+// Modbus Input / Holding Registers (FC 0x04 Read Input, FC 0x03 Read Holding, FC 0x06 Write Holding)
+#define MB_REG_SYSTEM_MODE        0        // 0=IDLE(Ready), 1=RELAY_ON, 2=LOCKOUT
+#define MB_REG_RELAY1_STATE       1        // 0=OFF, 1=ON
+#define MB_REG_ON_REM_HIGH        2        // ON Remaining Seconds (High 16-bit word)
+#define MB_REG_ON_REM_LOW         3        // ON Remaining Seconds (Low 16-bit word)
+#define MB_REG_LOCK_REM_HIGH      4        // Cooldown Remaining Seconds (High 16-bit word)
+#define MB_REG_LOCK_REM_LOW       5        // Cooldown Remaining Seconds (Low 16-bit word)
+#define MB_REG_VOLTAGE_DV         6        // Mains Voltage in tenths of Volt (2300 = 230.0 V)
+#define MB_REG_CURRENT_MA         7        // Load Current in mA (2484 = 2.484 A)
+#define MB_REG_WATTS_W            8        // Load Power in Watts (W)
+#define MB_REG_SESSION_WH         9        // Active Session Energy (Wh)
+#define MB_REG_ESP_TOTAL_MWH10    10       // Stored ESP Total Energy (x0.01 Wh, e.g. 1250 = 12.50 Wh)
+#define MB_REG_ESP_CORE_MV        11       // ESP Core Voltage in mV (3300 = 3.30 V)
+#define MB_REG_WIFI_RSSI_ABS      12       // |Wi-Fi RSSI| in dBm
+#define MB_REG_SOFTAP_STATIONS    13       // Connected SoftAP phone count
+#define MB_REG_FREE_HEAP_DIV100   14       // Free Heap RAM (bytes / 100)
+#define MB_REG_UPTIME_HIGH        15       // System Uptime Seconds (High 16-bit word)
+#define MB_REG_UPTIME_LOW         16       // System Uptime Seconds (Low 16-bit word)
+#define MB_REG_EPOCH_HIGH         17       // Current Unix Epoch Seconds (High 16-bit word)
+#define MB_REG_EPOCH_LOW          18       // Current Unix Epoch Seconds (Low 16-bit word)
+#define MB_REG_TIME_SOURCE        19       // 0=Unsynced, 1=Phone AP Fallback, 2=Wi-Fi NTP Priority 1
+#define MB_REG_ON_HOURS_TENTHS    20       // Holding RW: Configured ON Hours x10 (e.g. 70 = 7.0 h)
+#define MB_REG_LOCKOUT_DAYS_HUND  21       // Holding RW: Configured Cooldown Days x100 (e.g. 700 = 7.00 d)
+#define MB_REG_TOTAL_CYCLES       22       // Total Relay Cycles Counter
+#define MB_REG_WDT_FEEDS_LOW      23       // Hardware Watchdog Feeds (Low 16-bit word)
+#define MB_REG_EXTRA_REM_MIN      24       // Extra Time Bank Remaining (Minutes)
+#define MB_REG_COUNT              25
 
 // Station mode to connect ESP8266 to Home/Internet Wi-Fi for Firebase Cloud Control
 #define ENABLE_INTERNET_WIFI      true

@@ -1686,6 +1686,45 @@
               </div>
             </div>
           </div>
+
+          <!-- Modbus TCP Server Mapping (Port 81) Card -->
+          <div class="grid-card glass-card" style="margin-top: 20px;">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="eyebrow">INDUSTRIAL SCADA // MODBUS TCP SERVER</span>
+                <h2>📊 Modbus TCP Register Map (Port 81)</h2>
+                <p class="card-subtext">Live ESP8266 Modbus TCP server on <strong>Port 81</strong> (<code>Slave ID 1</code>, <code>FC 01/02/03/04/05/06</code>). Registers and coils are mapped in <code>config.h</code>.</p>
+              </div>
+              <span class="state-badge badge-active" id="modbusPort81Badge">PORT 81 ACTIVE</span>
+            </div>
+
+            <div class="config-controls" style="margin-top: 10px;">
+              <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px;">
+                <button type="button" id="btnRefreshModbus" class="glass-button btn-primary" onclick="App.fetchModbusSnapshot()">
+                  <span>🔄 Read Modbus Port 81 Registers</span>
+                </button>
+                <span id="modbusEndpointHint" style="font-size: 0.75rem; color: var(--text-muted);">Host: 192.168.4.1:81 • Slave ID: 1</span>
+              </div>
+              <div id="modbusCoilsSummary" style="font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 8px;">
+                Coils (FC01/05) &amp; Discrete Inputs (FC02) ready — tap Refresh to pull live values from ESP8266.
+              </div>
+              <div style="max-height: 240px; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: 10px;">
+                <table class="data-table" style="margin: 0; font-size: 0.74rem;">
+                  <thead>
+                    <tr>
+                      <th>Addr</th>
+                      <th>Register Name</th>
+                      <th>Value</th>
+                      <th>Unit / Scale</th>
+                    </tr>
+                  </thead>
+                  <tbody id="modbusTableBody">
+                    <tr><td colspan="4" style="color:var(--text-muted); text-align:center;">Tap Read Modbus Port 81 Registers to inspect live mapping.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </section>
 
         <!-- =================================================================== -->

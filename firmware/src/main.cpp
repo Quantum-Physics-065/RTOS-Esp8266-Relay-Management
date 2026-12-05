@@ -7,6 +7,7 @@
 #include "web_server_api.h"
 #include "firebase_client.h"
 #include "cloud_client.h"
+#include "modbus_server.h"
 #include "rtos_tasks.h"
 
 // Task 1: High frequency capacitive touch sensor polling & debouncing (15 ms)
@@ -21,12 +22,16 @@ void taskCountdownTick() {
 
 static bool g_arduinoOtaActive = false;
 
-// Task 3: Network Web Server & Admin-Gated Wireless ArduinoOTA (Port 500) requests (4 ms high priority)
+// Task 3: Network Web Server, Modbus TCP (Port 81) & Admin-Gated Wireless OTA (4 ms high priority)
 void taskNetworkServer() {
   webServerAPI.handleClient();
+  if (stateManager.isOtaInProgress()) {
+    return; // Reserve CPU/heap strictly for OTA upload stream until finish/abort
+  }
+  modbusServer.handleClient();
   bool wantOta = stateManager.isOtaPort500Enabled();
   if (wantOta && !g_arduinoOtaActive) {
-    ArduinoOTA.setPort(OTA_PORT);
+    ArduinoOTA.setPort(ARDUINO_OTA_PORT);
     ArduinoOTA.begin();
     g_arduinoOtaActive = true;
   } else if (!wantOta && g_arduinoOtaActive) {
@@ -40,11 +45,13 @@ void taskNetworkServer() {
 
 // Task 4: Firebase Realtime Cloud Synchronization (100 ms loop check)
 void taskFirebaseCloud() {
+  if (stateManager.isOtaInProgress()) return;
   firebaseClient.update();
 }
 
 // Task 4B: Alternate Zero-Config Worldwide MQTT Cloud Synchronization (50 ms)
 void taskMqttCloud() {
+  if (stateManager.isOtaInProgress()) return;
   cloudClient.update();
 }
 
@@ -100,19 +107,23 @@ void setup() {
     }
   #endif
 
-  // 4. Start Web Server & Admin-Controlled Wireless ArduinoOTA on Port 500 (3 beeps = OK, 2 long beeps = FAIL)
+  // 4. Start Web Server (Port 80), HTTP OTA Server (Port 500), Modbus TCP (Port 81) & ArduinoOTA (Port 8266)
   webServerAPI.begin();
-  ArduinoOTA.setPort(OTA_PORT);
+  modbusServer.begin();
+  ArduinoOTA.setPort(ARDUINO_OTA_PORT);
   ArduinoOTA.setHostname(OTA_HOSTNAME);
   if (strlen(OTA_PASSWORD) > 0) ArduinoOTA.setPassword(OTA_PASSWORD);
   ArduinoOTA.onStart([]() {
-    stateManager.addSystemLog("OTA", "Wireless OTA Port 500 update started");
+    stateManager.setOtaInProgress(true);
+    stateManager.addSystemLog("OTA", "ArduinoOTA update started");
   });
   ArduinoOTA.onEnd([]() {
+    stateManager.setOtaInProgress(false);
     Serial.println(F("\n[OTA] Update OK -> 3 Beeps!"));
     stateManager.soundOtaOkBeeps(true);
   });
   ArduinoOTA.onError([](ota_error_t err) {
+    stateManager.setOtaInProgress(false);
     Serial.printf("\n[OTA] Error[%u] -> 2 Long Beeps!\n", (unsigned)err);
     stateManager.addSystemLog("OTA_ERR", "Wireless OTA update failed");
     stateManager.soundOtaFailBeeps(true);

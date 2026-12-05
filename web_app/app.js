@@ -1875,16 +1875,21 @@ const App = (() => {
           state.system.otaPort500Enabled = (p.ota500 === true);
           if (typeof updateOtaPort500Ui === 'function') updateOtaPort500Ui();
         }
+        if (p.tOn !== undefined) state.system.totalOnSec = parseInt(p.tOn, 10);
+        if (p.ntp !== undefined) state.system.ntpVerified = (p.ntp === true);
+        if (p.wifiSta !== undefined && state.ack) state.ack.wifiConnected = (p.wifiSta === true);
         const r0 = getSelectedRelay();
         if (r0 && r0.id === 1) {
           r0.mode = state.system.mode;
           r0.relayActive = state.system.relayActive;
           r0.onRemainingSec = state.system.onRemainingSec;
+          r0.totalOnSec = state.system.totalOnSec;
           r0.lockoutRemainingSec = state.system.lockoutRemainingSec;
         }
         updateUI();
-        // If phone/ESP sync or mode changed, immediately pull full /api/status (logs, scheduleNote, evEnergy)
-        if (!state.system.timeSynced) {
+        // Priority 1 = Wi-Fi Router NTP; fallback to Phone AP Time if Wi-Fi cannot connect (or >10s without NTP)
+        const allowPhoneFallback = !state.system.ntpVerified && (!state.ack?.wifiConnected || (state.system.uptimeSeconds || 0) >= 10);
+        if (!state.system.timeSynced && allowPhoneFallback) {
           lastAutoTimeSyncMs = 0;
           syncPhoneTimeToEsp(false);
         } else if (prevMode !== state.system.mode || prevSync !== state.system.timeSynced) {
@@ -3114,9 +3119,12 @@ const App = (() => {
       });
     }
 
-    // Automatically push Phone Date/Time only when unsynced or >60s drifted (30s cooldown prevents Cloud SYNC_TIME loop!)
+    // Priority 1 = Wi-Fi Router NTP; only push Phone Date/Time fallback on AP when Wi-Fi NTP unavailable
     const phoneEpoch = Math.floor(Date.now() / 1000);
-    if (!state.system.timeSynced || (state.system.currentEpoch > 1700000000 && Math.abs(phoneEpoch - state.system.currentEpoch) > 60 && (Date.now() - lastAutoTimeSyncMs) > 30000)) {
+    const wifiConnected = !!(data.ack && data.ack.wifiConnected);
+    const ntpVerified = (data.ntpVerified === true);
+    const allowPhoneFallback = !ntpVerified && (!wifiConnected || (state.system.uptimeSeconds || 0) >= 10);
+    if (allowPhoneFallback && (!state.system.timeSynced || (state.system.currentEpoch > 1700000000 && Math.abs(phoneEpoch - state.system.currentEpoch) > 60 && (Date.now() - lastAutoTimeSyncMs) > 30000))) {
       syncPhoneTimeToEsp(false);
     }
 
@@ -4600,7 +4608,7 @@ const App = (() => {
     }
   }
 
-  function onOtaFileSelected(inputEl) {
+  async function onOtaFileSelected(inputEl) {
     const file = inputEl && inputEl.files && inputEl.files[0];
     const label = file ? `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)` : 'No file selected';
     ['otaSelectedFile', 'adminOtaSelectedFile'].forEach(id => {
@@ -4614,9 +4622,14 @@ const App = (() => {
       const el = document.getElementById(id);
       if (el) el.textContent = statusMsg;
     });
-    if (file && !/\.bin$/i.test(file.name)) {
-      toast('Selected file does not end with .bin — make sure it is a compiled ESP8266 firmware binary', 'warning');
-    } else if (file) {
+    if (file) {
+      try {
+        const hdr = new Uint8Array(await file.slice(0, 1).arrayBuffer());
+        if (hdr.length > 0 && hdr[0] !== 0xE9) {
+          toast('Warning: Selected file is NOT an ESP8266 .bin firmware (missing 0xE9 magic byte)!', 'warning');
+          return;
+        }
+      } catch (ignored) {}
       toast(`Selected ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`, 'info');
     }
   }
@@ -4657,12 +4670,35 @@ const App = (() => {
       toast('Local ESP AP host required for HTTP OTA flash', 'error');
       return;
     }
+
+    // Buffer firmware into RAM first so Android DocumentProvider content:// stream never drops mid-transfer, and check 0xE9 magic header
+    let fwBytes;
+    try {
+      fwBytes = await file.arrayBuffer();
+      if (!fwBytes || fwBytes.byteLength < 4096) {
+        toast('Selected .bin file is too small or empty!', 'error');
+        return;
+      }
+      const magic = new Uint8Array(fwBytes, 0, 1)[0];
+      if (magic !== 0xE9) {
+        setStatus(`Invalid firmware file (${file.name}): ESP8266 .bin must start with 0xE9 (got 0x${magic.toString(16)}).`);
+        toast('Invalid ESP8266 .bin file (wrong header)!', 'error');
+        return;
+      }
+    } catch (readErr) {
+      setStatus(`Unable to read selected file: ${readErr.message}`);
+      toast('Failed to read .bin file from device storage', 'error');
+      return;
+    }
+
     btns.forEach(b => { b.disabled = true; });
-    // Returning from Android's file picker Activity pauses & unbinds local Wi-Fi — re-bind cleanly before uploading!
+    // Pause background /api/ping + /api/status polling so ESP8266 heap/CPU stay dedicated to OTA upload
+    if (typeof stopPolling === 'function') stopPolling();
     if (typeof bindNativeLocalWifi === 'function') {
       bindNativeLocalWifi(true);
       await new Promise(r => setTimeout(r, 180));
     }
+
     const baseHost = state.espHost.replace(/\/+$/, '');
     const port500Url = (() => {
       try {
@@ -4672,38 +4708,89 @@ const App = (() => {
         return `${baseHost}/api/ota`;
       }
     })();
-    setStatus(`Uploading ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB) to Port 500...`);
-    try {
+    setStatus(`Uploading ${file.name} (${Math.max(1, Math.round(fwBytes.byteLength / 1024))} KB)...`);
+
+    const postFirmware = async (url) => {
       const fd = new FormData();
-      fd.append('firmware', file, file.name);
-      const postWithTimeout = async (url) => {
-        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const tid = ctrl ? setTimeout(() => ctrl.abort(), 45000) : null;
-        try {
-          return await fetch(url, { method: 'POST', body: fd, signal: ctrl ? ctrl.signal : undefined });
-        } finally {
-          if (tid) clearTimeout(tid);
-        }
-      };
+      fd.append('firmware', new Blob([fwBytes], { type: 'application/octet-stream' }), file.name || 'firmware.bin');
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const tid = ctrl ? setTimeout(() => ctrl.abort(), 55000) : null;
+      try {
+        return await fetch(url, { method: 'POST', body: fd, signal: ctrl ? ctrl.signal : undefined });
+      } finally {
+        if (tid) clearTimeout(tid);
+      }
+    };
+
+    try {
       let res = null;
       try {
-        res = await postWithTimeout(port500Url);
+        res = await postFirmware(port500Url);
+        // Fallback to Port 80 /api/ota if Port 500 failed on older firmware (except explicit 403 disabled)
+        if (res && !res.ok && res.status !== 403) {
+          res = await postFirmware(`${baseHost}/api/ota`);
+        }
       } catch (e500) {
-        res = await postWithTimeout(`${baseHost}/api/ota`);
+        res = await postFirmware(`${baseHost}/api/ota`);
       }
-      if (res.ok) {
+
+      if (res && res.ok) {
         setStatus('OTA Flash OK! ESP8266 playing 3 crisp beeps and rebooting...');
         toast('OTA Firmware Flashed OK! (3 Beeps)', 'success');
       } else {
-        const msg = await res.text();
-        setStatus(`OTA Failed (${res.status}): ${msg} — ESP played 2 long fail beeps.`);
-        toast('OTA Failed (2 Long Beeps)', 'error');
+        const raw = res ? await res.text() : 'No response';
+        let detail = raw;
+        try {
+          const parsed = JSON.parse(raw);
+          detail = parsed.error || parsed.message || raw;
+        } catch (ignored) {}
+        setStatus(`OTA Failed (${res ? res.status : 'ERR'}): ${detail}`);
+        toast('OTA Failed: ' + detail, 'error');
       }
     } catch (e) {
       setStatus(`OTA Error: ${e.message}`);
       toast('OTA Upload Failed: ' + e.message, 'error');
     } finally {
       btns.forEach(b => { b.disabled = !state.system.otaPort500Enabled; });
+      if (state.currentUser && typeof startPolling === 'function') {
+        setTimeout(() => startPolling(), 1500);
+      }
+    }
+  }
+
+  async function fetchModbusSnapshot() {
+    const tbody = document.getElementById('modbusTableBody');
+    const summaryEl = document.getElementById('modbusCoilsSummary');
+    const hintEl = document.getElementById('modbusEndpointHint');
+    if (state.connectionMode !== 'local') {
+      toast('Switch to Local AP mode to query ESP8266 Modbus TCP Port 81 registers directly', 'info');
+      return;
+    }
+    const baseHost = (state.espHost || 'http://192.168.4.1').replace(/\/+$/, '');
+    try {
+      const hostOnly = (() => { try { return new URL(baseHost).hostname; } catch (e) { return '192.168.4.1'; } })();
+      const res = await fetch(`${baseHost}/api/modbus`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const mb = await res.json();
+      if (hintEl) hintEl.textContent = `Host: ${hostOnly}:${mb.port || 81} • Slave ID: ${mb.slaveId || 1} • ${mb.protocol || 'Modbus TCP'}`;
+      if (summaryEl && mb.coils && mb.discreteInputs) {
+        const c = mb.coils;
+        const d = mb.discreteInputs;
+        summaryEl.innerHTML = `<strong>Coils:</strong> R1=${c['0_relay1'] ? 'ON' : 'OFF'}, R2=${c['1_relay2'] ? 'ON' : 'OFF'}, OTA500=${c['4_otaPort500'] ? 'ON' : 'OFF'} &nbsp;|&nbsp; <strong>Discrete Inputs:</strong> Touch=${d['1_touchAllowed'] ? '1' : '0'}, Sync=${d['2_timeSynced'] ? '1' : '0'}, NTP=${d['3_ntpVerified'] ? '1' : '0'}, WiFi=${d['4_wifiStaConnected'] ? '1' : '0'}, MQTT=${d['5_mqttConnected'] ? '1' : '0'}`;
+      }
+      if (tbody && Array.isArray(mb.registers)) {
+        tbody.innerHTML = mb.registers.map(reg => `
+          <tr>
+            <td><strong>${reg.addr}</strong></td>
+            <td><code>${escapeHtml(reg.name)}</code></td>
+            <td><strong>${reg.val}</strong></td>
+            <td>${escapeHtml(reg.unit || '')}</td>
+          </tr>
+        `).join('');
+      }
+      toast(`Modbus TCP Port ${mb.port || 81} registers refreshed (${mb.registers?.length || 0} regs)`, 'success');
+    } catch (e) {
+      toast('Modbus snapshot error: ' + e.message, 'error');
     }
   }
 
@@ -5792,7 +5879,17 @@ const App = (() => {
     const clockEl = document.getElementById('digitalClock');
 
     const r = getSelectedRelay();
-    const mode = r.mode || state.system.mode;
+    const remOn = Math.max(0, parseInt(r.onRemainingSec !== undefined ? r.onRemainingSec : (r.id === 1 ? state.system.onRemainingSec : 0), 10) || 0);
+    const remLock = Math.max(0, parseInt(r.lockoutRemainingSec !== undefined ? r.lockoutRemainingSec : (r.id === 1 ? state.system.lockoutRemainingSec : 0), 10) || 0);
+    let mode = r.mode || state.system.mode || 'IDLE';
+    // Strict invariant: NEVER render GREEN "COOLDOWN ENDED" bar if active timer or cooldown seconds remain!
+    if (r.relayActive || remOn > 0) {
+      mode = 'RELAY_ON';
+    } else if (remLock > 0) {
+      mode = 'LOCKOUT';
+    } else {
+      mode = 'IDLE';
+    }
     let total = 1, rem = 0, strokeColor = 'url(#blueGlow)';
 
     if (bulbEl) {
@@ -5816,28 +5913,30 @@ const App = (() => {
 
     if (mode === 'RELAY_ON') {
       total = r.totalOnSec || state.system.totalOnSec || (state.config.onHours * 3600) || 1;
-      rem = r.onRemainingSec !== undefined ? r.onRemainingSec : state.system.onRemainingSec;
+      rem = remOn;
+      if (rem > total) total = rem;
       strokeColor = 'url(#amberGlow)';
       if (countLabel) countLabel.textContent = state.system.isExtraTimeSession ? 'EXTRA TIME ACTIVE (BATTERY GRANT)' : `RELAY ON TIMER (${(r.onHours || 7.0).toFixed(1)}h)`;
-      if (countSub) countSub.textContent = 'Relay energized. Turns OFF automatically at 0 & starts cooldown countdown.';
+      if (countSub) countSub.textContent = 'Relay energized. Turns OFF automatically when countdown reaches 00:00:00.';
       if (bulbEl) bulbEl.classList.add('bulb-charging-active', 'bulb-on');
       if (clockEl) clockEl.classList.remove('clock-blue');
     } else if (mode === 'LOCKOUT') {
       // User Requirement: Days countdown timer (blue color)
       total = r.totalLockoutSec || state.system.totalLockoutSec || (state.config.lockoutDays * 86400) || 1;
-      rem = r.lockoutRemainingSec !== undefined ? r.lockoutRemainingSec : state.system.lockoutRemainingSec;
+      rem = remLock;
+      if (rem > total) total = rem;
       strokeColor = 'url(#blueGlow)';
       if (countLabel) countLabel.textContent = `DAYS COOLDOWN TIMER (BLUE)`;
-      if (countSub) countSub.textContent = 'Schedule locked until Sunday. Wi-Fi AP stays active; disabled D2 touch triggers 10s alarm.';
+      if (countSub) countSub.textContent = 'Schedule locked until target completes. Wait for 00:00:00 before starting.';
       if (bulbEl) bulbEl.classList.add('bulb-cooldown');
       if (clockEl) clockEl.classList.add('clock-blue');
     } else {
-      // Cooldown ended: Start button of relay turns GREEN!
+      // Truly IDLE (0s remaining on both ON & Cooldown timers) -> Ready Green state
       total = (r.onHours || state.config.onHours || 7.0) * 3600;
       rem = 0;
       strokeColor = 'url(#emeraldGlow)';
       if (countLabel) countLabel.textContent = 'COOLDOWN ENDED - READY';
-      if (countSub) countSub.textContent = `Ready! 1 click on D2 touch switch or GREEN button turns Relay ON for ${(r.onHours || 7.0).toFixed(1)} hours.`;
+      if (countSub) countSub.textContent = `Ready (00:00:00 left). Tap START or D2 touch to run ${(r.onHours || 7.0).toFixed(1)}h cycle.`;
       if (bulbEl) bulbEl.classList.add('bulb-ready');
       if (clockEl) clockEl.classList.remove('clock-blue');
     }
@@ -5850,12 +5949,7 @@ const App = (() => {
       progressCircle.style.stroke = strokeColor;
     }
 
-    if (mode === 'IDLE') {
-      const chargeSec = (r.onHours || state.config.onHours || 7.0) * 3600;
-      updateClock(chargeSec);
-    } else {
-      updateClock(rem);
-    }
+    updateClock(mode === 'IDLE' ? 0 : rem);
   }
 
   function updateClock(totalSec) {
@@ -6000,8 +6094,10 @@ const App = (() => {
 
     const role = state.currentUser ? state.currentUser.role : 'guest_analytics';
     const r = getSelectedRelay();
-    const isRelayOn = r.relayActive || r.mode === 'RELAY_ON';
-    const isLockout = r.mode === 'LOCKOUT';
+    const remOn = Math.max(0, parseInt(r.onRemainingSec !== undefined ? r.onRemainingSec : (r.id === 1 ? state.system.onRemainingSec : 0), 10) || 0);
+    const remLock = Math.max(0, parseInt(r.lockoutRemainingSec !== undefined ? r.lockoutRemainingSec : (r.id === 1 ? state.system.lockoutRemainingSec : 0), 10) || 0);
+    const isRelayOn = r.relayActive || r.mode === 'RELAY_ON' || remOn > 0;
+    const isLockout = !isRelayOn && (r.mode === 'LOCKOUT' || remLock > 0);
     const hasExtraBank = (state.extraBank && (state.extraBank.remainingSec || 0) > 0);
     const simpleMode = isRelayOn || hasExtraBank || (role !== 'admin');
 
@@ -6287,6 +6383,7 @@ const App = (() => {
     triggerOtaFilePicker,
     onOtaFileSelected,
     setOtaPort500,
+    fetchModbusSnapshot,
     testOtaBeeps,
     openInstallModal,
     closeInstallModal,

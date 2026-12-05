@@ -46,6 +46,7 @@ StateManager::StateManager() :
   _logCount(0),
   _ackVerified(false),
   _otaPort500Enabled(OTA_PORT_500_DEFAULT),
+  _otaInProgress(false),
   _ntpVerified(false),
   _wdtFeedCount(0),
   _wdtRecoveries(0),
@@ -419,8 +420,22 @@ void StateManager::begin() {
       applyRelayHardware(0, false);
     }
   } else {
-    // Configure hardware pins for all restored channels
+    // Configure hardware pins for all restored channels and enforce consistent mode/timer invariants
     for (int i = 0; i < _relayCount; i++) {
+      #if !ENABLE_LOCKDOWN_COOLDOWN
+      if (_relays[i].mode == MODE_LOCKOUT) {
+        _relays[i].mode = MODE_IDLE;
+        _relays[i].lockoutRemainingSec = 0;
+        _relays[i].relayActive = false;
+      }
+      #endif
+      if (_relays[i].mode == MODE_RELAY_ON && _relays[i].onRemainingSec == 0) {
+        transitionRelayTo(i, MODE_LOCKOUT);
+      } else if (_relays[i].mode == MODE_IDLE) {
+        _relays[i].onRemainingSec = 0;
+        _relays[i].lockoutRemainingSec = 0;
+        _relays[i].relayActive = false;
+      }
       if (_relays[i].enabled && _relays[i].pin >= 0) {
         pinMode(_relays[i].pin, OUTPUT);
         bool shouldBeActive = (_relays[i].mode == MODE_RELAY_ON && _relays[i].onRemainingSec > 0);
@@ -617,11 +632,17 @@ void StateManager::updateWatchdog() {
 void StateManager::syncDateTime(uint32_t epochSec, int32_t tzOffsetSec, const char* source) {
   if (epochSec < 1700000000UL) return;
 
+  bool isNtp = (source && strstr(source, "NTP") != nullptr);
+  // First priority = Wi-Fi NTP; never downgrade an already NTP-verified clock with phone fallback
+  if (!isNtp && _ntpVerified) {
+    _tzOffsetSec = tzOffsetSec;
+    return;
+  }
+
   ScheduleTimeStore stored;
   bool hadStored = storageDB.loadScheduleTime(stored);
 
   bool firstSyncSinceBoot = !_timeSynced;
-  bool isNtp = (source && strstr(source, "NTP") != nullptr);
   if (!firstSyncSinceBoot && isNtp && !_ntpVerified) {
     int32_t delta = (int32_t)epochSec - (int32_t)_currentEpoch;
     if (abs(delta) > 4 && abs(delta) < 86400L * 30L) {
@@ -636,8 +657,8 @@ void StateManager::syncDateTime(uint32_t epochSec, int32_t tzOffsetSec, const ch
   if (isNtp) {
     _ntpVerified = true;
     strncpy(_timeSource, "NTP_INTERNET", sizeof(_timeSource) - 1);
-  } else if (!_ntpVerified) {
-    strncpy(_timeSource, "PHONE_OFFLINE", sizeof(_timeSource) - 1);
+  } else {
+    strncpy(_timeSource, "PHONE_AP_FALLBACK", sizeof(_timeSource) - 1);
   }
   _timeSource[sizeof(_timeSource) - 1] = '\0';
   _telemetryDirty = true;
@@ -1081,7 +1102,9 @@ void StateManager::tickOneSecond() {
   _uptimeSeconds++;
   if (_timeSynced) {
     _currentEpoch++;
-  } else {
+  }
+  // Priority 1 = Wi-Fi NTP: keep upgrading until _ntpVerified becomes true even if Phone AP synced earlier
+  if (!_ntpVerified) {
     tryNtpTimeSync();
   }
 
@@ -1568,7 +1591,7 @@ StateManager::LivePowerSnapshot StateManager::getLivePowerSnapshot() const {
 }
 
 String StateManager::getStatusJson(const char* currentUsername, const char* userRole, bool includeLogs) {
-  DynamicJsonDocument doc(2560);
+  DynamicJsonDocument doc(3072);
 
   // Primary Channel 1 telemetry for legacy UI & cloud compatibility
   doc["mode"] = getRelayModeString(1);
@@ -1677,6 +1700,9 @@ String StateManager::getStatusJson(const char* currentUsername, const char* user
   cfg["lockoutDays"] = _relays[0].lockoutDays;
   doc["otaPort500Enabled"] = _otaPort500Enabled;
   doc["otaPort"] = OTA_PORT;
+  doc["otaInProgress"] = _otaInProgress;
+  doc["modbusPort"] = MODBUS_TCP_PORT;
+  doc["modbusEnabled"] = (bool)MODBUS_TCP_ENABLED;
   doc["deviceName"] = DEVICE_NAME;
   doc["ntpVerified"] = _ntpVerified;
   doc["timeSource"] = _timeSource;
