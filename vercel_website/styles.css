@@ -1,0 +1,985 @@
+/* ==========================================================================
+   AetherVolt — CyberRelay RTOS v3.2.5
+   Standalone Vercel Showcase Stylesheet (Liquid CSS + Glassy Prism)
+   ========================================================================== */
+
+:root {
+  --bg-void: #030711;
+  --bg-deep: #070d1f;
+  --glass-bg: rgba(14, 23, 46, 0.56);
+  --glass-bg-strong: rgba(11, 18, 38, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-border-bright: rgba(110, 231, 255, 0.36);
+
+  --prism-cyan: #22d3ee;
+  --prism-emerald: #10b981;
+  --prism-violet: #8b5cf6;
+  --prism-amber: #f59e0b;
+  --prism-rose: #f43f5e;
+  --prism-sky: #38bdf8;
+
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+
+  --radius-xl: 28px;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --radius-pill: 999px;
+
+  --shadow-prism:
+    0 24px 60px -15px rgba(2, 6, 23, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.14);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-void);
+  color: var(--text-main);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  position: relative;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background:
+    radial-gradient(circle at 14% 16%, rgba(34, 211, 238, 0.14), transparent 44%),
+    radial-gradient(circle at 86% 18%, rgba(139, 92, 246, 0.16), transparent 45%),
+    radial-gradient(circle at 50% 88%, rgba(16, 185, 129, 0.13), transparent 48%),
+    linear-gradient(160deg, var(--bg-void) 0%, var(--bg-deep) 100%);
+}
+
+code,
+pre,
+.mono {
+  font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ==========================================================================
+   Ambient Animated Liquid Backdrop & Refractive Grid
+   ========================================================================== */
+
+.liquid-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.liquid-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 50% 35%, #000 35%, transparent 82%);
+}
+
+.liquid-blob {
+  position: absolute;
+  filter: blur(58px);
+  opacity: 0.56;
+  will-change: transform, border-radius;
+}
+
+.blob-cyan {
+  width: 480px;
+  height: 480px;
+  top: -120px;
+  left: -90px;
+  background: radial-gradient(circle at 35% 35%, rgba(34, 211, 238, 0.65), rgba(56, 189, 248, 0.12));
+  border-radius: 42% 58% 70% 30% / 45% 45% 55% 55%;
+  animation: liquidMorphA 16s ease-in-out infinite alternate;
+}
+
+.blob-violet {
+  width: 520px;
+  height: 520px;
+  top: 18%;
+  right: -140px;
+  background: radial-gradient(circle at 40% 40%, rgba(139, 92, 246, 0.58), rgba(244, 63, 94, 0.14));
+  border-radius: 62% 38% 34% 66% / 58% 32% 68% 42%;
+  animation: liquidMorphB 19s ease-in-out infinite alternate;
+}
+
+.blob-emerald {
+  width: 440px;
+  height: 440px;
+  bottom: -140px;
+  left: 30%;
+  background: radial-gradient(circle at 45% 45%, rgba(16, 185, 129, 0.52), rgba(34, 211, 238, 0.1));
+  border-radius: 50% 50% 38% 62% / 36% 64% 36% 64%;
+  animation: liquidMorphC 22s ease-in-out infinite alternate;
+}
+
+@keyframes liquidMorphA {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    border-radius: 42% 58% 70% 30% / 45% 45% 55% 55%;
+  }
+  50% {
+    transform: translate3d(65px, 45px, 0) scale(1.08) rotate(18deg);
+    border-radius: 64% 36% 44% 56% / 38% 62% 38% 62%;
+  }
+  100% {
+    transform: translate3d(20px, 90px, 0) scale(0.95) rotate(-12deg);
+    border-radius: 38% 62% 52% 48% / 60% 40% 60% 40%;
+  }
+}
+
+@keyframes liquidMorphB {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    border-radius: 62% 38% 34% 66% / 58% 32% 68% 42%;
+  }
+  50% {
+    transform: translate3d(-75px, -35px, 0) scale(1.1);
+    border-radius: 40% 60% 62% 38% / 44% 56% 44% 56%;
+  }
+  100% {
+    transform: translate3d(-30px, 60px, 0) scale(0.94);
+    border-radius: 55% 45% 40% 60% / 68% 32% 62% 38%;
+  }
+}
+
+@keyframes liquidMorphC {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    border-radius: 50% 50% 38% 62% / 36% 64% 36% 64%;
+  }
+  100% {
+    transform: translate3d(55px, -60px, 0) scale(1.12);
+    border-radius: 34% 66% 58% 42% / 58% 42% 58% 42%;
+  }
+}
+
+/* ==========================================================================
+   Glassy Prism Core Surface
+   ========================================================================== */
+
+.prism-surface {
+  position: relative;
+  background: linear-gradient(
+    140deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(15, 23, 42, 0.68) 38%,
+    rgba(15, 23, 42, 0.78) 100%
+  );
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-prism);
+  overflow: hidden;
+  transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+/* Specular prismatic edge dispersion */
+.prism-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    125deg,
+    rgba(34, 211, 238, 0.55),
+    rgba(255, 255, 255, 0.18) 28%,
+    rgba(139, 92, 246, 0.35) 62%,
+    rgba(16, 185, 129, 0.5)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+/* Liquid sheen sweep */
+.prism-surface::after {
+  content: "";
+  position: absolute;
+  top: -120%;
+  left: -60%;
+  width: 65%;
+  height: 300%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.09),
+    rgba(34, 211, 238, 0.08),
+    transparent
+  );
+  transform: rotate(24deg);
+  pointer-events: none;
+  transition: transform 0.8s ease;
+}
+
+.prism-surface:hover::after {
+  transform: rotate(24deg) translateX(260%);
+}
+
+.prism-surface:hover {
+  border-color: var(--glass-border-bright);
+  transform: translateY(-3px);
+}
+
+/* ==========================================================================
+   Layout & Top Navigation
+   ========================================================================== */
+
+.page-shell {
+  position: relative;
+  z-index: 1;
+  width: min(1180px, 92vw);
+  margin: 0 auto;
+  padding-bottom: 84px;
+}
+
+.top-nav {
+  position: sticky;
+  top: 16px;
+  z-index: 40;
+  margin-top: 18px;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-radius: var(--radius-pill);
+  background: rgba(8, 13, 28, 0.72);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid rgba(34, 211, 238, 0.5);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.35);
+}
+
+.brand-title {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.brand-sub {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--prism-cyan);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.nav-links a:hover {
+  color: var(--text-main);
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.36);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--prism-emerald);
+  box-shadow: 0 0 12px var(--prism-emerald);
+  animation: pulseBeacon 2s ease-in-out infinite;
+}
+
+.status-pill.offline {
+  color: #fecdd3;
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(244, 63, 94, 0.38);
+}
+
+.status-pill.offline .status-dot {
+  background: var(--prism-rose);
+  box-shadow: 0 0 12px var(--prism-rose);
+}
+
+@keyframes pulseBeacon {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.25); }
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 13px 22px;
+  border-radius: var(--radius-pill);
+  font-weight: 650;
+  font-size: 0.94rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn-prism {
+  color: #02121d;
+  background: linear-gradient(125deg, #22d3ee 0%, #34d399 55%, #38bdf8 100%);
+  background-size: 180% 180%;
+  box-shadow: 0 10px 28px -6px rgba(34, 211, 238, 0.55);
+}
+
+.btn-prism:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px -6px rgba(34, 211, 238, 0.72);
+}
+
+.btn-ios {
+  color: #f8fafc;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.88), rgba(56, 189, 248, 0.78));
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 10px 28px -6px rgba(139, 92, 246, 0.45);
+}
+
+.btn-ios:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px -6px rgba(139, 92, 246, 0.65);
+}
+
+.btn-glass {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.btn-glass:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(34, 211, 238, 0.45);
+}
+
+.btn-sm {
+  padding: 8px 15px;
+  font-size: 0.82rem;
+}
+
+/* ==========================================================================
+   Hero Section
+   ========================================================================== */
+
+.hero {
+  margin-top: 34px;
+  padding: 46px 40px;
+  display: grid;
+  grid-template-columns: 1.12fr 0.88fr;
+  gap: 34px;
+  align-items: center;
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--prism-cyan);
+  background: rgba(34, 211, 238, 0.11);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  margin-bottom: 18px;
+}
+
+.hero h1 {
+  font-size: clamp(2.15rem, 4.2vw, 3.45rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  margin-bottom: 18px;
+}
+
+.prism-text {
+  background: linear-gradient(120deg, #e0f2fe 0%, #22d3ee 36%, #34d399 70%, #a78bfa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-lead {
+  font-size: 1.05rem;
+  color: var(--text-muted);
+  max-width: 56ch;
+  margin-bottom: 26px;
+}
+
+.hero-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+
+.hero-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.metric-chip {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.metric-chip strong {
+  display: block;
+  font-size: 1.08rem;
+  color: var(--text-main);
+}
+
+.metric-chip span {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+/* Interactive Prism Hardware Visualizer */
+.hero-visual {
+  padding: 24px;
+  border-radius: var(--radius-lg);
+  background: rgba(4, 9, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.visual-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.visual-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.mode-switch {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mode-btn.active {
+  color: #02121d;
+  background: linear-gradient(120deg, var(--prism-cyan), var(--prism-emerald));
+}
+
+.pipeline-diagram {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.node-box {
+  padding: 14px 10px;
+  text-align: center;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.node-box .node-tag {
+  display: inline-block;
+  font-size: 0.68rem;
+  color: var(--prism-cyan);
+  margin-bottom: 4px;
+}
+
+.node-box strong {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.node-box small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.flow-track {
+  position: relative;
+  width: 44px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.flow-pulse {
+  position: absolute;
+  top: 0;
+  left: -50%;
+  width: 50%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--prism-cyan), var(--prism-emerald));
+  animation: packetFlow 1.6s linear infinite;
+}
+
+.pipeline-diagram.is-cloud .flow-pulse {
+  background: linear-gradient(90deg, transparent, var(--prism-violet), var(--prism-amber));
+}
+
+@keyframes packetFlow {
+  from { left: -55%; }
+  to { left: 105%; }
+}
+
+.telemetry-console {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: rgba(2, 6, 17, 0.85);
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  font-size: 0.78rem;
+  color: #cbd5e1;
+}
+
+.telemetry-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
+}
+
+.telemetry-line:last-child {
+  border-bottom: none;
+}
+
+.telemetry-val {
+  color: var(--prism-emerald);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Sections & Cards
+   ========================================================================== */
+
+.section {
+  margin-top: 44px;
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.section-kicker {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--prism-cyan);
+  margin-bottom: 6px;
+}
+
+.section-head h2 {
+  font-size: clamp(1.45rem, 2.6vw, 2.05rem);
+  letter-spacing: -0.02em;
+}
+
+.section-desc {
+  color: var(--text-muted);
+  max-width: 60ch;
+  font-size: 0.96rem;
+}
+
+.card-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.card-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.feature-card {
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.badge-step {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--prism-cyan);
+  background: rgba(34, 211, 238, 0.12);
+  border: 1px solid rgba(34, 211, 238, 0.3);
+}
+
+.feature-card h3 {
+  font-size: 1.12rem;
+  letter-spacing: -0.01em;
+}
+
+.feature-card p {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+/* ==========================================================================
+   Hardware Pinout & Watchdog Deep Dive
+   ========================================================================== */
+
+.glass-table-wrap {
+  padding: 26px;
+}
+
+.spec-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-size: 0.88rem;
+}
+
+.spec-table th,
+.spec-table td {
+  text-align: left;
+  padding: 12px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.spec-table th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+.spec-table tr:last-child td {
+  border-bottom: none;
+}
+
+.pin-pill {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: #bae6fd;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.watchdog-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.watchdog-list li {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.watchdog-list li strong {
+  color: var(--text-main);
+}
+
+/* ==========================================================================
+   Direct Mobile Download Section (2 Clear Primary Buttons)
+   ========================================================================== */
+
+.download-card {
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.platform-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.platform-badge {
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.badge-android {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.36);
+}
+
+.badge-ios {
+  color: #ddd6fe;
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(139, 92, 246, 0.38);
+}
+
+.download-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.meta-tag {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.install-steps {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: rgba(2, 6, 17, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.install-steps ol {
+  margin-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.install-steps strong {
+  color: var(--text-main);
+}
+
+.sub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.primary-download-btn {
+  width: 100%;
+  padding: 15px 22px;
+  font-size: 1rem;
+}
+
+.helper-note {
+  font-size: 0.79rem;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+/* ==========================================================================
+   Open Source Banner & Footer
+   ========================================================================== */
+
+.opensource-box {
+  padding: 34px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.opensource-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.site-footer {
+  margin-top: 54px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.83rem;
+  color: var(--text-dim);
+}
+
+/* Toast Notification */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 60;
+  max-width: min(420px, 90vw);
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  background: rgba(8, 15, 34, 0.94);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  color: var(--text-main);
+  font-size: 0.86rem;
+  opacity: 0;
+  transform: translateY(14px);
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.toast.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+
+@media (max-width: 960px) {
+  .hero {
+    grid-template-columns: 1fr;
+    padding: 30px 24px;
+  }
+  .card-grid-3 {
+    grid-template-columns: 1fr;
+  }
+  .card-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .nav-links {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .top-nav {
+    padding: 10px 14px;
+  }
+  .hero-metrics {
+    grid-template-columns: 1fr;
+  }
+  .pipeline-diagram {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .flow-track {
+    width: 4px;
+    height: 22px;
+    margin: 0 auto;
+  }
+  .flow-pulse {
+    width: 100%;
+    height: 50%;
+    left: 0;
+    top: -50%;
+    animation: packetFlowVertical 1.5s linear infinite;
+  }
+  @keyframes packetFlowVertical {
+    from { top: -55%; }
+    to { top: 105%; }
+  }
+}

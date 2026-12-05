@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AetherVolt — CyberRelay RTOS v3.2.5 | ESP8266 Dual-Path Relay &amp; Energy OS</title>
+  <meta
+    name="description"
+    content="AetherVolt (CyberRelay RTOS v3.2.5) is an open-source ESP8266 EV & AC smart relay controller with hardware/software watchdog recovery, MQTT LWT telemetry, dual Local AP + Cloud sync, and direct Android APK & iPhone IPA mobile downloads."
+  />
+  <meta name="theme-color" content="#030711" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AetherVolt" />
+
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="/icon-512.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Animated Liquid Blobs + Refractive Grid Backdrop -->
+  <div class="liquid-stage" aria-hidden="true">
+    <div class="liquid-grid"></div>
+    <div class="liquid-blob blob-cyan"></div>
+    <div class="liquid-blob blob-violet"></div>
+    <div class="liquid-blob blob-emerald"></div>
+  </div>
+
+  <div class="page-shell">
+    <!-- Top Floating Glass Navigation -->
+    <header class="top-nav">
+      <a href="#top" class="brand-lockup">
+        <img src="/apple-touch-icon.png" alt="AetherVolt Emblem" class="brand-mark" />
+        <div>
+          <span class="brand-title">AetherVolt</span>
+          <span class="brand-sub">CyberRelay RTOS v3.2.5</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary sections">
+        <a href="#how-it-works">How It Works</a>
+        <a href="#hardware">Hardware &amp; Watchdog</a>
+        <a href="#where-it-works">Use Cases</a>
+        <a href="#downloads">Download App</a>
+        <a href="#open-source">Open Source</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div id="apiHealthBadge" class="status-pill" title="Vercel Edge API Health">
+          <span class="status-dot"></span>
+          <span id="apiHealthText">Vercel API Checking...</span>
+        </div>
+        <a href="#downloads" class="btn btn-prism btn-sm">Download App</a>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- Hero Section -->
+      <section class="prism-surface hero">
+        <div>
+          <div class="hero-eyebrow">
+            <span>ESP8266-12E</span>
+            <span>&bull;</span>
+            <span>Device: AetherVolt-Core-8266</span>
+            <span>&bull;</span>
+            <span>Dual AP + MQTT LWT</span>
+          </div>
+
+          <h1>
+            Liquid Glass Control for
+            <span class="prism-text">Autonomous High-Load Relays.</span>
+          </h1>
+
+          <p class="hero-lead">
+            <strong>AetherVolt (CyberRelay RTOS v3.2.5)</strong> pairs deterministic ESP8266
+            firmware with zero-drop dual-path mobile control. Switch effortlessly between
+            direct offline <code>192.168.4.1</code> AP access and encrypted MQTT Cloud sync with
+            hardware-backed 8-second watchdog recovery, acoustic buzzer feedback, and watt-hour metering.
+          </p>
+
+          <div class="hero-cta-row">
+            <a href="#downloads" class="btn btn-prism">
+              Download Android (.apk) &amp; iPhone (.ipa)
+            </a>
+            <a href="#how-it-works" class="btn btn-glass">
+              Explore System Architecture
+            </a>
+          </div>
+
+          <div class="hero-metrics">
+            <div class="metric-chip">
+              <strong>8s HW + SW WDT</strong>
+              <span>Hardware + Software Watchdog</span>
+            </div>
+            <div class="metric-chip">
+              <strong>MQTT LWT ACK</strong>
+              <span>Instant offline drop detection</span>
+            </div>
+            <div class="metric-chip">
+              <strong>Port 500 OTA</strong>
+              <span>Admin-gated wireless flashing</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Dual-Path Packet Flow Visualizer -->
+        <aside class="hero-visual" aria-label="Interactive System Pipeline">
+          <div class="visual-header">
+            <span class="visual-title">Live Path Topology</span>
+            <div class="mode-switch" role="tablist" aria-label="Connection Path Mode">
+              <button
+                type="button"
+                id="modeLocalBtn"
+                class="mode-btn active"
+                role="tab"
+                aria-selected="true"
+              >
+                Local AP
+              </button>
+              <button
+                type="button"
+                id="modeCloudBtn"
+                class="mode-btn"
+                role="tab"
+                aria-selected="false"
+              >
+                Cloud MQTT
+              </button>
+            </div>
+          </div>
+
+          <div id="pipelineDiagram" class="pipeline-diagram">
+            <div class="node-box">
+              <span class="node-tag">MOBILE CLIENT</span>
+              <strong id="nodeLeftTitle">Phone App</strong>
+              <small id="nodeLeftSub">Android / iPhone</small>
+            </div>
+
+            <div class="flow-track" aria-hidden="true">
+              <div class="flow-pulse"></div>
+            </div>
+
+            <div class="node-box">
+              <span id="nodeMidTag" class="node-tag">DIRECT HTTP</span>
+              <strong id="nodeMidTitle">192.168.4.1</strong>
+              <small id="nodeMidSub">AP + Phone Time Sync</small>
+            </div>
+
+            <div class="flow-track" aria-hidden="true">
+              <div class="flow-pulse"></div>
+            </div>
+
+            <div class="node-box">
+              <span class="node-tag">ESP8266 CORE</span>
+              <strong>AetherVolt</strong>
+              <small>D1 Relay &bull; D2 Touch</small>
+            </div>
+          </div>
+
+          <div class="telemetry-console mono" id="telemetryConsole">
+            <div class="telemetry-line">
+              <span>ACTIVE ROUTE</span>
+              <span id="telRoute" class="telemetry-val">Direct SoftAP (Offline Ready)</span>
+            </div>
+            <div class="telemetry-line">
+              <span>CLOCK SOURCE</span>
+              <span id="telClock" class="telemetry-val">Phone-Synced Epoch &rarr; NTP Upgrade</span>
+            </div>
+            <div class="telemetry-line">
+              <span>OTP &amp; SERIAL CONSOLE</span>
+              <span id="telSecurity" class="telemetry-val">In-Code OTP &bull; Local-Only Serial</span>
+            </div>
+            <div class="telemetry-line">
+              <span>FAILSAFE WATCHDOG</span>
+              <span id="telWdt" class="telemetry-val">8s HW WDT + Clean WiFi Reconnect</span>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- How It Works Section -->
+      <section id="how-it-works" class="section">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Architecture</div>
+            <h2>How AetherVolt Works End-to-End</h2>
+          </div>
+          <p class="section-desc">
+            Designed so your EV charger or smart relay works reliably offline beside the outlet
+            and remotely over mobile data without locking up or silently dropping commands.
+          </p>
+        </div>
+
+        <div class="card-grid-3">
+          <article class="prism-surface feature-card">
+            <span class="badge-step">01 &bull; DUAL-PATH CONNECTIVITY</span>
+            <h3>Local AP + Cloud MQTT with LWT</h3>
+            <p>
+              Starts on the ESP8266 SoftAP at <code>192.168.4.1</code> or LAN IP, then syncs to
+              the cloud MQTT broker with Last Will &amp; Testament (LWT). If the ESP8266 loses Wi-Fi
+              or power, the broker immediately pushes a disconnect ACK so the app flags Cloud red and
+              blinking instead of pretending commands went through.
+            </p>
+          </article>
+
+          <article class="prism-surface feature-card">
+            <span class="badge-step">02 &bull; TIME &amp; ENERGY ENGINE</span>
+            <h3>Phone-Bootstrapped Clock &amp; Watt Metering</h3>
+            <p>
+              When powered on without internet, the first connecting phone injects accurate epoch
+              time immediately so scheduled timers and cooldown windows run cleanly right away, then
+              upgrades automatically to NTP when backhaul returns. Cumulative consumption is stored
+              persistently in watts / watt-hours.
+            </p>
+          </article>
+
+          <article class="prism-surface feature-card">
+            <span class="badge-step">03 &bull; ADMIN SECURITY &amp; OTA</span>
+            <h3>In-Code OTP &amp; Port 500 Wireless OTA</h3>
+            <p>
+              Users can verify OTP directly in-app or over the cloud without first standing next
+              to the local AP. Hardware serial logs stay strictly on the local network (never exposed
+              to public cloud topics), while Admin settings toggle firmware OTA on <code>Port 500</code>
+              on demand.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Hardware Pinout & Watchdog Deep Dive -->
+      <section id="hardware" class="section">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Hardware &amp; Reliability</div>
+            <h2>GPIO Mapping, Acoustic Signals &amp; Watchdog</h2>
+          </div>
+          <p class="section-desc">
+            Every pin, tone pattern, and crash-recovery timer is deterministic inside the ESP8266
+            firmware.
+          </p>
+        </div>
+
+        <div class="card-grid-2">
+          <div class="prism-surface glass-table-wrap">
+            <h3>ESP8266 Hardware Pinout &amp; Feedback</h3>
+            <table class="spec-table">
+              <thead>
+                <tr>
+                  <th>Signal / Function</th>
+                  <th>Pin</th>
+                  <th>Behavior</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Main Power Relay</td>
+                  <td><span class="pin-pill">D1 / GPIO5</span></td>
+                  <td>High-current AC/EV charger switching</td>
+                </tr>
+                <tr>
+                  <td>Manual Touch / Button</td>
+                  <td><span class="pin-pill">D2 / GPIO4</span></td>
+                  <td>Debounced hardware filter toggle &amp; timer</td>
+                </tr>
+                <tr>
+                  <td>Acoustic Buzzer</td>
+                  <td><span class="pin-pill">D8 / GPIO15</span></td>
+                  <td>3 short beeps = OTA OK &bull; 2 long beeps = Fail</td>
+                </tr>
+                <tr>
+                  <td>OTA Update Server</td>
+                  <td><span class="pin-pill">Port 500</span></td>
+                  <td>Admin-gated wireless <code>.bin</code> flashing</td>
+                </tr>
+                <tr>
+                  <td>Device Identity</td>
+                  <td><span class="pin-pill mono">AetherVolt-Core-8266</span></td>
+                  <td>AP SSID &amp; unique cloud device identifier</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="prism-surface glass-table-wrap">
+            <h3>How the 8s Hardware &amp; Software Watchdog Protects Uptime</h3>
+            <ul class="watchdog-list">
+              <li>
+                <strong>1. Hardware Watchdog (HW WDT — 8 seconds):</strong> Resets the ESP8266
+                automatically at silicon level if Wi-Fi interrupts or blocking HTTP sockets stall
+                the main loop.
+              </li>
+              <li>
+                <strong>2. Software Task Yield (SW WDT):</strong> Non-blocking cooperative RTOS tick
+                handling keeps EEPROM/LittleFS writes, MQTT heartbeats, and relay timers responsive
+                with zero sleep-lock freezes.
+              </li>
+              <li>
+                <strong>3. Self-Healing Wi-Fi &amp; MQTT Loop:</strong> Tracks ack timeouts, drops
+                stale sockets cleanly, emits an LWT offline state on abrupt power loss, and restores
+                relay state from persistent storage on reboot.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Where It Works Section -->
+      <section id="where-it-works" class="section">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Where It Works</div>
+            <h2>Built for Real-World Environments</h2>
+          </div>
+        </div>
+
+        <div class="card-grid-3">
+          <article class="prism-surface feature-card">
+            <span class="badge-step">EV CHARGING</span>
+            <h3>Two-Wheeler &amp; EV Smart Outlets</h3>
+            <p>
+              Protect high-load chargers in underground basements or garages using offline AP scheduling,
+              automatic thermal cooldown windows, and home-screen countdown widgets.
+            </p>
+          </article>
+
+          <article class="prism-surface feature-card">
+            <span class="badge-step">PUMPS &amp; HVAC</span>
+            <h3>Timed Motors &amp; Geysers</h3>
+            <p>
+              Enforce deterministic auto-shutoff timers on ESP8266 silicon so water pumps or heavy
+              appliances never stay latched even if your phone leaves Wi-Fi range.
+            </p>
+          </article>
+
+          <article class="prism-surface feature-card">
+            <span class="badge-step">WORKSHOP &amp; LAB</span>
+            <h3>Local-Only Telemetry &amp; Benches</h3>
+            <p>
+              Inspect live ESP8266 serial telemetry inside the local app console, track total watt
+              draw over days, and push safe Port 500 OTA updates straight from your phone.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Direct Mobile Downloads Section (2 Clean Primary Download Buttons) -->
+      <section id="downloads" class="section">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker">Direct Mobile Downloads</div>
+            <h2>Install on Android or iPhone Directly from the Web</h2>
+          </div>
+          <p class="section-desc">
+            No Mac or desktop build tools needed to fetch or run AetherVolt. Choose your platform
+            below to download the signed Android package or iPhone package / instant Web App.
+          </p>
+        </div>
+
+        <div class="card-grid-2">
+          <!-- Button 1: Android APK -->
+          <article class="prism-surface download-card">
+            <div>
+              <div class="platform-head">
+                <h3>Android App (.apk)</h3>
+                <span class="platform-badge badge-android">Signed Release &bull; Direct Install</span>
+              </div>
+              <p style="margin-top: 10px; color: var(--text-muted); font-size: 0.92rem;">
+                Includes native Android foreground notifications, 1x2 cooldown &amp; quick-control
+                home screen widgets, local <code>192.168.4.1</code> HTTP transport, and Cloud MQTT sync.
+              </p>
+            </div>
+
+            <div class="download-meta mono">
+              <span class="meta-tag">CyberRelay-RTOS.apk</span>
+              <span class="meta-tag">415 KB</span>
+              <span class="meta-tag">Release v3.2.0</span>
+            </div>
+
+            <div class="install-steps">
+              <ol>
+                <li>Tap <strong>Download Android (.apk)</strong> below inside Chrome or your browser.</li>
+                <li>Open the downloaded <code>CyberRelay-RTOS.apk</code> notification and tap <strong>Install</strong>.</li>
+                <li>Allow <em>Install unknown apps</em> if prompted once &mdash; no PC or ADB needed.</li>
+              </ol>
+            </div>
+
+            <div>
+              <a
+                class="btn btn-prism primary-download-btn"
+                href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/download/v3.2.0/CyberRelay-RTOS.apk"
+                download="CyberRelay-RTOS.apk"
+              >
+                Download for Android (.apk)
+              </a>
+              <p class="helper-note" style="margin-top: 10px;">
+                Need ESP8266 firmware too? Grab
+                <a
+                  href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/download/v3.2.0/CyberRelay-OTA-v3.2.0.bin"
+                  style="color: var(--prism-cyan); text-decoration: underline;"
+                >
+                  CyberRelay-OTA-v3.2.0.bin (673 KB)
+                </a>.
+              </p>
+            </div>
+          </article>
+
+          <!-- Button 2: iPhone IPA + Zero-Tool Direct Install -->
+          <article class="prism-surface download-card">
+            <div>
+              <div class="platform-head">
+                <h3>iPhone App (.ipa)</h3>
+                <span class="platform-badge badge-ios">iOS Package + Zero-Tool Install</span>
+              </div>
+              <p style="margin-top: 10px; color: var(--text-muted); font-size: 0.92rem;">
+                Download the compiled <code>CyberRelay-RTOS.ipa</code> bundle directly, install in one tap
+                with Safari <strong>Add to Home Screen</strong> (zero PC tools), or trigger signed enterprise OTA.
+              </p>
+            </div>
+
+            <div class="download-meta mono">
+              <span class="meta-tag">CyberRelay-RTOS.ipa</span>
+              <span class="meta-tag">2.2 MB</span>
+              <span class="meta-tag">Release v3.2.0</span>
+            </div>
+
+            <div class="install-steps">
+              <ol>
+                <li><strong>Fastest Zero-Tool Install on iPhone:</strong> Open this Vercel URL in Safari, tap <strong>Share</strong>, then tap <strong>Add to Home Screen</strong> to install AetherVolt with its home-screen icon immediately.</li>
+                <li><strong>Direct .ipa Bundle:</strong> Tap <strong>Download for iPhone (.ipa)</strong> to save <code>CyberRelay-RTOS.ipa</code> directly for OTA/signer tools without compiling on a Mac.</li>
+              </ol>
+            </div>
+
+            <div>
+              <a
+                class="btn btn-ios primary-download-btn"
+                href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/download/v3.2.0/CyberRelay-RTOS.ipa"
+                download="CyberRelay-RTOS.ipa"
+              >
+                Download for iPhone (.ipa)
+              </a>
+
+              <div class="sub-actions" style="margin-top: 10px;">
+                <button type="button" id="pwaInstallBtn" class="btn btn-glass btn-sm">
+                  Direct Web App Install Guide
+                </button>
+                <a id="iosOtaLink" href="#" class="btn btn-glass btn-sm">
+                  Signed itms-services OTA
+                </a>
+                <a
+                  href="https://raw.githubusercontent.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/main/web_app/altstore-source.json"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn btn-glass btn-sm"
+                >
+                  AltStore JSON
+                </a>
+              </div>
+
+              <p class="helper-note" style="margin-top: 10px;">
+                Note on Apple iOS policy: Apple blocks direct Safari <code>itms-services://</code>
+                installation of unsigned <code>.ipa</code> files unless signed with an Apple Developer
+                certificate (<code>.p12</code>). For zero-PC native-style installation without a Mac,
+                use Safari <strong>Add to Home Screen</strong> above.
+              </p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Open Source Section -->
+      <section id="open-source" class="section">
+        <div class="prism-surface opensource-box">
+          <div>
+            <div class="section-kicker">Open Source Hardware &amp; Software</div>
+            <h2 style="font-size: 1.55rem; margin-bottom: 6px;">Inspect Firmware, Android, iOS &amp; Vercel Source</h2>
+            <p style="color: var(--text-muted); max-width: 62ch; font-size: 0.94rem;">
+              Full ESP8266 Arduino sketch, Android Gradle/Java source, Capacitor iOS project, and
+              this standalone Vercel website are public under <code>YashGajjar7017/RTOS-Esp8266-Relay-Management</code>.
+            </p>
+          </div>
+
+          <div class="opensource-actions">
+            <a
+              href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-prism"
+            >
+              View Open Source Repo
+            </a>
+            <a
+              href="https://github.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/releases/tag/v3.2.0"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-glass"
+            >
+              Release v3.2.0 Assets
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>AetherVolt &bull; CyberRelay RTOS v3.2.5 &bull; Standalone Vercel Website</span>
+      <span class="mono">Endpoints: /api/health &bull; /api/ios-manifest</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const apiBadge = document.getElementById("apiHealthBadge");
+      const apiText = document.getElementById("apiHealthText");
+      const toast = document.getElementById("toast");
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add("visible");
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => toast.classList.remove("visible"), 4800);
+      }
+
+      // 1. Live Vercel Serverless API Health Probe
+      fetch("/api/health", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error("HTTP " + res.status))))
+        .then((data) => {
+          apiBadge.classList.remove("offline");
+          apiText.textContent = data && data.version
+            ? "Vercel API Online • v" + data.version
+            : "Vercel API Online";
+        })
+        .catch(() => {
+          apiBadge.classList.add("offline");
+          apiText.textContent = "Static Mode (Deploy on Vercel for /api)";
+        });
+
+      // 2. Interactive Path Topology Switcher (Local AP vs Cloud MQTT LWT)
+      const localBtn = document.getElementById("modeLocalBtn");
+      const cloudBtn = document.getElementById("modeCloudBtn");
+      const diagram = document.getElementById("pipelineDiagram");
+      const nodeMidTag = document.getElementById("nodeMidTag");
+      const nodeMidTitle = document.getElementById("nodeMidTitle");
+      const nodeMidSub = document.getElementById("nodeMidSub");
+      const telRoute = document.getElementById("telRoute");
+      const telClock = document.getElementById("telClock");
+      const telSecurity = document.getElementById("telSecurity");
+      const telWdt = document.getElementById("telWdt");
+
+      function setRouteMode(mode) {
+        const isCloud = mode === "cloud";
+        localBtn.classList.toggle("active", !isCloud);
+        localBtn.setAttribute("aria-selected", String(!isCloud));
+        cloudBtn.classList.toggle("active", isCloud);
+        cloudBtn.setAttribute("aria-selected", String(isCloud));
+        diagram.classList.toggle("is-cloud", isCloud);
+
+        if (isCloud) {
+          nodeMidTag.textContent = "MQTT + LWT";
+          nodeMidTitle.textContent = "Cloud Broker";
+          nodeMidSub.textContent = "TLS + Offline ACK";
+          telRoute.textContent = "Encrypted MQTT + LWT Drop ACK";
+          telClock.textContent = "NTP Synced + EEPROM Watt Totals";
+          telSecurity.textContent = "Cloud OTP Verified • No Public Serial";
+          telWdt.textContent = "8s WDT + Red Blink Alert on Broker Loss";
+        } else {
+          nodeMidTag.textContent = "DIRECT HTTP";
+          nodeMidTitle.textContent = "192.168.4.1";
+          nodeMidSub.textContent = "AP + Phone Time Sync";
+          telRoute.textContent = "Direct SoftAP (Offline Ready)";
+          telClock.textContent = "Phone-Synced Epoch -> NTP Upgrade";
+          telSecurity.textContent = "In-Code OTP • Local-Only Serial";
+          telWdt.textContent = "8s HW WDT + Clean WiFi Reconnect";
+        }
+      }
+
+      localBtn.addEventListener("click", () => setRouteMode("local"));
+      cloudBtn.addEventListener("click", () => setRouteMode("cloud"));
+
+      // 3. Direct iPhone Web App Install Prompt / Safari Instructions
+      let deferredInstallPrompt = null;
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+      });
+
+      const pwaBtn = document.getElementById("pwaInstallBtn");
+      pwaBtn.addEventListener("click", async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          return;
+        }
+        const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+        if (isIOS) {
+          showToast("On iPhone Safari: tap the Share icon at the bottom, then choose 'Add to Home Screen'. Zero PC tools needed.");
+        } else {
+          showToast("Open this page in iPhone Safari -> Share -> Add to Home Screen, or tap Download for iPhone (.ipa) / Download for Android (.apk).");
+        }
+      });
+
+      // 4. Signed itms-services:// OTA Manifest Link (uses dynamic Vercel origin)
+      const iosOtaLink = document.getElementById("iosOtaLink");
+      const manifestUrl = window.location.origin + "/api/ios-manifest";
+      iosOtaLink.href = "itms-services://?action=download-manifest&url=" + encodeURIComponent(manifestUrl);
+      iosOtaLink.addEventListener("click", (e) => {
+        const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+        if (!isIOS) {
+          e.preventDefault();
+          showToast("Signed iOS OTA link targets iPhone Safari. Requires an Apple Developer certificate (.p12) signature on the .ipa.");
+        }
+      });
+
+      // 5. Register Service Worker for zero-tool iOS/Android Home Screen Web App
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      }
+    })();
+  </script>
+</body>
+</html>
