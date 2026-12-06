@@ -1423,12 +1423,17 @@
             </div>
             <div class="ota-file-row" style="margin-top: 12px;">
               <button type="button" id="btnAdminChooseOtaFile" class="ota-file-trigger" onclick="App.triggerOtaFilePicker()">
-                <span>📂 Choose Firmware (.bin)</span>
+                <span>📂 Choose Full .bin</span>
                 <span class="ota-file-name" id="adminOtaSelectedFile">No file selected</span>
               </button>
-              <button type="button" class="glass-button btn-primary" id="btnAdminUploadOta" onclick="App.uploadOtaFirmware()">
-                <span>🚀 Upload &amp; Flash OTA</span>
+              <button type="button" class="glass-button btn-primary" id="btnAdminUploadOta" onclick="App.otaUploadFullDirectAp()">
+                <span>1️⃣ Direct Full .bin (AP)</span>
               </button>
+            </div>
+            <div class="ota-4btn-grid" style="margin-top: 8px;">
+              <button type="button" class="glass-button btn-secondary" onclick="App.otaSelectAndUpload16Parts()">2️⃣ Upload 16 Local Parts (AP)</button>
+              <button type="button" class="glass-button btn-accent" onclick="App.autoChunkedOtaFromServer()">3️⃣ Auto GitHub 16 URLs</button>
+              <button type="button" class="glass-button btn-danger" onclick="App.rollbackOtaFirmware()">4️⃣ Rollback Firmware</button>
             </div>
             <div id="adminOtaStatusText" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 8px;">
               Choose your compiled <code>.bin</code> firmware file above, then tap Upload &amp; Flash OTA on Local AP/Wi-Fi.
@@ -1690,17 +1695,24 @@
               </div>
               <div class="ota-file-row">
                 <input type="file" id="otaBinFile" accept=".bin,application/octet-stream,*/*" onchange="App.onOtaFileSelected(this)" style="position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; pointer-events:none;">
+                <input type="file" id="otaPartsFiles" multiple accept=".bin,application/octet-stream,*/*" onchange="App.onOtaPartsSelected(this)" style="position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; pointer-events:none;">
                 <button type="button" id="btnChooseOtaFile" class="ota-file-trigger" onclick="App.triggerOtaFilePicker()">
                   <span>📂 Choose Firmware (.bin)</span>
                   <span class="ota-file-name" id="otaSelectedFile">No file selected</span>
                 </button>
-                <button type="button" class="glass-button btn-primary" id="btnUploadOta" onclick="App.uploadOtaFirmware()">
-                  <span>🚀 Upload &amp; Flash OTA (16 Parts)</span>
-                </button>
               </div>
-              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
-                <button type="button" class="glass-button btn-secondary" id="btnAutoChunkedOta" onclick="App.autoChunkedOtaFromServer()">
-                  <span>☁️ Auto-Update 16 Parts (GitHub / Vercel)</span>
+              <div class="ota-4btn-grid">
+                <button type="button" class="glass-button btn-primary" id="btnUploadOta" onclick="App.otaUploadFullDirectAp()">
+                  <span>1️⃣ Direct Full .bin (Local AP)</span>
+                </button>
+                <button type="button" class="glass-button btn-secondary" id="btnOtaLocal16Parts" onclick="App.otaSelectAndUpload16Parts()">
+                  <span>2️⃣ Select &amp; Upload 16 Parts (AP)</span>
+                </button>
+                <button type="button" class="glass-button btn-accent" id="btnAutoChunkedOta" onclick="App.autoChunkedOtaFromServer()">
+                  <span>3️⃣ Auto GitHub 16-URL Update</span>
+                </button>
+                <button type="button" class="glass-button btn-danger" id="btnOtaRollback" onclick="App.rollbackOtaFirmware()">
+                  <span>4️⃣ Rollback Firmware</span>
                 </button>
               </div>
               <div id="otaChunkProgressWrap" class="ota-progress-wrap" style="display:none; margin-top: 10px;">
@@ -1709,8 +1721,9 @@
                 </div>
                 <div id="otaChunkProgressLabel" style="font-size:0.74rem; color:#22d3ee; margin-top:4px; font-family:var(--font-mono);">Part 0 / 16 • Waiting...</div>
               </div>
+              <div id="otaAckBanner" class="ota-ack-banner" style="display:none; margin-top: 10px;"></div>
               <div id="otaStatusText" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 8px;">
-                Select compiled firmware <code>.bin</code> while connected on Local AP/Wi-Fi.
+                Choose a firmware action above while connected on Local AP/Wi-Fi.
               </div>
               <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
                 <button type="button" class="glass-button btn-secondary" onclick="App.testOtaBeeps(true)">🔊 Test OTA OK (3 Beeps)</button>

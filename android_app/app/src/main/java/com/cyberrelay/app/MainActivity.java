@@ -195,15 +195,22 @@ public class MainActivity extends Activity {
                     }
                 }
 
+                boolean allowMultiple = (fileChooserParams != null &&
+                        fileChooserParams.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
                 Intent pickIntent = new Intent(Intent.ACTION_GET_CONTENT);
                 pickIntent.addCategory(Intent.CATEGORY_OPENABLE);
+                if (allowMultiple && Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR2) {
+                    pickIntent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                }
                 // Android OEM file pickers often hide .bin files under strict MIME filters, so use */* for firmware
                 pickIntent.setType(imagesOnly ? "image/*" : "*/*");
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT && !imagesOnly) {
                     pickIntent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/octet-stream", "*/*"});
                 }
                 Intent chooserIntent = Intent.createChooser(
-                        pickIntent, imagesOnly ? "Select QR / Image File" : "Select ESP8266 Firmware (.bin)"
+                        pickIntent,
+                        imagesOnly ? "Select QR / Image File"
+                                : (allowMultiple ? "Select All 16 Firmware Parts (.bin)" : "Select ESP8266 Firmware (.bin)")
                 );
                 try {
                     startActivityForResult(chooserIntent, FILE_CHOOSER_REQ_CODE);

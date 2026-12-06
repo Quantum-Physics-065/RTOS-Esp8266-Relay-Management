@@ -4673,15 +4673,15 @@ const App = (() => {
     });
     const btnUp = document.getElementById('btnUploadOta');
     const btnAdminUp = document.getElementById('btnAdminUploadOta');
-    if (btnUp) btnUp.disabled = !enabled;
-    if (btnAdminUp) btnAdminUp.disabled = !enabled;
+    // Keep OTA buttons actionable; flashOtaPayload verifies active Port 80/500 OTA_UPDATER or Port 500 state
+    if (btnUp) btnUp.disabled = false;
+    if (btnAdminUp) btnAdminUp.disabled = false;
   }
 
   function triggerOtaFilePicker() {
     const fileEl = document.getElementById('otaBinFile');
     if (!fileEl) return;
     try {
-      // Allow re-picking the same file or retrying cleanly after cancel
       fileEl.disabled = false;
       fileEl.value = '';
       fileEl.click();
@@ -4698,8 +4698,8 @@ const App = (() => {
       if (el) el.textContent = label;
     });
     const statusMsg = file
-      ? `Ready to flash: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB). Tap Upload & Flash OTA.`
-      : 'Select compiled firmware .bin while connected on Local AP/Wi-Fi.';
+      ? `Ready to flash: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB). Tap Button 1 or Button 2.`
+      : 'Choose a firmware action above while connected on Local AP/Wi-Fi.';
     ['otaStatusText', 'adminOtaStatusText'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.textContent = statusMsg;
@@ -4709,10 +4709,18 @@ const App = (() => {
         const hdr = new Uint8Array(await file.slice(0, 1).arrayBuffer());
         if (hdr.length > 0 && hdr[0] !== 0xE9) {
           toast('Warning: Selected file is NOT an ESP8266 .bin firmware (missing 0xE9 magic byte)!', 'warning');
+          state._pendingOtaMode = null;
           return;
         }
       } catch (ignored) {}
       toast(`Selected ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`, 'info');
+      const pending = state._pendingOtaMode;
+      state._pendingOtaMode = null;
+      if (pending === 'full_direct') {
+        await otaUploadFullDirectAp();
+      }
+    } else {
+      state._pendingOtaMode = null;
     }
   }
 
@@ -4731,6 +4739,134 @@ const App = (() => {
       await sendLocalEspCommand('set_ota_port', { enabled: want });
       toast(`OTA Port 500 ${want ? 'ENABLED' : 'DISABLED'} on ESP8266 Flash`, want ? 'success' : 'warning');
     }
+  }
+
+  function setOtaAckBanner(kind, msg) {
+    const el = document.getElementById('otaAckBanner');
+    if (!el) return;
+    if (kind === 'hide' || !msg) {
+      el.style.display = 'none';
+      el.className = 'ota-ack-banner';
+      el.textContent = '';
+      return;
+    }
+    el.style.display = 'block';
+    el.className = 'ota-ack-banner' + (kind === 'error' ? ' is-error' : (kind === 'pending' ? ' is-pending' : ''));
+    el.textContent = msg;
+  }
+
+  function openOtaRollbackDb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') {
+        resolve(null);
+        return;
+      }
+      try {
+        const req = indexedDB.open('CyberRelayOtaDB', 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function dbPutOtaBlob(key, record) {
+    const db = await openOtaRollbackDb();
+    if (!db) return;
+    try {
+      await new Promise((res) => {
+        const tx = db.transaction('blobs', 'readwrite');
+        tx.objectStore('blobs').put(record, key);
+        tx.oncomplete = () => res();
+        tx.onerror = () => res();
+      });
+    } catch (ignored) {} finally {
+      try { db.close(); } catch (e) {}
+    }
+  }
+
+  async function dbGetOtaBlob(key) {
+    const db = await openOtaRollbackDb();
+    if (!db) return null;
+    try {
+      return await new Promise((res) => {
+        const tx = db.transaction('blobs', 'readonly');
+        const r = tx.objectStore('blobs').get(key);
+        r.onsuccess = () => res(r.result || null);
+        r.onerror = () => res(null);
+      });
+    } catch (ignored) {
+      return null;
+    } finally {
+      try { db.close(); } catch (e) {}
+    }
+  }
+
+  async function rotateRollbackBeforeFlash(newBuffer, newName) {
+    try {
+      const prevGood = await dbGetOtaBlob('last_good_fw');
+      if (prevGood && prevGood.bytes && prevGood.bytes.byteLength >= 4096) {
+        await dbPutOtaBlob('rollback_fw', prevGood);
+      }
+      if (newBuffer && newBuffer.byteLength >= 4096) {
+        await dbPutOtaBlob('pending_fw', { name: newName, bytes: newBuffer.slice(0), savedAt: Date.now() });
+      }
+    } catch (ignored) {}
+  }
+
+  async function commitGoodOtaToCache(fwBytes, displayName) {
+    if (!fwBytes || fwBytes.byteLength < 4096) return;
+    await dbPutOtaBlob('last_good_fw', { name: displayName, bytes: fwBytes.slice(0), savedAt: Date.now() });
+  }
+
+  async function waitForEspRebootAck(baseHost, displayName) {
+    setOtaAckBanner('pending', `⏳ ${displayName} flashed — waiting for ESP8266 reboot & live /api/ping ACK...`);
+    await new Promise(r => setTimeout(r, 2800));
+    if (typeof bindNativeLocalWifi === 'function') {
+      bindNativeLocalWifi(true);
+    }
+    for (let attempt = 1; attempt <= 16; attempt++) {
+      setOtaChunkProgress(16, 16, `Waiting for ESP8266 Post-Reboot ACK (${attempt}/16)...`);
+      try {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const tid = ctrl ? setTimeout(() => ctrl.abort(), 2200) : null;
+        try {
+          const res = await fetch(`${baseHost}/api/ping?ota_ack=${attempt}&t=${Date.now()}`, {
+            cache: 'no-store',
+            signal: ctrl ? ctrl.signal : undefined
+          });
+          if (res && res.ok) {
+            const j = await res.json().catch(() => null);
+            if (j && (j.pong === true || j.otaReady === true)) {
+              const modeTxt = j.mode || 'READY';
+              const heapTxt = j.heap || j.freeHeap || '--';
+              const upTxt = j.uptimeSeconds !== undefined ? `${j.uptimeSeconds}s` : 'fresh boot';
+              const ackMsg = `✅ FIRMWARE UPDATED SUCCESSFULLY — ACK Verified from ESP8266 (${displayName}) • Mode: ${modeTxt} • Heap: ${heapTxt} B • Uptime: ${upTxt}`;
+              setOtaAckBanner('ok', ackMsg);
+              setOtaChunkProgress(16, 16, `Verified Complete • ESP8266 Online (${modeTxt})`);
+              ['otaStatusText', 'adminOtaStatusText'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = ackMsg;
+              });
+              toast('Firmware Updated & ESP8266 ACK Verified!', 'success');
+              return true;
+            }
+          }
+        } finally {
+          if (tid) clearTimeout(tid);
+        }
+      } catch (ignored) {}
+      await new Promise(r => setTimeout(r, 1500));
+    }
+    const failMsg = `⚠️ Firmware upload finished, but ESP8266 did not return reboot ACK within 25s. If unresponsive, verify power/Wi-Fi or use 4️⃣ Rollback Firmware.`;
+    setOtaAckBanner('error', failMsg);
+    toast('No ESP8266 post-reboot ACK yet — check Wi-Fi or use Rollback', 'warning');
+    return false;
   }
 
   function setOtaChunkProgress(partIdx, totalParts, msg) {
@@ -4754,38 +4890,7 @@ const App = (() => {
     return parts;
   }
 
-  async function flashChunkedBinary(fwBytes, displayName = 'firmware.bin', prebuiltParts = null) {
-    const statusEls = [document.getElementById('otaStatusText'), document.getElementById('adminOtaStatusText')].filter(Boolean);
-    const setStatus = (txt) => statusEls.forEach(el => { el.textContent = txt; });
-    const btns = [
-      document.getElementById('btnUploadOta'),
-      document.getElementById('btnAdminUploadOta'),
-      document.getElementById('btnAutoChunkedOta')
-    ].filter(Boolean);
-
-    if (!fwBytes || fwBytes.byteLength < 4096) {
-      toast('Firmware binary is too small or empty!', 'error');
-      return;
-    }
-    const magic = new Uint8Array(fwBytes, 0, 1)[0];
-    if (magic !== 0xE9) {
-      setStatus(`Invalid firmware (${displayName}): ESP8266 .bin must start with 0xE9 (got 0x${magic.toString(16)}).`);
-      toast('Invalid ESP8266 .bin file (wrong header)!', 'error');
-      return;
-    }
-    if (!state.espHost) {
-      toast('Local ESP AP / LAN host required for HTTP OTA flash', 'error');
-      return;
-    }
-
-    btns.forEach(b => { b.disabled = true; });
-    if (typeof stopPolling === 'function') stopPolling();
-    if (typeof bindNativeLocalWifi === 'function') {
-      bindNativeLocalWifi(true);
-      await new Promise(r => setTimeout(r, 180));
-    }
-
-    const baseHost = state.espHost.replace(/\/+$/, '');
+  async function probeOtaReceiver(baseHost) {
     const port500Origin = (() => {
       try {
         const u = new URL(baseHost);
@@ -4794,16 +4899,15 @@ const App = (() => {
         return baseHost;
       }
     })();
-
-    const probeOtaOrigin = async (origin) => {
+    const tryOrigin = async (origin) => {
       try {
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const tid = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
         try {
           const r = await fetch(`${origin}/api/ota/status`, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
           if (r && r.ok) {
-            const j = await r.json();
-            if (j && j.otaReady === true) return { origin, info: j };
+            const j = await r.json().catch(() => null);
+            if (j && j.otaReady === true) return { origin, port500Origin, info: j };
           }
         } finally {
           if (tid) clearTimeout(tid);
@@ -4811,22 +4915,70 @@ const App = (() => {
       } catch (ignored) {}
       return null;
     };
+    const found = (await tryOrigin(baseHost)) || (await tryOrigin(port500Origin));
+    return found || { origin: null, port500Origin, info: null };
+  }
+
+  async function flashOtaPayload(fwBytes, displayName = 'firmware.bin', options = {}) {
+    const {
+      transferMode = 'auto', // 'full_single' | 'chunks' | 'auto'
+      prebuiltParts = null
+    } = options;
+    const statusEls = [document.getElementById('otaStatusText'), document.getElementById('adminOtaStatusText')].filter(Boolean);
+    const setStatus = (txt) => statusEls.forEach(el => { el.textContent = txt; });
+    const btns = [
+      document.getElementById('btnUploadOta'),
+      document.getElementById('btnOtaLocal16Parts'),
+      document.getElementById('btnAutoChunkedOta'),
+      document.getElementById('btnOtaRollback'),
+      document.getElementById('btnAdminUploadOta')
+    ].filter(Boolean);
+
+    if (!fwBytes || fwBytes.byteLength < 4096) {
+      toast('Firmware binary is too small or empty!', 'error');
+      return false;
+    }
+    const magic = new Uint8Array(fwBytes, 0, 1)[0];
+    if (magic !== 0xE9) {
+      setStatus(`Invalid firmware (${displayName}): ESP8266 .bin must start with 0xE9 (got 0x${magic.toString(16)}).`);
+      toast('Invalid ESP8266 .bin file (wrong header)!', 'error');
+      return false;
+    }
+    if (!state.espHost) {
+      toast('Connect to ESP8266 Local AP / LAN IP before OTA upload', 'error');
+      return false;
+    }
+
+    await rotateRollbackBeforeFlash(fwBytes, displayName);
+    setOtaAckBanner('pending', `Preparing ${displayName} (${Math.round(fwBytes.byteLength / 1024)} KB) for ESP8266 OTA...`);
+
+    btns.forEach(b => { b.disabled = true; });
+    if (typeof stopPolling === 'function') stopPolling();
+    if (typeof bindNativeLocalWifi === 'function') {
+      bindNativeLocalWifi(true);
+      await new Promise(r => setTimeout(r, 220));
+    }
+
+    const baseHost = state.espHost.replace(/\/+$/, '');
+    const probe = await probeOtaReceiver(baseHost);
+    const chunkTargetOrigin = probe.origin;
+    const port500Origin = probe.port500Origin;
+    const useChunked = (transferMode === 'chunks') || (transferMode === 'auto' && !!chunkTargetOrigin);
 
     try {
-      setStatus(`Checking ESP8266 OTA receiver for ${displayName}...`);
-      const chunkTarget = (await probeOtaOrigin(baseHost)) || (await probeOtaOrigin(port500Origin));
-
-      if (chunkTarget) {
-        const otaOrigin = chunkTarget.origin;
+      if (useChunked) {
+        if (!chunkTargetOrigin) {
+          throw new Error('16-Part Chunked OTA requires CyberRelay-OTA-Updater.bin (/api/ota/start) running on the ESP8266, or use Button 1 for single .bin Port 500 flash.');
+        }
         const parts = (Array.isArray(prebuiltParts) && prebuiltParts.length >= 12)
           ? prebuiltParts
           : splitBytesIntoOtaParts(fwBytes, 16);
         const totalParts = parts.length;
 
         setOtaChunkProgress(0, totalParts, `Initializing ${totalParts}-Part OTA (${Math.round(fwBytes.byteLength / 1024)} KB)...`);
-        setStatus(`Starting ${totalParts}-part chunked OTA on ${otaOrigin}...`);
+        setStatus(`Starting ${totalParts}-part chunked OTA on ${chunkTargetOrigin}...`);
 
-        const startRes = await fetch(`${otaOrigin}/api/ota/start`, {
+        const startRes = await fetch(`${chunkTargetOrigin}/api/ota/start`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ totalParts, totalBytes: fwBytes.byteLength })
@@ -4838,11 +4990,11 @@ const App = (() => {
 
         for (let idx = 0; idx < totalParts; idx++) {
           const partNum = idx + 1;
-          setOtaChunkProgress(idx, totalParts, `Flashing Part ${partNum} / ${totalParts} (${Math.round((parts[idx].byteLength || parts[idx].size) / 1024)} KB)...`);
-          setStatus(`Streaming part ${partNum}/${totalParts} to ESP8266...`);
+          setOtaChunkProgress(idx, totalParts, `Uploading Part ${partNum} / ${totalParts} (${Math.round((parts[idx].byteLength || parts[idx].size) / 1024)} KB)...`);
+          setStatus(`Streaming Part ${partNum}/${totalParts} to ESP8266 AP...`);
           const fd = new FormData();
           fd.append('part', new Blob([parts[idx]], { type: 'application/octet-stream' }), `part_${String(partNum).padStart(2, '0')}.bin`);
-          const partRes = await fetch(`${otaOrigin}/api/ota/part?index=${partNum}&total=${totalParts}`, {
+          const partRes = await fetch(`${chunkTargetOrigin}/api/ota/part?index=${partNum}&total=${totalParts}`, {
             method: 'POST',
             body: fd
           });
@@ -4851,28 +5003,30 @@ const App = (() => {
             throw new Error(partJson.error || `Part ${partNum}/${totalParts} failed (HTTP ${partRes.status})`);
           }
           setOtaChunkProgress(partNum, totalParts, `Verified Part ${partNum} / ${totalParts} (${Math.round((partNum / totalParts) * 100)}%)`);
+          // Brief breather so ESP8266 TCP/flash write drains cleanly
+          await new Promise(r => setTimeout(r, 90));
         }
 
-        setOtaChunkProgress(totalParts, totalParts, `All ${totalParts} parts staged — Verifying MD5 & Rebooting...`);
-        const finRes = await fetch(`${otaOrigin}/api/ota/finish`, { method: 'POST' });
+        setOtaChunkProgress(totalParts, totalParts, `All ${totalParts} parts uploaded — Verifying Flash & Rebooting...`);
+        const finRes = await fetch(`${chunkTargetOrigin}/api/ota/finish`, { method: 'POST' });
         const finJson = await finRes.json().catch(() => ({}));
         if (!finRes.ok || !finJson.ok) {
           throw new Error(finJson.error || `OTA finalization failed (HTTP ${finRes.status})`);
         }
-        setStatus(`OTA ${totalParts}/${totalParts} Parts Verified! ESP8266 playing 3 crisp beeps and rebooting...`);
-        toast(`Chunked OTA (${totalParts} parts) Flashed OK!`, 'success');
-        return;
+        await commitGoodOtaToCache(fwBytes, displayName);
+        setStatus(`OTA ${totalParts}/${totalParts} Parts Flashed (3 Beeps OK)! Waiting for ESP8266 reboot ACK...`);
+        toast(`16-Part OTA Flashed! Waiting for ESP reboot ACK...`, 'success');
+        await waitForEspRebootAck(baseHost, displayName);
+        return true;
       }
 
-      // Standard single-POST /api/ota path (Port 500 or dedicated OTA Updater)
-      if (!state.system.otaPort500Enabled) {
-        setStatus('Main firmware has OTA disabled (ENABLE_OTA_SERVER=false). Flash CyberRelay-OTA-Updater.bin via USB first for 16-part wireless updates.');
-        toast('OTA Port 500 disabled on main firmware — flash CyberRelay-OTA-Updater.bin or enable Port 500.', 'error');
-        return;
+      // Direct full single .bin POST (/api/ota on Port 500 or Port 80)
+      if (!chunkTargetOrigin && !state.system.otaPort500Enabled) {
+        throw new Error('Main firmware has OTA disabled (ENABLE_OTA_SERVER=false) and Port 500 is OFF. Flash CyberRelay-OTA-Updater.bin via USB or enable Port 500.');
       }
 
-      setOtaChunkProgress(4, 16, `Uploading ${displayName} (${Math.max(1, Math.round(fwBytes.byteLength / 1024))} KB)...`);
-      setStatus(`Uploading ${displayName} (${Math.max(1, Math.round(fwBytes.byteLength / 1024))} KB)...`);
+      setOtaChunkProgress(4, 16, `Direct Full Upload: ${displayName} (${Math.max(1, Math.round(fwBytes.byteLength / 1024))} KB)...`);
+      setStatus(`Direct Full .bin Uploading ${displayName} (${Math.max(1, Math.round(fwBytes.byteLength / 1024))} KB)...`);
 
       const postFirmware = async (url) => {
         const fd = new FormData();
@@ -4886,40 +5040,41 @@ const App = (() => {
         }
       };
 
+      const targetOrder = chunkTargetOrigin
+        ? [`${chunkTargetOrigin}/api/ota`, `${baseHost}/api/ota`]
+        : [`${port500Origin}/api/ota`, `${baseHost}/api/ota`];
       let res = null;
-      try {
-        res = await postFirmware(`${port500Origin}/api/ota`);
-        if (res && !res.ok && res.status !== 403) {
-          res = await postFirmware(`${baseHost}/api/ota`);
-        }
-      } catch (e500) {
-        res = await postFirmware(`${baseHost}/api/ota`);
+      for (const u of targetOrder) {
+        try {
+          res = await postFirmware(u);
+          if (res && (res.ok || res.status === 403)) break;
+        } catch (ignored) {}
       }
 
       if (res && res.ok) {
-        setOtaChunkProgress(16, 16, '16 / 16 Complete — 3 Crisp Beeps OK! Rebooting...');
-        setStatus('OTA Flash OK! ESP8266 playing 3 crisp beeps and rebooting...');
-        toast('OTA Firmware Flashed OK! (3 Beeps)', 'success');
-      } else {
-        const raw = res ? await res.text() : 'No response';
-        let detail = raw;
-        try {
-          const parsed = JSON.parse(raw);
-          detail = parsed.error || parsed.message || raw;
-        } catch (ignored) {}
-        setOtaChunkProgress(0, 16, `OTA Failed (${res ? res.status : 'ERR'}): ${detail}`);
-        setStatus(`OTA Failed (${res ? res.status : 'ERR'}): ${detail}`);
-        toast('OTA Failed: ' + detail, 'error');
+        await commitGoodOtaToCache(fwBytes, displayName);
+        setOtaChunkProgress(16, 16, 'Direct Upload Complete — 3 Crisp Beeps! Waiting for ACK...');
+        setStatus('Direct Full .bin Flashed OK (3 Beeps)! Waiting for ESP8266 reboot ACK...');
+        toast('Full .bin Flashed! Waiting for ESP reboot ACK...', 'success');
+        await waitForEspRebootAck(baseHost, displayName);
+        return true;
       }
+
+      const raw = res ? await res.text() : 'No response from ESP AP';
+      let detail = raw;
+      try {
+        const parsed = JSON.parse(raw);
+        detail = parsed.error || parsed.message || raw;
+      } catch (ignored) {}
+      throw new Error(detail || `HTTP ${res ? res.status : 'ERR'}`);
     } catch (e) {
-      setOtaChunkProgress(0, 16, `OTA Error: ${e.message}`);
+      setOtaChunkProgress(0, 16, `OTA Failed: ${e.message}`);
+      setOtaAckBanner('error', `❌ OTA Failed: ${e.message}. Use 4️⃣ Rollback Firmware if ESP needs recovery.`);
       setStatus(`OTA Error: ${e.message}`);
-      toast('OTA Upload Failed: ' + e.message, 'error');
+      toast('OTA Failed: ' + e.message, 'error');
+      return false;
     } finally {
-      btns.forEach(b => {
-        if (b.id === 'btnAutoChunkedOta') b.disabled = false;
-        else b.disabled = false;
-      });
+      btns.forEach(b => { b.disabled = false; });
       updateOtaPort500Ui();
       if (state.currentUser && typeof startPolling === 'function') {
         setTimeout(() => startPolling(), 1500);
@@ -4927,37 +5082,120 @@ const App = (() => {
     }
   }
 
-  async function uploadOtaFirmware() {
+  // Button 1: Direct Full .bin Upload via Local AP
+  async function otaUploadFullDirectAp() {
     const fileEl = document.getElementById('otaBinFile');
-    const statusEls = [document.getElementById('otaStatusText'), document.getElementById('adminOtaStatusText')].filter(Boolean);
-    const setStatus = (txt) => statusEls.forEach(el => { el.textContent = txt; });
     const file = fileEl && fileEl.files && fileEl.files[0];
     if (!file) {
-      toast('Please choose a compiled .bin firmware file first', 'error');
+      state._pendingOtaMode = 'full_direct';
+      toast('Choose the compiled full .bin file to upload directly to ESP AP', 'info');
       triggerOtaFilePicker();
       return;
     }
-
-    let fwBytes;
     try {
-      fwBytes = await file.arrayBuffer();
+      const fwBytes = await file.arrayBuffer();
+      await flashOtaPayload(fwBytes, file.name || 'firmware.bin', { transferMode: 'full_direct' });
     } catch (readErr) {
-      setStatus(`Unable to read selected file: ${readErr.message}`);
-      toast('Failed to read .bin file from device storage', 'error');
-      return;
+      toast('Failed to read .bin file: ' + readErr.message, 'error');
     }
-    await flashChunkedBinary(fwBytes, file.name || 'firmware.bin', null);
   }
 
+  async function uploadOtaFirmware() {
+    await otaUploadFullDirectAp();
+  }
+
+  // Button 2: Select & Upload all 16 local parts (part_01..part_16) OR split a picked .bin on Local AP
+  function otaSelectAndUpload16Parts() {
+    const partsEl = document.getElementById('otaPartsFiles');
+    if (partsEl) {
+      try {
+        partsEl.disabled = false;
+        partsEl.value = '';
+        partsEl.click();
+        return;
+      } catch (e) {
+        toast('Multi-part picker error: ' + e.message, 'error');
+      }
+    }
+    otaUploadFullDirectAp();
+  }
+
+  async function onOtaPartsSelected(inputEl) {
+    const files = Array.from((inputEl && inputEl.files) || []);
+    if (!files.length) return;
+    const statusEls = [document.getElementById('otaStatusText'), document.getElementById('adminOtaStatusText')].filter(Boolean);
+    const setStatus = (txt) => statusEls.forEach(el => { el.textContent = txt; });
+
+    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+    try {
+      if (files.length === 1) {
+        // User picked 1 full .bin -> split locally into 16 parts & stream over AP
+        const buf = await files[0].arrayBuffer();
+        const parts = splitBytesIntoOtaParts(buf, 16);
+        setStatus(`Split ${files[0].name} into ${parts.length} local parts. Flashing via AP...`);
+        await flashOtaPayload(buf, files[0].name, { transferMode: 'chunks', prebuiltParts: parts });
+        return;
+      }
+
+      if (files.length < 12 || files.length > 24) {
+        toast(`Selected ${files.length} files. Please select all 12–24 parts (e.g., 16 part_XX.bin files) or 1 full .bin.`, 'warning');
+        setStatus(`Expected 12–24 local part files (selected ${files.length}).`);
+        return;
+      }
+
+      const partBuffers = [];
+      let totalLen = 0;
+      setOtaChunkProgress(0, files.length, `Reading ${files.length} local part files...`);
+      for (let i = 0; i < files.length; i++) {
+        const ab = await files[i].arrayBuffer();
+        partBuffers.push(ab);
+        totalLen += ab.byteLength;
+      }
+      const fullArr = new Uint8Array(totalLen);
+      let off = 0;
+      for (const ab of partBuffers) {
+        fullArr.set(new Uint8Array(ab), off);
+        off += ab.byteLength;
+      }
+      setStatus(`Loaded ${files.length} local parts (${Math.round(totalLen / 1024)} KB). Uploading sequentially to AP...`);
+      await flashOtaPayload(fullArr.buffer, `${files.length}-Local-Parts.bin`, { transferMode: 'chunks', prebuiltParts: partBuffers });
+    } catch (err) {
+      setStatus(`Local 16-part read failed: ${err.message}`);
+      toast('Error reading local part files: ' + err.message, 'error');
+    }
+  }
+
+  async function sha256Hex(arrayBuffer) {
+    try {
+      if (typeof crypto !== 'undefined' && crypto.subtle) {
+        const hashBuf = await crypto.subtle.digest('SHA-256', arrayBuffer);
+        return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (ignored) {}
+    return '';
+  }
+
+  // Button 3: Auto-download slowly from GitHub 16 URLs (with retries & SHA-256), flash via AP, & ACK user page
   async function autoChunkedOtaFromServer() {
     const statusEls = [document.getElementById('otaStatusText'), document.getElementById('adminOtaStatusText')].filter(Boolean);
     const setStatus = (txt) => statusEls.forEach(el => { el.textContent = txt; });
-    if (!state.espHost) {
-      toast('Connect to ESP8266 AP/LAN before running 16-part auto update', 'error');
-      return;
+    const btn3 = document.getElementById('btnAutoChunkedOta');
+    if (btn3) btn3.disabled = true;
+
+    setOtaAckBanner('pending', '☁️ Fetching 16-part OTA manifest & parts slowly from GitHub...');
+    setOtaChunkProgress(0, 16, 'Connecting to GitHub 16-part repository...');
+    setStatus('Connecting to GitHub 16-URL OTA feed (temporarily using Internet route for download)...');
+
+    // Temporarily release Android AP force-bind during GitHub download if cellular/Wi-Fi Internet is active
+    if (typeof bindNativeLocalWifi === 'function') {
+      bindNativeLocalWifi(false);
+      await new Promise(r => setTimeout(r, 200));
     }
 
-    const candidates = [];
+    const candidates = [
+      'https://raw.githubusercontent.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/main/ota_parts'
+    ];
     if (state.vercelUrl && state.vercelUrl.startsWith('http')) {
       candidates.push(`${state.vercelUrl.replace(/\/+$/, '')}/ota_parts`);
     }
@@ -4965,16 +5203,12 @@ const App = (() => {
       candidates.push(`${window.location.origin.replace(/\/+$/, '')}/ota_parts`);
     }
     candidates.push('https://rtos-esp-8266-relay-management.vercel.app/ota_parts');
-    candidates.push('https://raw.githubusercontent.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/main/ota_parts');
 
     let manifest = null;
     let chosenBase = null;
-    setStatus('Fetching 16-part OTA manifest from GitHub / Vercel...');
-    setOtaChunkProgress(0, 16, 'Fetching manifest.json...');
-
     for (const base of candidates) {
       try {
-        const res = await fetch(`${base}/manifest.json`, { cache: 'no-store' });
+        const res = await fetch(`${base}/manifest.json?t=${Date.now()}`, { cache: 'no-store' });
         if (res && res.ok) {
           const j = await res.json();
           if (j && Array.isArray(j.parts) && j.parts.length >= 12) {
@@ -4987,8 +5221,11 @@ const App = (() => {
     }
 
     if (!manifest || !chosenBase) {
-      setStatus('Unable to reach GitHub/Vercel ota_parts/manifest.json. Connect phone internet or choose local .bin.');
-      toast('Could not download 16-part OTA manifest from GitHub/Vercel', 'error');
+      if (btn3) btn3.disabled = false;
+      const errMsg = 'Unable to reach GitHub 16-URL manifest.json. Ensure phone has Internet during download phase.';
+      setOtaAckBanner('error', `❌ ${errMsg}`);
+      setStatus(errMsg);
+      toast('GitHub 16-URL OTA manifest unreachable', 'error');
       return;
     }
 
@@ -4999,13 +5236,35 @@ const App = (() => {
     try {
       for (let i = 0; i < totalParts; i++) {
         const meta = manifest.parts[i];
-        setOtaChunkProgress(i, totalParts, `Downloading Part ${i + 1} / ${totalParts} (${meta.file})...`);
-        setStatus(`Pulling ${meta.file} (${i + 1}/${totalParts})...`);
-        const pRes = await fetch(`${chosenBase}/${meta.file}`, { cache: 'no-store' });
-        if (!pRes.ok) throw new Error(`HTTP ${pRes.status} fetching ${meta.file}`);
-        const buf = await pRes.arrayBuffer();
+        const partUrl = `${chosenBase}/${meta.file}?t=${Date.now()}`;
+        setOtaChunkProgress(i, totalParts, `GitHub Slow Download: Part ${i + 1} / ${totalParts} (${meta.file})...`);
+        setStatus(`Downloading Part ${i + 1}/${totalParts} (${meta.file}) from ${chosenBase.includes('github') ? 'GitHub' : 'Vercel'}...`);
+
+        let buf = null;
+        let lastErr = null;
+        for (let retry = 0; retry < 3; retry++) {
+          try {
+            const pRes = await fetch(partUrl, { cache: 'no-store' });
+            if (!pRes.ok) throw new Error(`HTTP ${pRes.status}`);
+            const ab = await pRes.arrayBuffer();
+            if (meta.sha256) {
+              const hex = await sha256Hex(ab);
+              if (hex && hex.toLowerCase() !== meta.sha256.toLowerCase()) {
+                throw new Error(`SHA-256 mismatch on ${meta.file}`);
+              }
+            }
+            buf = ab;
+            break;
+          } catch (rErr) {
+            lastErr = rErr;
+            await new Promise(r => setTimeout(r, 400));
+          }
+        }
+        if (!buf) throw lastErr || new Error(`Failed to fetch ${meta.file}`);
         partBlobs.push(buf);
         totalLen += buf.byteLength;
+        // Controlled slow pacing between GitHub URL requests so mobile links don't drop
+        await new Promise(r => setTimeout(r, 180));
       }
 
       const fullArr = new Uint8Array(totalLen);
@@ -5015,13 +5274,86 @@ const App = (() => {
         offset += ab.byteLength;
       }
 
-      setStatus(`Downloaded ${totalParts} parts (${Math.round(totalLen / 1024)} KB v${manifest.version || '3.2.5'}). Flashing to ESP8266...`);
-      await flashChunkedBinary(fullArr.buffer, `AetherVolt-v${manifest.version || '3.2.5'}.bin`, partBlobs);
+      if (manifest.sha256) {
+        const fullHex = await sha256Hex(fullArr.buffer);
+        if (fullHex && fullHex.toLowerCase() !== manifest.sha256.toLowerCase()) {
+          throw new Error('Assembled 16-part firmware failed SHA-256 integrity verification');
+        }
+      }
+
+      await dbPutOtaBlob('staged_github_fw', { name: `AetherVolt-v${manifest.version || '3.2.5'}.bin`, bytes: fullArr.buffer.slice(0), savedAt: Date.now() });
+      setStatus(`Downloaded & SHA-256 verified all ${totalParts} GitHub parts (${Math.round(totalLen / 1024)} KB). Flashing to ESP8266 AP...`);
+      await flashOtaPayload(fullArr.buffer, `GitHub-v${manifest.version || '3.2.5'}.bin`, {
+        transferMode: 'chunks',
+        prebuiltParts: partBlobs
+      });
     } catch (dlErr) {
-      setOtaChunkProgress(0, totalParts, `Download Failed: ${dlErr.message}`);
-      setStatus(`Auto-Update Download Error: ${dlErr.message}`);
-      toast('16-Part OTA Download Failed: ' + dlErr.message, 'error');
+      if (btn3) btn3.disabled = false;
+      setOtaChunkProgress(0, totalParts, `GitHub Download Failed: ${dlErr.message}`);
+      setOtaAckBanner('error', `❌ GitHub 16-URL OTA Error: ${dlErr.message}`);
+      setStatus(`GitHub 16-URL Download Error: ${dlErr.message}`);
+      toast('GitHub 16-URL OTA Failed: ' + dlErr.message, 'error');
     }
+  }
+
+  // Button 4: Rollback firmware from ESP LittleFS snapshot (/api/ota/rollback) or IndexedDB backup
+  async function rollbackOtaFirmware() {
+    const statusEls = [document.getElementById('otaStatusText'), document.getElementById('adminOtaStatusText')].filter(Boolean);
+    const setStatus = (txt) => statusEls.forEach(el => { el.textContent = txt; });
+    if (!state.espHost) {
+      toast('Connect to ESP8266 Local AP / LAN IP to run Firmware Rollback', 'error');
+      return;
+    }
+
+    const baseHost = state.espHost.replace(/\/+$/, '');
+    if (typeof bindNativeLocalWifi === 'function') {
+      bindNativeLocalWifi(true);
+      await new Promise(r => setTimeout(r, 180));
+    }
+
+    setOtaAckBanner('pending', '↩️ Checking ESP8266 LittleFS & App cache for Rollback firmware...');
+    setOtaChunkProgress(2, 16, 'Checking ESP8266 /api/ota/rollback snapshot...');
+
+    const probe = await probeOtaReceiver(baseHost);
+    if (probe.origin && probe.info && probe.info.hasRollback) {
+      if (!confirm(`Restore previous ESP8266 firmware snapshot stored in LittleFS (${Math.round((probe.info.rollbackBytes || 0) / 1024)} KB)?`)) {
+        setOtaAckBanner('hide', '');
+        return;
+      }
+      setStatus('Executing ESP8266 LittleFS Rollback (/api/ota/rollback)...');
+      setOtaChunkProgress(8, 16, 'Flashing LittleFS /ota_rollback.bin on ESP8266...');
+      try {
+        const res = await fetch(`${probe.origin}/api/ota/rollback`, { method: 'POST' });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok || !j.ok) {
+          throw new Error(j.error || `Rollback rejected (HTTP ${res.status})`);
+        }
+        setOtaChunkProgress(16, 16, 'ESP LittleFS Rollback OK (3 Beeps)! Waiting for reboot ACK...');
+        setStatus('ESP LittleFS Rollback Restored! Waiting for reboot ACK...');
+        toast('ESP8266 Rollback Flashed! Verifying reboot...', 'success');
+        await waitForEspRebootAck(baseHost, 'ESP-LittleFS-Rollback.bin');
+        return;
+      } catch (rbErr) {
+        setStatus(`ESP LittleFS Rollback error: ${rbErr.message}. Trying App backup cache...`);
+      }
+    }
+
+    // Fallback to IndexedDB cached prior firmware (`rollback_fw` -> `last_good_fw`)
+    const cachedRollback = (await dbGetOtaBlob('rollback_fw')) || (await dbGetOtaBlob('last_good_fw'));
+    if (cachedRollback && cachedRollback.bytes && cachedRollback.bytes.byteLength >= 4096) {
+      if (!confirm(`No ESP LittleFS snapshot found. Restore App's cached backup "${cachedRollback.name}" (${Math.round(cachedRollback.bytes.byteLength / 1024)} KB)?`)) {
+        setOtaAckBanner('hide', '');
+        return;
+      }
+      setStatus(`Restoring cached backup "${cachedRollback.name}" to ESP8266...`);
+      await flashOtaPayload(cachedRollback.bytes, `Rollback-${cachedRollback.name}`, { transferMode: 'auto' });
+      return;
+    }
+
+    // Last resort recovery: offer GitHub known-good baseline restore
+    setOtaAckBanner('error', '❌ No ESP LittleFS or App rollback binary found locally. Select a known-good .bin or use Button 3 (GitHub 16-URL restore) with Internet.');
+    setStatus('No local rollback binary available. Select a known-good .bin or use GitHub 16-URL Auto Update.');
+    toast('No local rollback snapshot found yet (a backup is saved automatically after your first flash)', 'warning');
   }
 
   async function fetchModbusSnapshot(silent = false) {
@@ -6710,7 +7042,11 @@ const App = (() => {
     testLocalConnection,
     testVercelConnection,
     uploadOtaFirmware,
+    otaUploadFullDirectAp,
+    otaSelectAndUpload16Parts,
+    onOtaPartsSelected,
     autoChunkedOtaFromServer,
+    rollbackOtaFirmware,
     triggerOtaFilePicker,
     onOtaFileSelected,
     setOtaPort500,

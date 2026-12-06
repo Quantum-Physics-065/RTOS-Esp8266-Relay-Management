@@ -5425,6 +5425,42 @@ body.theme-light .ota-file-trigger {
   transition: width 0.2s ease;
 }
 
+.ota-4btn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+@media (max-width: 560px) {
+  .ota-4btn-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ota-ack-banner {
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+}
+
+.ota-ack-banner.is-error {
+  border-color: rgba(239, 68, 68, 0.5);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+}
+
+.ota-ack-banner.is-pending {
+  border-color: rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.12);
+  color: #fde68a;
+}
+
 body.theme-light .compact-sched-box {
   background: #f1f5f9;
   border-color: rgba(14, 116, 144, 0.25);
