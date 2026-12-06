@@ -67,11 +67,39 @@ struct ScheduleTimeStore {
   uint32_t weeklyExtraMinutes;   // Accumulated extra time minutes this week (7h + 3h = 10h)
   char extraGrantedBy[20];
   char extraReason[32];
-  bool autoSchedEnabled;         // Daily/weekly timer start schedule
+  bool autoSchedEnabled;         // Daily/weekly timer start -> stop schedule
   int8_t autoSchedDay;           // -1=Daily, 0..6=Sun..Sat
-  uint8_t autoSchedHour;         // 0..23
-  uint8_t autoSchedMin;          // 0..59
+  uint8_t autoSchedHour;         // Start hour 0..23
+  uint8_t autoSchedMin;          // Start minute 0..59
+  uint8_t autoSchedStopHour;     // Stop hour 0..23
+  uint8_t autoSchedStopMin;      // Stop minute 0..59
+  uint32_t sundayChargedSec;     // Accumulated Sunday charging seconds (7h allowance tracking)
+  uint32_t sundayWindowEpoch;    // Sunday 00:00 week identifier epoch
   bool valid;
+};
+
+// Protected Non-Volatile Backup Struct stored in dedicated EEPROM sector (0x3FB000),
+// physically isolated from both Sketch flash and LittleFS so updates/OTA never wipe saved data.
+struct ProtectedNvBackup {
+  uint32_t magic;
+  float onHours;
+  float lockoutDays;
+  bool otaPort500Enabled;
+  bool sundayScheduleEnabled;
+  bool autoSchedEnabled;
+  int8_t autoSchedDay;
+  uint8_t autoSchedHour;
+  uint8_t autoSchedMin;
+  uint8_t autoSchedStopHour;
+  uint8_t autoSchedStopMin;
+  uint32_t totalOnSeconds;
+  uint32_t totalOffSeconds;
+  uint32_t totalCyclesCount;
+  float espTotalWh;
+  uint32_t sundayChargedSec;
+  uint32_t sundayWindowEpoch;
+  uint32_t targetEndEpoch;
+  uint32_t checksum;
 };
 
 struct SystemSettings {
@@ -132,6 +160,10 @@ public:
   // Real Date/Time & Sunday-to-Sunday Schedule Storage
   bool loadScheduleTime(ScheduleTimeStore& store);
   bool saveScheduleTime(const ScheduleTimeStore& store);
+
+  // Dedicated EEPROM Sector Backup (isolated from Sketch & LittleFS during firmware/OTA updates)
+  bool saveNvBackup(const ProtectedNvBackup& backup);
+  bool loadNvBackup(ProtectedNvBackup& backup);
 
   // User Database Operations (3 Predefined Users + Slots)
   int getUserCount();

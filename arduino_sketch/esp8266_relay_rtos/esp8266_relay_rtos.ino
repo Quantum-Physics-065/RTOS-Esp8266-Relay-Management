@@ -22,13 +22,14 @@ void taskCountdownTick() {
 
 static bool g_arduinoOtaActive = false;
 
-// Task 3: Network Web Server, Modbus TCP (Port 81) & Admin-Gated Wireless OTA (4 ms high priority)
+// Task 3: Network Web Server & Modbus TCP (Port 81)
 void taskNetworkServer() {
   webServerAPI.handleClient();
   if (stateManager.isOtaInProgress()) {
-    return; // Reserve CPU/heap strictly for OTA upload stream until finish/abort
+    return;
   }
   modbusServer.handleClient();
+#if ENABLE_OTA_SERVER
   bool wantOta = stateManager.isOtaPort500Enabled();
   if (wantOta && !g_arduinoOtaActive) {
     ArduinoOTA.setPort(ARDUINO_OTA_PORT);
@@ -41,6 +42,7 @@ void taskNetworkServer() {
   if (g_arduinoOtaActive) {
     ArduinoOTA.handle();
   }
+#endif
 }
 
 // Task 4: Firebase Realtime Cloud Synchronization (100 ms loop check)
@@ -107,9 +109,10 @@ void setup() {
     }
   #endif
 
-  // 4. Start Web Server (Port 80), HTTP OTA Server (Port 500), Modbus TCP (Port 81) & ArduinoOTA (Port 8266)
+  // 4. Start Web Server (Port 80) & Modbus TCP (Port 81); OTA handled separately when ENABLE_OTA_SERVER=true
   webServerAPI.begin();
   modbusServer.begin();
+#if ENABLE_OTA_SERVER
   ArduinoOTA.setPort(ARDUINO_OTA_PORT);
   ArduinoOTA.setHostname(OTA_HOSTNAME);
   if (strlen(OTA_PASSWORD) > 0) ArduinoOTA.setPassword(OTA_PASSWORD);
@@ -132,6 +135,7 @@ void setup() {
     ArduinoOTA.begin();
     g_arduinoOtaActive = true;
   }
+#endif
 
   // 5. Initialize Cloud Clients (Firebase + Alternate Worldwide MQTT)
   firebaseClient.begin();

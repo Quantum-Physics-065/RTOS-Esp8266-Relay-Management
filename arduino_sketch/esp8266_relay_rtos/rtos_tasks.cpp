@@ -26,9 +26,22 @@ void RTOSTaskScheduler::run() {
   for (int i = 0; i < _taskCount; i++) {
     if (_tasks[i].enabled && _tasks[i].taskFunction) {
       if (currentMillis - _tasks[i].lastRunMillis >= _tasks[i].intervalMs) {
-        _tasks[i].lastRunMillis = currentMillis;
-        _tasks[i].taskFunction();
-        yield(); // Keep Wi-Fi SoftAP & OTA responsive between cooperative tasks
+        // Advance by exact intervalMs (never overwrite with currentMillis) so 1Hz clock & timers never drift behind!
+        if (_tasks[i].intervalMs >= 500) {
+          uint8_t catchup = 0;
+          while ((currentMillis - _tasks[i].lastRunMillis >= _tasks[i].intervalMs) && catchup < 5) {
+            _tasks[i].lastRunMillis += _tasks[i].intervalMs;
+            _tasks[i].taskFunction();
+            catchup++;
+          }
+          if (currentMillis - _tasks[i].lastRunMillis >= _tasks[i].intervalMs) {
+            _tasks[i].lastRunMillis = currentMillis;
+          }
+        } else {
+          _tasks[i].lastRunMillis = currentMillis;
+          _tasks[i].taskFunction();
+        }
+        yield(); // Keep Wi-Fi SoftAP & network server responsive between cooperative tasks
       }
     }
   }

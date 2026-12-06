@@ -5,7 +5,9 @@
 #include "modbus_server.h"
 #include "web_assets.h"
 #include <ESP8266WiFi.h>
+#if ENABLE_OTA_SERVER
 #include <Updater.h>
+#endif
 #include <LittleFS.h>
 #include <ArduinoJson.h>
 
@@ -21,11 +23,14 @@ void WebServerAPI::begin() {
 
   setupRoutes();
   _server.begin();
+#if ENABLE_OTA_SERVER
   setOtaServerEnabled(stateManager.isOtaPort500Enabled());
+#endif
   Serial.printf("[WEB] Web Server listening on http://%s\n", apIP.toString().c_str());
 }
 
 void WebServerAPI::setOtaServerEnabled(bool enabled) {
+#if ENABLE_OTA_SERVER
   if (enabled && !_otaServerRunning) {
     _otaServer.begin();
     _otaServerRunning = true;
@@ -35,11 +40,15 @@ void WebServerAPI::setOtaServerEnabled(bool enabled) {
     _otaServerRunning = false;
     Serial.printf("[OTA] HTTP OTA Port %d DISABLED by Admin\n", OTA_PORT);
   }
+#else
+  (void)enabled;
+#endif
 }
 
 void WebServerAPI::handleClient() {
   // _dnsServer.processNextRequest(); // DISABLED: Captive DNS redirect disabled
   _server.handleClient();
+#if ENABLE_OTA_SERVER
   bool wantOta = stateManager.isOtaPort500Enabled();
   if (wantOta != _otaServerRunning) {
     setOtaServerEnabled(wantOta);
@@ -47,6 +56,7 @@ void WebServerAPI::handleClient() {
   if (_otaServerRunning) {
     _otaServer.handleClient();
   }
+#endif
 }
 
 void WebServerAPI::setupRoutes() {
@@ -178,6 +188,8 @@ void WebServerAPI::setupRoutes() {
     p["wifiSta"] = (WiFi.status() == WL_CONNECTED);
     p["ntp"] = stateManager.isNtpVerified();
     p["mbPort"] = MODBUS_TCP_PORT;
+    p["sunExt"] = stateManager.isSundayPendingExt();
+    p["sunRem"] = stateManager.getPendingSundaySec();
     String out;
     out.reserve(540);
     serializeJson(p, out);
@@ -229,6 +241,7 @@ void WebServerAPI::setupRoutes() {
   _server.on("/api/auth/login", HTTP_POST, std::bind(&WebServerAPI::handleAuthLogin, this));
   _server.on("/api/auth/register", HTTP_POST, std::bind(&WebServerAPI::handleAuthRegister, this));
   _server.on("/api/auth/save_data", HTTP_POST, std::bind(&WebServerAPI::handleAuthRegister, this));
+#if ENABLE_OTA_SERVER
   static size_t s_otaBytesWritten = 0;
   static bool s_otaBegan = false;
 
@@ -354,6 +367,11 @@ void WebServerAPI::setupRoutes() {
     [this, handleOtaFinish]() { handleOtaFinish(_otaServer); },
     [this, handleOtaUpload]() { handleOtaUpload(_otaServer); }
   );
+#else
+  _server.on("/api/ota", HTTP_POST, [this]() {
+    sendError(501, "Main normal firmware runs without OTA server. Flash ota_updater_firmware when performing wireless 16-part OTA.");
+  });
+#endif
   _server.on("/api/auth/otp", HTTP_POST, [this]() {
     if (!_server.hasArg("plain")) {
       sendError(400, "Missing OTP payload");
@@ -772,8 +790,10 @@ void WebServerAPI::handlePostControl() {
     int8_t day = doc["day"] | -1;
     uint8_t hr = doc["hour"] | 22;
     uint8_t mn = doc["minute"] | 0;
-    stateManager.setAutoSchedule(en, day, hr, mn);
-    sendJsonResponse(200, "{\"success\":true,\"message\":\"Auto-Start schedule saved on ESP8266\"}");
+    uint8_t shr = doc.containsKey("stopHour") ? (doc["stopHour"] | 255) : 255;
+    uint8_t smn = doc.containsKey("stopMinute") ? (doc["stopMinute"] | 255) : 255;
+    stateManager.setAutoSchedule(en, day, hr, mn, shr, smn);
+    sendJsonResponse(200, "{\"success\":true,\"message\":\"Start/Stop schedule saved on ESP8266\"}");
   }
   else if (strcmp(action, "test_ota_ok") == 0) {
     stateManager.soundOtaOkBeeps(false);

@@ -164,14 +164,20 @@ const App = (() => {
       tamperAlert: false,
       mqttConnected: false,
       mqttBroker: 'broker.hivemq.com',
-      lockdownEnabled: false,
-      otaPort500Enabled: true
+      lockdownEnabled: true,
+      otaPort500Enabled: true,
+      sundayPendingExt: false,
+      pendingSundaySec: 0
     },
+    _appLaunchTimeSynced: false,
+    _resumeGraceUntilMs: 0,
     autoSched: {
       enabled: false,
       day: 255,
-      hour: 8,
-      minute: 0
+      hour: 23,
+      minute: 0,
+      stopHour: 6,
+      stopMin: 0
     },
     widgetConfig: {
       title: 'CYBER-RELAY EV RTOS',
@@ -394,14 +400,22 @@ const App = (() => {
         if (typeof updateOlaEnergyUI === 'function') updateOlaEnergyUI();
         if (typeof update4x4WidgetUI === 'function') update4x4WidgetUI();
       }
-      // Cloud Connection Loss Heartbeat Watchdog: if no live ESP reply for >18s in Cloud mode, mark red blinking lost state
-      if (state.connectionMode === 'cloud' && state.connected && state.lastAckMs > 0 && (now - state.lastAckMs) > 18000) {
-        state.connected = false;
-        state.cloudConnected = false;
-        state.espHandshakeAck = false;
-        state.cloudConnectionLost = true;
-        updateConnectionStatus();
-        updateDynamicLiquidIsland();
+      // Cloud Connection Loss Heartbeat Watchdog: respect resume grace & auto-reconnect cleanly instead of flashing offline randomly
+      const inGrace = now < (state._resumeGraceUntilMs || 0);
+      if (state.connectionMode === 'cloud' && !inGrace) {
+        if (!mqttState.connected && !mqttState.connecting && (!state.lastAckMs || (now - mqttState.lastConnectAttempt) > 6000)) {
+          connectMqttCloud();
+        }
+        if (state.connected && state.lastAckMs > 0 && (now - state.lastAckMs) > 45000) {
+          state.connected = false;
+          state.cloudConnected = false;
+          state.espHandshakeAck = false;
+          state.cloudConnectionLost = true;
+          updateConnectionStatus();
+          updateDynamicLiquidIsland();
+          disconnectMqttCloud();
+          connectMqttCloud();
+        }
       }
     }, 1000);
   }
@@ -465,6 +479,7 @@ const App = (() => {
     const idleGapMs = state._lastHiddenAt ? (now - state._lastHiddenAt) : (state._lastTickAt ? (now - state._lastTickAt) : 0);
     _lastResumeFetchMs = now;
     state._lastHiddenAt = 0;
+    state._resumeGraceUntilMs = now + 10000;
     state._forceNextSnap = true;
     // Always clear potentially frozen async fetch/command locks across Android pause/resume cycles
     state._isFetchingLocal = false;
@@ -487,7 +502,9 @@ const App = (() => {
       bindNativeLocalWifi(state.connectionMode === 'local');
       startPolling();
       if (state.connectionMode === 'cloud') {
-        if (mqttState.ws && mqttState.ws.readyState !== WebSocket.OPEN) {
+        // After mobile sleep/idle, zombie WebSocket can still report OPEN even though TCP dropped -> force fresh connect!
+        const staleAck = !state.lastAckMs || (now - state.lastAckMs) > 12000;
+        if (idleGapMs > 4000 || staleAck || !mqttState.ws || mqttState.ws.readyState !== WebSocket.OPEN) {
           disconnectMqttCloud();
         }
         connectMqttCloud();
@@ -1878,6 +1895,8 @@ const App = (() => {
         if (p.tOn !== undefined) state.system.totalOnSec = parseInt(p.tOn, 10);
         if (p.ntp !== undefined) state.system.ntpVerified = (p.ntp === true);
         if (p.wifiSta !== undefined && state.ack) state.ack.wifiConnected = (p.wifiSta === true);
+        if (p.sunExt !== undefined) state.system.sundayPendingExt = (p.sunExt === true);
+        if (p.sunRem !== undefined) state.system.pendingSundaySec = parseInt(p.sunRem, 10) || 0;
         const r0 = getSelectedRelay();
         if (r0 && r0.id === 1) {
           r0.mode = state.system.mode;
@@ -1887,9 +1906,11 @@ const App = (() => {
           r0.lockoutRemainingSec = state.system.lockoutRemainingSec;
         }
         updateUI();
-        // Priority 1 = Wi-Fi Router NTP; fallback to Phone AP Time if Wi-Fi cannot connect (or >10s without NTP)
-        const allowPhoneFallback = !state.system.ntpVerified && (!state.ack?.wifiConnected || (state.system.uptimeSeconds || 0) >= 10);
-        if (!state.system.timeSynced && allowPhoneFallback) {
+        // Priority 1 = Wi-Fi Router NTP; if ESP has no internet Wi-Fi, push Phone Time ONCE when app starts (Req 3 & 8)
+        const wifiUp = !!(state.ack && state.ack.wifiConnected);
+        const allowPhoneOnce = !state.system.ntpVerified && !state._appLaunchTimeSynced && (!wifiUp || (state.system.uptimeSeconds || 0) >= 10);
+        if (allowPhoneOnce && (!state.system.timeSynced || !wifiUp)) {
+          state._appLaunchTimeSynced = true;
           lastAutoTimeSyncMs = 0;
           syncPhoneTimeToEsp(false);
         } else if (prevMode !== state.system.mode || prevSync !== state.system.timeSynced) {
@@ -2622,19 +2643,22 @@ const App = (() => {
         if (mqttState._liveAckWatchdog) clearTimeout(mqttState._liveAckWatchdog);
         mqttState._liveAckWatchdog = setTimeout(() => {
           if (ws === mqttState.ws && state.connectionMode === 'cloud' && mqttState._awaitingLiveAck) {
-            logConsole('FIREBASE', 'No live ESP reply on current broker within 4s -> Trying alternate MQTT broker...');
+            logConsole('FIREBASE', 'No live ESP reply on current broker within 8s -> Trying alternate MQTT broker...');
             mqttState.brokerIdx++;
             disconnectMqttCloud();
             connectMqttCloud();
           }
-        }, 4000);
+        }, 8000);
         if (mqttState.pingTimer) clearInterval(mqttState.pingTimer);
         mqttState.pingTimer = setInterval(() => {
           safeMqttSend(mqttState.ws, new Uint8Array([0xC0, 0x00]));
-        }, 20000);
+        }, 18000);
         logConsole('FIREBASE', `MQTT Broker connected (${MQTT_WS_ENDPOINTS[mqttState.brokerIdx % MQTT_WS_ENDPOINTS.length]}). Waiting for live ESP ACK...`);
-        // Auto-sync Phone Date & Time over Cloud upon connect (Req 1)
-        syncPhoneTimeToEsp(false);
+        // Only auto-sync time once at startup if ESP isn't already synced by Wi-Fi NTP (prevents 02<->10 clock glitch)
+        if (!state.system.ntpVerified && !state._appLaunchTimeSynced && !state.system.timeSynced) {
+          state._appLaunchTimeSynced = true;
+          syncPhoneTimeToEsp(false);
+        }
         const nowMs = Date.now();
         const queueCopy = mqttState.pendingCmdQueue.splice(0, mqttState.pendingCmdQueue.length);
         queueCopy.forEach(item => {
@@ -2891,13 +2915,16 @@ const App = (() => {
     const source = state.currentUser ? state.currentUser.username : 'PHONE_APP';
 
     if (state.connectionMode === 'cloud') {
-      const ok = mqttPublishCommand('SYNC_TIME', { epoch, tzOffsetSec, requestedBy: source });
+      const ok = mqttPublishCommand('SYNC_TIME', { epoch, tzOffsetSec, requestedBy: manual ? `${source}_MANUAL` : source });
       if (ok) {
         lastAutoTimeSyncMs = nowMs;
-        state.system.currentEpoch = epoch;
-        state.system.timeSynced = true;
-        state.system.dayOfWeek = formatEpochDateTime(epoch, '').split(',')[0] || state.system.dayOfWeek;
-        updateOperationalState();
+        // Let ESP telemetry update currentEpoch monotonically so display never jumps 02 <-> 10
+        if (!state.system.timeSynced) {
+          state.system.currentEpoch = epoch;
+          state.system.timeSynced = true;
+          state.system.dayOfWeek = formatEpochDateTime(epoch, '').split(',')[0] || state.system.dayOfWeek;
+          updateOperationalState();
+        }
       }
       if (manual) toast('Phone Date & Time synced to ESP via Cloud!', 'success');
     } else {
@@ -3077,28 +3104,42 @@ const App = (() => {
       state.autoSched = {
         enabled: data.autoSched.enabled === true,
         day: data.autoSched.day !== undefined ? parseInt(data.autoSched.day, 10) : 255,
-        hour: data.autoSched.hour !== undefined ? parseInt(data.autoSched.hour, 10) : 8,
-        minute: data.autoSched.minute !== undefined ? parseInt(data.autoSched.minute, 10) : 0
+        hour: data.autoSched.hour !== undefined ? parseInt(data.autoSched.hour, 10) : 23,
+        minute: data.autoSched.minute !== undefined ? parseInt(data.autoSched.minute, 10) : 0,
+        stopHour: data.autoSched.stopHour !== undefined ? parseInt(data.autoSched.stopHour, 10) : 6,
+        stopMin: data.autoSched.stopMin !== undefined ? parseInt(data.autoSched.stopMin, 10) : 0
       };
       const cbAuto = document.getElementById('checkAutoSchedEn');
       const selDay = document.getElementById('selectAutoSchedDay');
       const inpTime = document.getElementById('inputAutoSchedTime');
+      const qStart = document.getElementById('quickSchedStart');
+      const qStop = document.getElementById('quickSchedStop');
+      const qBadge = document.getElementById('quickSchedBadge');
+      const hhS = String(state.autoSched.hour).padStart(2, '0');
+      const mmS = String(state.autoSched.minute).padStart(2, '0');
+      const hhE = String(state.autoSched.stopHour).padStart(2, '0');
+      const mmE = String(state.autoSched.stopMin).padStart(2, '0');
       if (cbAuto && document.activeElement !== cbAuto) cbAuto.checked = state.autoSched.enabled;
       if (selDay && document.activeElement !== selDay) selDay.value = String(state.autoSched.day);
-      if (inpTime && document.activeElement !== inpTime) {
-        const hh = String(state.autoSched.hour).padStart(2, '0');
-        const mm = String(state.autoSched.minute).padStart(2, '0');
-        inpTime.value = `${hh}:${mm}`;
-      }
+      if (inpTime && document.activeElement !== inpTime) inpTime.value = `${hhS}:${mmS}`;
+      if (qStart && document.activeElement !== qStart) qStart.value = `${hhS}:${mmS}`;
+      if (qStop && document.activeElement !== qStop) qStop.value = `${hhE}:${mmE}`;
+      if (qBadge) qBadge.textContent = state.autoSched.enabled ? `ARMED (${hhS}:${mmS} → ${hhE}:${mmE})` : 'OFF';
     }
 
     // Date & Time Sync & Sunday-to-Sunday Schedule fields
     state.system.timeSynced = data.timeSynced === true;
     state.system.waitingForTimeSync = data.waitingForTimeSync !== false && !state.system.timeSynced;
-    state.system.currentEpoch = parseInt(data.currentEpoch || 0, 10);
+    const incomingEpoch = parseInt(data.currentEpoch || 0, 10);
+    // Ignore stale older timestamps (>2s behind live clock) unless mode transitioned or first sync
+    if (incomingEpoch > 1700000000 && (!state.system.currentEpoch || forceSnap || incomingEpoch >= (state.system.currentEpoch - 2) || Math.abs(incomingEpoch - state.system.currentEpoch) > 120)) {
+      state.system.currentEpoch = incomingEpoch;
+    }
     state.system.currentDateStr = data.currentDateStr || 'Waiting Phone Sync...';
     state.system.dayOfWeek = data.dayOfWeek || 'Waiting Sync';
     state.system.sundayScheduleEnabled = data.sundayScheduleEnabled !== false;
+    state.system.sundayPendingExt = data.sundayPendingExt === true;
+    state.system.pendingSundaySec = parseInt(data.pendingSundaySec || 0, 10) || 0;
     state.system.targetEndDateStr = data.targetEndDateStr || 'Pending Sync';
     state.system.isExtraTimeSession = data.isExtraTimeSession === true;
     state.system.scheduleNote = data.scheduleNote || 'Synced';
@@ -3119,12 +3160,12 @@ const App = (() => {
       });
     }
 
-    // Priority 1 = Wi-Fi Router NTP; only push Phone Date/Time fallback on AP when Wi-Fi NTP unavailable
-    const phoneEpoch = Math.floor(Date.now() / 1000);
+    // Priority 1 = Wi-Fi Router NTP; if ESP has no internet Wi-Fi, push Phone Time ONCE when app starts (Req 3 & 8)
     const wifiConnected = !!(data.ack && data.ack.wifiConnected);
     const ntpVerified = (data.ntpVerified === true);
-    const allowPhoneFallback = !ntpVerified && (!wifiConnected || (state.system.uptimeSeconds || 0) >= 10);
-    if (allowPhoneFallback && (!state.system.timeSynced || (state.system.currentEpoch > 1700000000 && Math.abs(phoneEpoch - state.system.currentEpoch) > 60 && (Date.now() - lastAutoTimeSyncMs) > 30000))) {
+    const allowPhoneOnce = !ntpVerified && !state._appLaunchTimeSynced && (!wifiConnected || (state.system.uptimeSeconds || 0) >= 10);
+    if (allowPhoneOnce && (!state.system.timeSynced || !wifiConnected)) {
+      state._appLaunchTimeSynced = true;
       syncPhoneTimeToEsp(false);
     }
 
@@ -4558,20 +4599,61 @@ const App = (() => {
     }
   }
 
+  async function submitAutoSchedule(enabled, day, hour, minute, stopHour, stopMin, viaQuick = false) {
+    const hS = Math.max(0, Math.min(23, parseInt(hour, 10) || 0));
+    const mS = Math.max(0, Math.min(59, parseInt(minute, 10) || 0));
+    const hE = Math.max(0, Math.min(23, parseInt(stopHour, 10) || 0));
+    const mE = Math.max(0, Math.min(59, parseInt(stopMin, 10) || 0));
+    const dVal = Number.isFinite(parseInt(day, 10)) ? parseInt(day, 10) : 255;
+
+    state.autoSched = { enabled: !!enabled, day: dVal, hour: hS, minute: mS, stopHour: hE, stopMin: mE };
+
+    const hhS = String(hS).padStart(2, '0');
+    const mmS = String(mS).padStart(2, '0');
+    const hhE = String(hE).padStart(2, '0');
+    const mmE = String(mE).padStart(2, '0');
+    const cbAuto = document.getElementById('checkAutoSchedEn');
+    const inpTime = document.getElementById('inputAutoSchedTime');
+    const qStart = document.getElementById('quickSchedStart');
+    const qStop = document.getElementById('quickSchedStop');
+    const qBadge = document.getElementById('quickSchedBadge');
+    if (cbAuto) cbAuto.checked = !!enabled;
+    if (inpTime) inpTime.value = `${hhS}:${mmS}`;
+    if (qStart) qStart.value = `${hhS}:${mmS}`;
+    if (qStop) qStop.value = `${hhE}:${mmE}`;
+    if (qBadge) qBadge.textContent = enabled ? `ARMED (${hhS}:${mmS} → ${hhE}:${mmE})` : 'OFF';
+
+    const payload = { enabled: !!enabled, day: dVal, hour: hS, minute: mS, stopHour: hE, stopMin: mE };
+    if (state.connectionMode === 'cloud') {
+      await sendFirebaseCommand('SET_AUTO_SCHEDULE', payload);
+      toast(`${viaQuick ? 'Schedule armed' : 'Auto-schedule ' + (enabled ? 'enabled' : 'paused')} (${hhS}:${mmS} → ${hhE}:${mmE}) via Cloud`, 'success');
+    } else {
+      await sendLocalEspCommand('set_auto_schedule', payload);
+      toast(`Schedule ${enabled ? 'armed' : 'paused'} on ESP8266 (${hhS}:${mmS} → ${hhE}:${mmE})`, 'success');
+    }
+  }
+
   async function saveAutoSchedule() {
     const enabled = !!document.getElementById('checkAutoSchedEn')?.checked;
     const day = parseInt(document.getElementById('selectAutoSchedDay')?.value || '255', 10);
     const timeStr = (document.getElementById('inputAutoSchedTime')?.value || '08:00').split(':');
-    const hour = Math.max(0, Math.min(23, parseInt(timeStr[0] || '8', 10)));
-    const minute = Math.max(0, Math.min(59, parseInt(timeStr[1] || '0', 10)));
-    state.autoSched = { enabled, day, hour, minute };
-    if (state.connectionMode === 'cloud') {
-      await sendFirebaseCommand('SET_AUTO_SCHEDULE', { enabled, day, hour, minute });
-      toast(`Auto-schedule ${enabled ? 'enabled' : 'paused'} via Cloud`, 'success');
-    } else {
-      await sendLocalEspCommand('set_auto_schedule', { enabled, day, hour, minute });
-      toast(`Auto-schedule saved on ESP8266 (${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')})`, 'success');
-    }
+    const hour = parseInt(timeStr[0] || '8', 10);
+    const minute = parseInt(timeStr[1] || '0', 10);
+    const stopStr = (document.getElementById('quickSchedStop')?.value || `${String(state.autoSched.stopHour ?? 6).padStart(2, '0')}:${String(state.autoSched.stopMin ?? 0).padStart(2, '0')}`).split(':');
+    const stopHour = parseInt(stopStr[0] || '6', 10);
+    const stopMin = parseInt(stopStr[1] || '0', 10);
+    await submitAutoSchedule(enabled, day, hour, minute, stopHour, stopMin, false);
+  }
+
+  async function applyQuickSchedule() {
+    const startVal = (document.getElementById('quickSchedStart')?.value || '23:00').split(':');
+    const stopVal = (document.getElementById('quickSchedStop')?.value || '06:00').split(':');
+    const hour = parseInt(startVal[0] || '23', 10);
+    const minute = parseInt(startVal[1] || '0', 10);
+    const stopHour = parseInt(stopVal[0] || '6', 10);
+    const stopMin = parseInt(stopVal[1] || '0', 10);
+    const day = Number.isFinite(parseInt(state.autoSched?.day, 10)) ? parseInt(state.autoSched.day, 10) : 255;
+    await submitAutoSchedule(true, day, hour, minute, stopHour, stopMin, true);
   }
 
   function updateOtaPort500Ui() {
@@ -4651,48 +4733,52 @@ const App = (() => {
     }
   }
 
-  async function uploadOtaFirmware() {
-    const fileEl = document.getElementById('otaBinFile');
+  function setOtaChunkProgress(partIdx, totalParts, msg) {
+    const wrap = document.getElementById('otaChunkProgressWrap');
+    const fill = document.getElementById('otaChunkProgressFill');
+    const lbl = document.getElementById('otaChunkProgressLabel');
+    if (wrap) wrap.style.display = 'block';
+    const pct = totalParts > 0 ? Math.max(0, Math.min(100, Math.round((partIdx / totalParts) * 100))) : 0;
+    if (fill) fill.style.width = `${pct}%`;
+    if (lbl) lbl.textContent = msg || `Part ${partIdx} / ${totalParts} (${pct}%)`;
+  }
+
+  function splitBytesIntoOtaParts(fwBytes, numParts = 16) {
+    const total = fwBytes.byteLength;
+    const align4 = (n) => (n + 3) & ~3;
+    const chunkSize = Math.max(1024, align4(Math.ceil(total / numParts)));
+    const parts = [];
+    for (let off = 0; off < total; off += chunkSize) {
+      parts.push(fwBytes.slice(off, Math.min(total, off + chunkSize)));
+    }
+    return parts;
+  }
+
+  async function flashChunkedBinary(fwBytes, displayName = 'firmware.bin', prebuiltParts = null) {
     const statusEls = [document.getElementById('otaStatusText'), document.getElementById('adminOtaStatusText')].filter(Boolean);
     const setStatus = (txt) => statusEls.forEach(el => { el.textContent = txt; });
-    const btns = [document.getElementById('btnUploadOta'), document.getElementById('btnAdminUploadOta')].filter(Boolean);
-    const file = fileEl && fileEl.files && fileEl.files[0];
-    if (!state.system.otaPort500Enabled) {
-      toast('OTA Port 500 is disabled! Admin must enable Port 500 first.', 'error');
+    const btns = [
+      document.getElementById('btnUploadOta'),
+      document.getElementById('btnAdminUploadOta'),
+      document.getElementById('btnAutoChunkedOta')
+    ].filter(Boolean);
+
+    if (!fwBytes || fwBytes.byteLength < 4096) {
+      toast('Firmware binary is too small or empty!', 'error');
       return;
     }
-    if (!file) {
-      toast('Please choose a compiled .bin firmware file first', 'error');
-      triggerOtaFilePicker();
+    const magic = new Uint8Array(fwBytes, 0, 1)[0];
+    if (magic !== 0xE9) {
+      setStatus(`Invalid firmware (${displayName}): ESP8266 .bin must start with 0xE9 (got 0x${magic.toString(16)}).`);
+      toast('Invalid ESP8266 .bin file (wrong header)!', 'error');
       return;
     }
     if (!state.espHost) {
-      toast('Local ESP AP host required for HTTP OTA flash', 'error');
-      return;
-    }
-
-    // Buffer firmware into RAM first so Android DocumentProvider content:// stream never drops mid-transfer, and check 0xE9 magic header
-    let fwBytes;
-    try {
-      fwBytes = await file.arrayBuffer();
-      if (!fwBytes || fwBytes.byteLength < 4096) {
-        toast('Selected .bin file is too small or empty!', 'error');
-        return;
-      }
-      const magic = new Uint8Array(fwBytes, 0, 1)[0];
-      if (magic !== 0xE9) {
-        setStatus(`Invalid firmware file (${file.name}): ESP8266 .bin must start with 0xE9 (got 0x${magic.toString(16)}).`);
-        toast('Invalid ESP8266 .bin file (wrong header)!', 'error');
-        return;
-      }
-    } catch (readErr) {
-      setStatus(`Unable to read selected file: ${readErr.message}`);
-      toast('Failed to read .bin file from device storage', 'error');
+      toast('Local ESP AP / LAN host required for HTTP OTA flash', 'error');
       return;
     }
 
     btns.forEach(b => { b.disabled = true; });
-    // Pause background /api/ping + /api/status polling so ESP8266 heap/CPU stay dedicated to OTA upload
     if (typeof stopPolling === 'function') stopPolling();
     if (typeof bindNativeLocalWifi === 'function') {
       bindNativeLocalWifi(true);
@@ -4700,33 +4786,109 @@ const App = (() => {
     }
 
     const baseHost = state.espHost.replace(/\/+$/, '');
-    const port500Url = (() => {
+    const port500Origin = (() => {
       try {
         const u = new URL(baseHost);
-        return `${u.protocol}//${u.hostname}:500/api/ota`;
+        return `${u.protocol}//${u.hostname}:500`;
       } catch (e) {
-        return `${baseHost}/api/ota`;
+        return baseHost;
       }
     })();
-    setStatus(`Uploading ${file.name} (${Math.max(1, Math.round(fwBytes.byteLength / 1024))} KB)...`);
 
-    const postFirmware = async (url) => {
-      const fd = new FormData();
-      fd.append('firmware', new Blob([fwBytes], { type: 'application/octet-stream' }), file.name || 'firmware.bin');
-      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const tid = ctrl ? setTimeout(() => ctrl.abort(), 55000) : null;
+    const probeOtaOrigin = async (origin) => {
       try {
-        return await fetch(url, { method: 'POST', body: fd, signal: ctrl ? ctrl.signal : undefined });
-      } finally {
-        if (tid) clearTimeout(tid);
-      }
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const tid = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
+        try {
+          const r = await fetch(`${origin}/api/ota/status`, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+          if (r && r.ok) {
+            const j = await r.json();
+            if (j && j.otaReady === true) return { origin, info: j };
+          }
+        } finally {
+          if (tid) clearTimeout(tid);
+        }
+      } catch (ignored) {}
+      return null;
     };
 
     try {
+      setStatus(`Checking ESP8266 OTA receiver for ${displayName}...`);
+      const chunkTarget = (await probeOtaOrigin(baseHost)) || (await probeOtaOrigin(port500Origin));
+
+      if (chunkTarget) {
+        const otaOrigin = chunkTarget.origin;
+        const parts = (Array.isArray(prebuiltParts) && prebuiltParts.length >= 12)
+          ? prebuiltParts
+          : splitBytesIntoOtaParts(fwBytes, 16);
+        const totalParts = parts.length;
+
+        setOtaChunkProgress(0, totalParts, `Initializing ${totalParts}-Part OTA (${Math.round(fwBytes.byteLength / 1024)} KB)...`);
+        setStatus(`Starting ${totalParts}-part chunked OTA on ${otaOrigin}...`);
+
+        const startRes = await fetch(`${otaOrigin}/api/ota/start`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ totalParts, totalBytes: fwBytes.byteLength })
+        });
+        const startJson = await startRes.json().catch(() => ({}));
+        if (!startRes.ok || !startJson.ok) {
+          throw new Error(startJson.error || `OTA start rejected (HTTP ${startRes.status})`);
+        }
+
+        for (let idx = 0; idx < totalParts; idx++) {
+          const partNum = idx + 1;
+          setOtaChunkProgress(idx, totalParts, `Flashing Part ${partNum} / ${totalParts} (${Math.round((parts[idx].byteLength || parts[idx].size) / 1024)} KB)...`);
+          setStatus(`Streaming part ${partNum}/${totalParts} to ESP8266...`);
+          const fd = new FormData();
+          fd.append('part', new Blob([parts[idx]], { type: 'application/octet-stream' }), `part_${String(partNum).padStart(2, '0')}.bin`);
+          const partRes = await fetch(`${otaOrigin}/api/ota/part?index=${partNum}&total=${totalParts}`, {
+            method: 'POST',
+            body: fd
+          });
+          const partJson = await partRes.json().catch(() => ({}));
+          if (!partRes.ok || !partJson.ok) {
+            throw new Error(partJson.error || `Part ${partNum}/${totalParts} failed (HTTP ${partRes.status})`);
+          }
+          setOtaChunkProgress(partNum, totalParts, `Verified Part ${partNum} / ${totalParts} (${Math.round((partNum / totalParts) * 100)}%)`);
+        }
+
+        setOtaChunkProgress(totalParts, totalParts, `All ${totalParts} parts staged — Verifying MD5 & Rebooting...`);
+        const finRes = await fetch(`${otaOrigin}/api/ota/finish`, { method: 'POST' });
+        const finJson = await finRes.json().catch(() => ({}));
+        if (!finRes.ok || !finJson.ok) {
+          throw new Error(finJson.error || `OTA finalization failed (HTTP ${finRes.status})`);
+        }
+        setStatus(`OTA ${totalParts}/${totalParts} Parts Verified! ESP8266 playing 3 crisp beeps and rebooting...`);
+        toast(`Chunked OTA (${totalParts} parts) Flashed OK!`, 'success');
+        return;
+      }
+
+      // Standard single-POST /api/ota path (Port 500 or dedicated OTA Updater)
+      if (!state.system.otaPort500Enabled) {
+        setStatus('Main firmware has OTA disabled (ENABLE_OTA_SERVER=false). Flash CyberRelay-OTA-Updater.bin via USB first for 16-part wireless updates.');
+        toast('OTA Port 500 disabled on main firmware — flash CyberRelay-OTA-Updater.bin or enable Port 500.', 'error');
+        return;
+      }
+
+      setOtaChunkProgress(4, 16, `Uploading ${displayName} (${Math.max(1, Math.round(fwBytes.byteLength / 1024))} KB)...`);
+      setStatus(`Uploading ${displayName} (${Math.max(1, Math.round(fwBytes.byteLength / 1024))} KB)...`);
+
+      const postFirmware = async (url) => {
+        const fd = new FormData();
+        fd.append('firmware', new Blob([fwBytes], { type: 'application/octet-stream' }), displayName);
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const tid = ctrl ? setTimeout(() => ctrl.abort(), 55000) : null;
+        try {
+          return await fetch(url, { method: 'POST', body: fd, signal: ctrl ? ctrl.signal : undefined });
+        } finally {
+          if (tid) clearTimeout(tid);
+        }
+      };
+
       let res = null;
       try {
-        res = await postFirmware(port500Url);
-        // Fallback to Port 80 /api/ota if Port 500 failed on older firmware (except explicit 403 disabled)
+        res = await postFirmware(`${port500Origin}/api/ota`);
         if (res && !res.ok && res.status !== 403) {
           res = await postFirmware(`${baseHost}/api/ota`);
         }
@@ -4735,6 +4897,7 @@ const App = (() => {
       }
 
       if (res && res.ok) {
+        setOtaChunkProgress(16, 16, '16 / 16 Complete — 3 Crisp Beeps OK! Rebooting...');
         setStatus('OTA Flash OK! ESP8266 playing 3 crisp beeps and rebooting...');
         toast('OTA Firmware Flashed OK! (3 Beeps)', 'success');
       } else {
@@ -4744,17 +4907,120 @@ const App = (() => {
           const parsed = JSON.parse(raw);
           detail = parsed.error || parsed.message || raw;
         } catch (ignored) {}
+        setOtaChunkProgress(0, 16, `OTA Failed (${res ? res.status : 'ERR'}): ${detail}`);
         setStatus(`OTA Failed (${res ? res.status : 'ERR'}): ${detail}`);
         toast('OTA Failed: ' + detail, 'error');
       }
     } catch (e) {
+      setOtaChunkProgress(0, 16, `OTA Error: ${e.message}`);
       setStatus(`OTA Error: ${e.message}`);
       toast('OTA Upload Failed: ' + e.message, 'error');
     } finally {
-      btns.forEach(b => { b.disabled = !state.system.otaPort500Enabled; });
+      btns.forEach(b => {
+        if (b.id === 'btnAutoChunkedOta') b.disabled = false;
+        else b.disabled = false;
+      });
+      updateOtaPort500Ui();
       if (state.currentUser && typeof startPolling === 'function') {
         setTimeout(() => startPolling(), 1500);
       }
+    }
+  }
+
+  async function uploadOtaFirmware() {
+    const fileEl = document.getElementById('otaBinFile');
+    const statusEls = [document.getElementById('otaStatusText'), document.getElementById('adminOtaStatusText')].filter(Boolean);
+    const setStatus = (txt) => statusEls.forEach(el => { el.textContent = txt; });
+    const file = fileEl && fileEl.files && fileEl.files[0];
+    if (!file) {
+      toast('Please choose a compiled .bin firmware file first', 'error');
+      triggerOtaFilePicker();
+      return;
+    }
+
+    let fwBytes;
+    try {
+      fwBytes = await file.arrayBuffer();
+    } catch (readErr) {
+      setStatus(`Unable to read selected file: ${readErr.message}`);
+      toast('Failed to read .bin file from device storage', 'error');
+      return;
+    }
+    await flashChunkedBinary(fwBytes, file.name || 'firmware.bin', null);
+  }
+
+  async function autoChunkedOtaFromServer() {
+    const statusEls = [document.getElementById('otaStatusText'), document.getElementById('adminOtaStatusText')].filter(Boolean);
+    const setStatus = (txt) => statusEls.forEach(el => { el.textContent = txt; });
+    if (!state.espHost) {
+      toast('Connect to ESP8266 AP/LAN before running 16-part auto update', 'error');
+      return;
+    }
+
+    const candidates = [];
+    if (state.vercelUrl && state.vercelUrl.startsWith('http')) {
+      candidates.push(`${state.vercelUrl.replace(/\/+$/, '')}/ota_parts`);
+    }
+    if (typeof window !== 'undefined' && window.location && window.location.protocol && window.location.protocol.startsWith('http')) {
+      candidates.push(`${window.location.origin.replace(/\/+$/, '')}/ota_parts`);
+    }
+    candidates.push('https://rtos-esp-8266-relay-management.vercel.app/ota_parts');
+    candidates.push('https://raw.githubusercontent.com/YashGajjar7017/RTOS-Esp8266-Relay-Management/main/ota_parts');
+
+    let manifest = null;
+    let chosenBase = null;
+    setStatus('Fetching 16-part OTA manifest from GitHub / Vercel...');
+    setOtaChunkProgress(0, 16, 'Fetching manifest.json...');
+
+    for (const base of candidates) {
+      try {
+        const res = await fetch(`${base}/manifest.json`, { cache: 'no-store' });
+        if (res && res.ok) {
+          const j = await res.json();
+          if (j && Array.isArray(j.parts) && j.parts.length >= 12) {
+            manifest = j;
+            chosenBase = base;
+            break;
+          }
+        }
+      } catch (ignored) {}
+    }
+
+    if (!manifest || !chosenBase) {
+      setStatus('Unable to reach GitHub/Vercel ota_parts/manifest.json. Connect phone internet or choose local .bin.');
+      toast('Could not download 16-part OTA manifest from GitHub/Vercel', 'error');
+      return;
+    }
+
+    const totalParts = manifest.parts.length;
+    const partBlobs = [];
+    let totalLen = 0;
+
+    try {
+      for (let i = 0; i < totalParts; i++) {
+        const meta = manifest.parts[i];
+        setOtaChunkProgress(i, totalParts, `Downloading Part ${i + 1} / ${totalParts} (${meta.file})...`);
+        setStatus(`Pulling ${meta.file} (${i + 1}/${totalParts})...`);
+        const pRes = await fetch(`${chosenBase}/${meta.file}`, { cache: 'no-store' });
+        if (!pRes.ok) throw new Error(`HTTP ${pRes.status} fetching ${meta.file}`);
+        const buf = await pRes.arrayBuffer();
+        partBlobs.push(buf);
+        totalLen += buf.byteLength;
+      }
+
+      const fullArr = new Uint8Array(totalLen);
+      let offset = 0;
+      for (const ab of partBlobs) {
+        fullArr.set(new Uint8Array(ab), offset);
+        offset += ab.byteLength;
+      }
+
+      setStatus(`Downloaded ${totalParts} parts (${Math.round(totalLen / 1024)} KB v${manifest.version || '3.2.5'}). Flashing to ESP8266...`);
+      await flashChunkedBinary(fullArr.buffer, `AetherVolt-v${manifest.version || '3.2.5'}.bin`, partBlobs);
+    } catch (dlErr) {
+      setOtaChunkProgress(0, totalParts, `Download Failed: ${dlErr.message}`);
+      setStatus(`Auto-Update Download Error: ${dlErr.message}`);
+      toast('16-Part OTA Download Failed: ' + dlErr.message, 'error');
     }
   }
 
@@ -5591,6 +5857,8 @@ const App = (() => {
     if (badge) {
       if (!ackOk) {
         badge.className = testing ? 'state-badge badge-testing-ack' : 'state-badge badge-wait-ack';
+      } else if (state.system.mode === 'RELAY_ON' && state.system.sundayPendingExt) {
+        badge.className = 'state-badge badge-cyan-pending';
       } else {
         badge.className = 'state-badge ' + (state.system.mode === 'RELAY_ON' ? 'badge-active' : (state.system.mode === 'LOCKOUT' ? 'badge-blue-cooldown' : 'badge-idle'));
       }
@@ -5598,6 +5866,8 @@ const App = (() => {
     if (modeText) {
       if (!ackOk) {
         modeText.textContent = testing ? 'TESTING ESP ACK...' : 'WAITING ESP ACK';
+      } else if (state.system.mode === 'RELAY_ON' && state.system.sundayPendingExt) {
+        modeText.textContent = 'SUNDAY QUOTA EXTENSION (CYAN)';
       } else if (state.system.mode === 'RELAY_ON') {
         modeText.textContent = state.system.isExtraTimeSession ? 'EXTRA TIME ACTIVE' : `RELAY ON (${(state.config.onHours || 7).toFixed(0)}h TIMER)`;
       } else if (state.system.mode === 'LOCKOUT') {
@@ -5936,7 +6206,7 @@ const App = (() => {
     let total = 1, rem = 0, strokeColor = 'url(#blueGlow)';
 
     if (bulbEl) {
-      bulbEl.classList.remove('bulb-charging-active', 'bulb-cooldown', 'bulb-ready', 'bulb-on');
+      bulbEl.classList.remove('bulb-charging-active', 'bulb-cooldown', 'bulb-ready', 'bulb-on', 'bulb-cyan-pending');
     }
 
     if (!isEspAckReady()) {
@@ -5944,7 +6214,7 @@ const App = (() => {
       if (countSub) countSub.textContent = state.ackTesting
         ? 'Auto-testing connection ACK with ESP8266 (Yellow = Testing, Green = ACK Verified)...'
         : 'Connect AP or Cloud and wait for live ESP8266 ACK to unlock controls.';
-      if (clockEl) clockEl.classList.remove('clock-blue');
+      if (clockEl) clockEl.classList.remove('clock-blue', 'clock-cyan');
       if (progressCircle) {
         const GAUGE_CIRCUMFERENCE = 2 * Math.PI * 110;
         progressCircle.style.strokeDashoffset = GAUGE_CIRCUMFERENCE;
@@ -5958,11 +6228,24 @@ const App = (() => {
       total = r.totalOnSec || state.system.totalOnSec || (state.config.onHours * 3600) || 1;
       rem = remOn;
       if (rem > total) total = rem;
-      strokeColor = 'url(#amberGlow)';
-      if (countLabel) countLabel.textContent = state.system.isExtraTimeSession ? 'EXTRA TIME ACTIVE (BATTERY GRANT)' : `RELAY ON TIMER (${(r.onHours || 7.0).toFixed(1)}h)`;
-      if (countSub) countSub.textContent = 'Relay energized. Turns OFF automatically when countdown reaches 00:00:00.';
-      if (bulbEl) bulbEl.classList.add('bulb-charging-active', 'bulb-on');
-      if (clockEl) clockEl.classList.remove('clock-blue');
+      if (state.system.sundayPendingExt) {
+        strokeColor = 'url(#cyanGlow)';
+        const sunRemSec = state.system.pendingSundaySec || rem;
+        const hRem = (sunRemSec / 3600).toFixed(1);
+        if (countLabel) countLabel.textContent = 'SUNDAY PENDING QUOTA (CYAN EXTENSION)';
+        if (countSub) countSub.textContent = `User Sunday timer crossed midnight — ${hRem}h weekly quota still pending, continuing without cooldown.`;
+        if (bulbEl) bulbEl.classList.add('bulb-cyan-pending', 'bulb-on');
+        if (clockEl) {
+          clockEl.classList.remove('clock-blue');
+          clockEl.classList.add('clock-cyan');
+        }
+      } else {
+        strokeColor = 'url(#amberGlow)';
+        if (countLabel) countLabel.textContent = state.system.isExtraTimeSession ? 'EXTRA TIME ACTIVE (BATTERY GRANT)' : `RELAY ON TIMER (${(r.onHours || 7.0).toFixed(1)}h)`;
+        if (countSub) countSub.textContent = 'Relay energized. Turns OFF automatically when countdown reaches 00:00:00.';
+        if (bulbEl) bulbEl.classList.add('bulb-charging-active', 'bulb-on');
+        if (clockEl) clockEl.classList.remove('clock-blue', 'clock-cyan');
+      }
     } else if (mode === 'LOCKOUT') {
       // User Requirement: Days countdown timer (blue color)
       total = r.totalLockoutSec || state.system.totalLockoutSec || (state.config.lockoutDays * 86400) || 1;
@@ -5972,7 +6255,10 @@ const App = (() => {
       if (countLabel) countLabel.textContent = `DAYS COOLDOWN TIMER (BLUE)`;
       if (countSub) countSub.textContent = 'Schedule locked until target completes. Wait for 00:00:00 before starting.';
       if (bulbEl) bulbEl.classList.add('bulb-cooldown');
-      if (clockEl) clockEl.classList.add('clock-blue');
+      if (clockEl) {
+        clockEl.classList.remove('clock-cyan');
+        clockEl.classList.add('clock-blue');
+      }
     } else {
       // Truly IDLE (0s remaining on both ON & Cooldown timers) -> Ready Green state
       total = (r.onHours || state.config.onHours || 7.0) * 3600;
@@ -5981,7 +6267,7 @@ const App = (() => {
       if (countLabel) countLabel.textContent = 'COOLDOWN ENDED - READY';
       if (countSub) countSub.textContent = `Ready (00:00:00 left). Tap START or D2 touch to run ${(r.onHours || 7.0).toFixed(1)}h cycle.`;
       if (bulbEl) bulbEl.classList.add('bulb-ready');
-      if (clockEl) clockEl.classList.remove('clock-blue');
+      if (clockEl) clockEl.classList.remove('clock-blue', 'clock-cyan');
     }
 
     if (progressCircle) {
@@ -6416,6 +6702,7 @@ const App = (() => {
     onTimerInput,
     saveTimers,
     saveAutoSchedule,
+    applyQuickSchedule,
     openCloudConfigModal,
     closeCloudConfigModal,
     saveCloudSettings,
@@ -6423,6 +6710,7 @@ const App = (() => {
     testLocalConnection,
     testVercelConnection,
     uploadOtaFirmware,
+    autoChunkedOtaFromServer,
     triggerOtaFilePicker,
     onOtaFileSelected,
     setOtaPort500,

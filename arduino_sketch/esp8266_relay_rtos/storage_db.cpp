@@ -1,6 +1,18 @@
 #include "storage_db.h"
 #include <LittleFS.h>
+#include <EEPROM.h>
 #include <ArduinoJson.h>
+
+static uint32_t computeNvChecksum(const ProtectedNvBackup& b) {
+  const uint8_t* p = (const uint8_t*)&b;
+  size_t len = sizeof(ProtectedNvBackup) - sizeof(uint32_t);
+  uint32_t h = 2166136261UL;
+  for (size_t i = 0; i < len; i++) {
+    h ^= p[i];
+    h *= 16777619UL;
+  }
+  return h;
+}
 
 StorageDB storageDB;
 
@@ -27,14 +39,23 @@ StorageDB::StorageDB() : _userCount(0), _fsMounted(false), _extraLogCount(0) {
 }
 
 bool StorageDB::begin() {
-  if (LittleFS.begin()) {
+  EEPROM.begin(512);
+  bool mounted = false;
+  for (int retry = 0; retry < 3; retry++) {
+    if (LittleFS.begin()) {
+      mounted = true;
+      break;
+    }
+    delay(40);
+  }
+  if (mounted) {
     _fsMounted = true;
-    Serial.println(F("[DB] LittleFS mounted successfully."));
+    Serial.println(F("[DB] LittleFS + EEPROM NV partition mounted successfully."));
   } else {
-    Serial.println(F("[DB] LittleFS mount failed, formatting..."));
+    Serial.println(F("[DB] LittleFS mount failed, formatting & restoring from EEPROM backup..."));
     if (LittleFS.format() && LittleFS.begin()) {
       _fsMounted = true;
-      Serial.println(F("[DB] LittleFS formatted and mounted."));
+      Serial.println(F("[DB] LittleFS formatted cleanly."));
     } else {
       Serial.println(F("[DB] CRITICAL: LittleFS failed to initialize!"));
       _fsMounted = false;
@@ -48,8 +69,45 @@ bool StorageDB::begin() {
   }
 
   // Load monthly analytics & extra time audit logs
-  loadAnalytics(_analytics);
+  bool hasAnalytics = loadAnalytics(_analytics);
   loadExtraTimeLogs();
+
+  // If LittleFS was freshly formatted/missing after firmware update, auto-restore from dedicated EEPROM (0x3FB000) partition!
+  ProtectedNvBackup bk;
+  if (_fsMounted && loadNvBackup(bk)) {
+    if (!LittleFS.exists("/settings.json")) {
+      SystemSettings restored;
+      restored.onHours = bk.onHours;
+      restored.lockoutDays = bk.lockoutDays;
+      restored.otaPort500Enabled = bk.otaPort500Enabled;
+      saveSettings(restored);
+      Serial.println(F("[DB] Restored settings from protected EEPROM partition!"));
+    }
+    if (!hasAnalytics || (_analytics.espTotalWh < bk.espTotalWh)) {
+      _analytics.totalOnSeconds = bk.totalOnSeconds;
+      _analytics.totalOffSeconds = bk.totalOffSeconds;
+      _analytics.totalCyclesCount = bk.totalCyclesCount;
+      _analytics.espTotalWh = bk.espTotalWh;
+      saveAnalytics(_analytics);
+      Serial.println(F("[DB] Restored analytics/Wh from protected EEPROM partition!"));
+    }
+    if (!LittleFS.exists("/schedule_time.json")) {
+      ScheduleTimeStore st;
+      loadScheduleTime(st);
+      st.sundayScheduleEnabled = bk.sundayScheduleEnabled;
+      st.autoSchedEnabled = bk.autoSchedEnabled;
+      st.autoSchedDay = bk.autoSchedDay;
+      st.autoSchedHour = bk.autoSchedHour;
+      st.autoSchedMin = bk.autoSchedMin;
+      st.autoSchedStopHour = bk.autoSchedStopHour;
+      st.autoSchedStopMin = bk.autoSchedStopMin;
+      st.sundayChargedSec = bk.sundayChargedSec;
+      st.sundayWindowEpoch = bk.sundayWindowEpoch;
+      st.targetEndEpoch = bk.targetEndEpoch;
+      saveScheduleTime(st);
+      Serial.println(F("[DB] Restored schedule & Sunday quota from protected EEPROM partition!"));
+    }
+  }
 
   return true;
 }
@@ -574,6 +632,10 @@ bool StorageDB::loadScheduleTime(ScheduleTimeStore& store) {
   store.autoSchedDay = -1;
   store.autoSchedHour = 22;
   store.autoSchedMin = 0;
+  store.autoSchedStopHour = 5;
+  store.autoSchedStopMin = 0;
+  store.sundayChargedSec = 0;
+  store.sundayWindowEpoch = 0;
   store.valid = false;
 
   if (!_fsMounted || !LittleFS.exists("/schedule_time.json")) {
@@ -581,7 +643,7 @@ bool StorageDB::loadScheduleTime(ScheduleTimeStore& store) {
   }
   File f = LittleFS.open("/schedule_time.json", "r");
   if (!f) return false;
-  StaticJsonDocument<512> doc;
+  StaticJsonDocument<640> doc;
   DeserializationError err = deserializeJson(doc, f);
   f.close();
   if (err) return false;
@@ -602,13 +664,17 @@ bool StorageDB::loadScheduleTime(ScheduleTimeStore& store) {
   store.autoSchedDay = doc["autoSchedDay"] | -1;
   store.autoSchedHour = doc["autoSchedHour"] | 22;
   store.autoSchedMin = doc["autoSchedMin"] | 0;
+  store.autoSchedStopHour = doc["autoSchedStopH"] | 5;
+  store.autoSchedStopMin = doc["autoSchedStopM"] | 0;
+  store.sundayChargedSec = doc["sunChgSec"] | 0;
+  store.sundayWindowEpoch = doc["sunWinEp"] | 0;
   store.valid = doc["valid"] | (store.lastKnownEpoch > 1700000000UL);
   return true;
 }
 
 bool StorageDB::saveScheduleTime(const ScheduleTimeStore& store) {
   if (!_fsMounted) return false;
-  StaticJsonDocument<512> doc;
+  StaticJsonDocument<640> doc;
   doc["lastEpoch"] = store.lastKnownEpoch;
   doc["tzOffset"] = store.tzOffsetSec;
   doc["targetEnd"] = store.targetEndEpoch;
@@ -623,13 +689,66 @@ bool StorageDB::saveScheduleTime(const ScheduleTimeStore& store) {
   doc["autoSchedDay"] = store.autoSchedDay;
   doc["autoSchedHour"] = store.autoSchedHour;
   doc["autoSchedMin"] = store.autoSchedMin;
+  doc["autoSchedStopH"] = store.autoSchedStopHour;
+  doc["autoSchedStopM"] = store.autoSchedStopMin;
+  doc["sunChgSec"] = store.sundayChargedSec;
+  doc["sunWinEp"] = store.sundayWindowEpoch;
   doc["valid"] = store.valid;
 
   File f = LittleFS.open("/schedule_time.json", "w");
   if (!f) return false;
   serializeJson(doc, f);
   f.close();
+
+  // Mirror critical settings + schedule + analytics to dedicated EEPROM sector
+  SystemSettings curS;
+  loadSettings(curS);
+  ProtectedNvBackup bk;
+  memset(&bk, 0, sizeof(bk));
+  bk.magic = EEPROM_BACKUP_MAGIC;
+  bk.onHours = curS.onHours;
+  bk.lockoutDays = curS.lockoutDays;
+  bk.otaPort500Enabled = curS.otaPort500Enabled;
+  bk.sundayScheduleEnabled = store.sundayScheduleEnabled;
+  bk.autoSchedEnabled = store.autoSchedEnabled;
+  bk.autoSchedDay = store.autoSchedDay;
+  bk.autoSchedHour = store.autoSchedHour;
+  bk.autoSchedMin = store.autoSchedMin;
+  bk.autoSchedStopHour = store.autoSchedStopHour;
+  bk.autoSchedStopMin = store.autoSchedStopMin;
+  bk.totalOnSeconds = _analytics.totalOnSeconds;
+  bk.totalOffSeconds = _analytics.totalOffSeconds;
+  bk.totalCyclesCount = _analytics.totalCyclesCount;
+  bk.espTotalWh = _analytics.espTotalWh;
+  bk.sundayChargedSec = store.sundayChargedSec;
+  bk.sundayWindowEpoch = store.sundayWindowEpoch;
+  bk.targetEndEpoch = store.targetEndEpoch;
+  saveNvBackup(bk);
   return true;
+}
+
+bool StorageDB::saveNvBackup(const ProtectedNvBackup& backup) {
+  ProtectedNvBackup copy = backup;
+  copy.magic = EEPROM_BACKUP_MAGIC;
+  copy.checksum = computeNvChecksum(copy);
+  static uint32_t s_lastEepromWriteMs = 0;
+  static uint32_t s_lastChecksum = 0;
+  unsigned long now = millis();
+  if (copy.checksum == s_lastChecksum) return true;
+  if (s_lastEepromWriteMs != 0 && (now - s_lastEepromWriteMs) < 15000UL) return true;
+  EEPROM.put(0, copy);
+  bool ok = EEPROM.commit();
+  if (ok) {
+    s_lastEepromWriteMs = now;
+    s_lastChecksum = copy.checksum;
+  }
+  return ok;
+}
+
+bool StorageDB::loadNvBackup(ProtectedNvBackup& backup) {
+  EEPROM.get(0, backup);
+  if (backup.magic != EEPROM_BACKUP_MAGIC) return false;
+  return (computeNvChecksum(backup) == backup.checksum);
 }
 
 String StorageDB::getPendingRequestJson() {

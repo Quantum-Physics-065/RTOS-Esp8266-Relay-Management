@@ -47,10 +47,11 @@ bool CloudClient::connectMqtt() {
     _useFallback = !_useFallback;
     return false;
   }
+  _tcp.setNoDelay(true);
 
   String mac = WiFi.macAddress();
   mac.replace(":", "");
-  String clientId = "aethervolt_esp_" + mac;
+  String clientId = "av_esp_" + mac + "_" + String((uint32_t)(millis() & 0xFFFF), HEX);
   String lwtTopic = String(MQTT_TOPIC_PREFIX) + "/lwt";
   String lwtMsg = String("{\"online\":false,\"connectionLost\":true,\"device\":\"") + DEVICE_NAME + "\",\"reason\":\"MQTT_LWT_ESP_DISCONNECTED\"}";
 
@@ -59,7 +60,7 @@ bool CloudClient::connectMqtt() {
     0x00, 0x04, 'M', 'Q', 'T', 'T',
     0x04,       // Protocol level 4 (3.1.1)
     0x26,       // Clean session + Will Flag + Will Retain
-    0x00, 0x1E  // Keepalive 30s (faster disconnect detection)
+    0x00, 0x3C  // Keepalive 60s (prevents premature broker drops during Wi-Fi/SoftAP bursts)
   };
   uint16_t cidLen = clientId.length();
   uint16_t wtLen = lwtTopic.length();
@@ -427,7 +428,9 @@ void CloudClient::processCommandPayload(const String& payload) {
     int8_t day = doc["day"] | -1;
     uint8_t hr = doc["hour"] | 22;
     uint8_t mn = doc["minute"] | 0;
-    stateManager.setAutoSchedule(en, day, hr, mn);
+    uint8_t shr = doc.containsKey("stopHour") ? (doc["stopHour"] | 255) : 255;
+    uint8_t smn = doc.containsKey("stopMinute") ? (doc["stopMinute"] | 255) : 255;
+    stateManager.setAutoSchedule(en, day, hr, mn, shr, smn);
   } else if (strcmp(action, "SET_OTA_PORT") == 0 || strcmp(action, "SET_OTA_PORT_500") == 0) {
     bool en = doc["enabled"] | true;
     stateManager.setOtaPort500Enabled(en);
@@ -481,16 +484,16 @@ void CloudClient::update() {
   // Receive real-time cloud commands / PINGRESP
   handleIncoming();
 
-  // Half-open TCP / silent broker disconnect watchdog (>42s without any RX packet -> force clean reconnect!)
-  if (_mqttConnected && (now - _lastRxMs >= 42000UL)) {
-    Serial.println(F("[CLOUD-MQTT] Keepalive RX timeout (42s) -> Reconnecting to broker..."));
+  // Half-open TCP / silent broker disconnect watchdog (>55s without any RX packet -> force clean reconnect!)
+  if (_mqttConnected && (now - _lastRxMs >= 55000UL)) {
+    Serial.println(F("[CLOUD-MQTT] Keepalive RX timeout (55s) -> Reconnecting to broker..."));
     _mqttConnected = false;
     _tcp.stop();
     return;
   }
 
-  // Keepalive ping every 15 seconds (well inside 45s broker keepalive)
-  if (now - _lastPingMs >= 15000UL) {
+  // Keepalive ping every 18 seconds (well inside 60s broker keepalive)
+  if (now - _lastPingMs >= 18000UL) {
     _lastPingMs = now;
     sendPingReq();
   }

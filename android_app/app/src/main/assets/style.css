@@ -5332,6 +5332,109 @@ body.theme-light .ota-file-trigger {
   max-width: 200px;
 }
 
+/* Compact Start -> Stop Pre-Schedule Container */
+.compact-sched-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(15, 23, 42, 0.58);
+}
+
+.compact-sched-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.compact-sched-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.sched-field {
+  flex: 1;
+  min-width: 105px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.sched-field input[type="time"] {
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(4, 8, 18, 0.78);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
+.compact-sched-btn {
+  padding: 9px 16px !important;
+  font-size: 0.8rem !important;
+  white-space: nowrap;
+}
+
+/* Sunday Midnight Pending Quota CYAN Extension Mode */
+.bulb-cyan-pending {
+  background: rgba(6, 182, 212, 0.24) !important;
+  color: #22d3ee !important;
+  box-shadow: 0 0 26px rgba(34, 211, 238, 0.55) !important;
+  animation: cyanBreathe 2.2s infinite ease-in-out;
+}
+
+@keyframes cyanBreathe {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.07); opacity: 1; }
+}
+
+.badge-cyan-pending {
+  background: rgba(6, 182, 212, 0.2) !important;
+  color: #67e8f9 !important;
+  border: 1px solid rgba(34, 211, 238, 0.55) !important;
+}
+
+.clock-cyan {
+  color: #22d3ee !important;
+  text-shadow: 0 0 14px rgba(34, 211, 238, 0.55) !important;
+}
+
+/* Chunked 12-24 Part OTA Progress Bar */
+.ota-progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  border: 1px solid rgba(34, 211, 238, 0.3);
+}
+
+.ota-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #06b6d4, #10b981);
+  transition: width 0.2s ease;
+}
+
+body.theme-light .compact-sched-box {
+  background: #f1f5f9;
+  border-color: rgba(14, 116, 144, 0.25);
+}
+
+body.theme-light .sched-field input[type="time"] {
+  background: #ffffff;
+  color: #0f172a;
+}
+
 @media (max-width: 720px) {
   .liquid-dynamic-pill { display: none; }
 }

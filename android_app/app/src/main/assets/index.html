@@ -683,8 +683,8 @@
               <svg class="radial-svg" viewBox="0 0 260 260">
                 <defs>
                   <linearGradient id="cyanGlow" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#fbbf24" />
-                    <stop offset="100%" stop-color="#f59e0b" />
+                    <stop offset="0%" stop-color="#06b6d4" />
+                    <stop offset="100%" stop-color="#22d3ee" />
                   </linearGradient>
                   <linearGradient id="amberGlow" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stop-color="#f59e0b" />
@@ -818,6 +818,27 @@
                 </svg>
                 <span>Bypass Lockout (Admin Only)</span>
               </button>
+            </div>
+
+            <!-- COMPACT PRE-SCHEDULE CONTAINER (Start & Stop Time + Single Schedule Button, Req 2 & 9) -->
+            <div id="quickScheduleContainer" class="compact-sched-box">
+              <div class="compact-sched-head">
+                <span>📅 Auto Switch Schedule (Start &rarr; Stop)</span>
+                <span id="quickSchedBadge" class="ota-file-name">OFF</span>
+              </div>
+              <div class="compact-sched-row">
+                <label class="sched-field">
+                  <span>Start</span>
+                  <input type="time" id="quickSchedStart" value="23:00">
+                </label>
+                <label class="sched-field">
+                  <span>Stop</span>
+                  <input type="time" id="quickSchedStop" value="06:00">
+                </label>
+                <button type="button" id="btnQuickSchedule" class="glass-button btn-primary compact-sched-btn" onclick="App.applyQuickSchedule()">
+                  <span>📅 Schedule</span>
+                </button>
+              </div>
             </div>
 
             <!-- COMPACT UNIFIED ADMIN TIME GRANT CONTAINER (Req 4 Fixed & Bug-Free) -->
@@ -1674,8 +1695,19 @@
                   <span class="ota-file-name" id="otaSelectedFile">No file selected</span>
                 </button>
                 <button type="button" class="glass-button btn-primary" id="btnUploadOta" onclick="App.uploadOtaFirmware()">
-                  <span>🚀 Upload &amp; Flash OTA</span>
+                  <span>🚀 Upload &amp; Flash OTA (16 Parts)</span>
                 </button>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
+                <button type="button" class="glass-button btn-secondary" id="btnAutoChunkedOta" onclick="App.autoChunkedOtaFromServer()">
+                  <span>☁️ Auto-Update 16 Parts (GitHub / Vercel)</span>
+                </button>
+              </div>
+              <div id="otaChunkProgressWrap" class="ota-progress-wrap" style="display:none; margin-top: 10px;">
+                <div class="ota-progress-track">
+                  <div id="otaChunkProgressFill" class="ota-progress-fill" style="width:0%;"></div>
+                </div>
+                <div id="otaChunkProgressLabel" style="font-size:0.74rem; color:#22d3ee; margin-top:4px; font-family:var(--font-mono);">Part 0 / 16 • Waiting...</div>
               </div>
               <div id="otaStatusText" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 8px;">
                 Select compiled firmware <code>.bin</code> while connected on Local AP/Wi-Fi.

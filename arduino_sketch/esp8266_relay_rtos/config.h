@@ -57,9 +57,11 @@
 
 #define OTA_HOSTNAME              "AetherVolt-8266-OTA"
 #define OTA_PASSWORD              ""       // Optional password for ArduinoOTA wireless flashing
-#define OTA_PORT                  500      // Dedicated Admin-Controlled HTTP OTA Port (:500)
+#define ENABLE_OTA_SERVER         false    // Main firmware runs lean without OTA; use ota_updater_firmware when flashing OTA
+#define OTA_PORT                  500      // Dedicated OTA Updater HTTP Port (:500)
 #define ARDUINO_OTA_PORT          8266     // Dedicated ArduinoIDE OTA Port (avoids TCP 500 port collision)
 #define OTA_PORT_500_DEFAULT      true     // Default state persisted in Flash (/settings.json)
+#define EEPROM_BACKUP_MAGIC       0xA7E95302UL // Dedicated EEPROM (0x3FB000) NV partition signature
 #define DEVICE_NAME               "AetherVolt-Core-8266"
 #define WATCHDOG_TIMEOUT_SEC      8        // ESP8266 Hardware Watchdog (8 seconds)
 #define MIN_SAFE_HEAP_BYTES       5200     // Software Watchdog heap floor protection

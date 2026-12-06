@@ -97,11 +97,15 @@ public:
   String getDayOfWeekName() const;
   bool isSundayScheduleEnabled() const { return _sundayScheduleEnabled; }
   void setSundayScheduleEnabled(bool enabled);
-  void setAutoSchedule(bool enabled, int8_t day, uint8_t hour, uint8_t minute);
+  void setAutoSchedule(bool enabled, int8_t day, uint8_t hour, uint8_t minute, uint8_t stopHour = 255, uint8_t stopMin = 255);
   bool isAutoScheduleEnabled() const { return _autoSchedEnabled; }
   int8_t getAutoSchedDay() const { return _autoSchedDay; }
   uint8_t getAutoSchedHour() const { return _autoSchedHour; }
   uint8_t getAutoSchedMin() const { return _autoSchedMin; }
+  uint8_t getAutoSchedStopHour() const { return _autoSchedStopHour; }
+  uint8_t getAutoSchedStopMin() const { return _autoSchedStopMin; }
+  bool isSundayPendingExt() const { return _sundayPendingExt; }
+  uint32_t getPendingSundaySec() const;
   void persistNow() { persistAllRelays(); }
   void safeRestart(const char* source = "MODBUS_81");
   void safeShutdown(const char* source = "MODBUS_81");
@@ -219,7 +223,14 @@ private:
   int8_t _autoSchedDay;
   uint8_t _autoSchedHour;
   uint8_t _autoSchedMin;
+  uint8_t _autoSchedStopHour;
+  uint8_t _autoSchedStopMin;
   uint32_t _lastAutoTrigMinute;
+  uint32_t _lastAutoStopMinute;
+  uint32_t _sundayChargedSec;
+  uint32_t _sundayWindowEpoch;
+  bool _sundayPendingExt;
+  bool _phoneSyncedOnce;
 
   // System & Wireless Event Logs
   SystemLogEntry _systemLogs[MAX_SYSTEM_LOGS];
