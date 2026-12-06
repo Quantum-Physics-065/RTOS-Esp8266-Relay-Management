@@ -985,18 +985,37 @@ bool StateManager::clearExtraTime(const char* adminBy, bool stopActiveRelay) {
   return true;
 }
 
+bool StateManager::shouldReturnIdleOnManualStop(int index) const {
+  if (index < 0 || index >= _relayCount) return true;
+  // Natural 0s timer completion always proceeds to Lockout/Cooldown (if enabled)
+  if (_relays[index].onRemainingSec == 0) return false;
+  // Extra channels don't carry the primary Sunday weekly lockout
+  if (index != 0) return true;
+  if (!ENABLE_LOCKDOWN_COOLDOWN || !_sundayScheduleEnabled || !_timeSynced) return true;
+  if (_sundayPendingExt && getPendingSundaySec() > 60UL) return true;
+
+  time_t localT = (time_t)(_currentEpoch + _tzOffsetSec);
+  struct tm tmVal;
+  gmtime_r(&localT, &tmVal);
+  // While still on Sunday with unused 7h quota left, manual Stop pauses to READY (IDLE) so user can restart!
+  if (tmVal.tm_wday == 0 && getPendingSundaySec() > 60UL) {
+    return true;
+  }
+  return false;
+}
+
 bool StateManager::triggerVirtualTouch(const char* source) {
   const char* src = (source && strlen(source) > 0) ? source : "APP_TOUCH";
   if (_relays[0].mode == MODE_RELAY_ON) {
     addSystemLog("APP_TOUCH", (String("Relay turned OFF via App Touch (") + src + ")").c_str());
-    transitionRelayTo(0, MODE_LOCKOUT);
+    SystemMode targetMode = shouldReturnIdleOnManualStop(0) ? MODE_IDLE : MODE_LOCKOUT;
+    transitionRelayTo(0, targetMode);
     return true;
   } else if (_relays[0].mode == MODE_LOCKOUT && _extraTimeRemainingSec > 0) {
     return triggerExtraTime(src);
   } else if (_relays[0].mode == MODE_IDLE) {
     addSystemLog("APP_TOUCH", (String("Relay STARTED via App Touch fallback (") + src + ")").c_str());
-    transitionRelayTo(0, MODE_RELAY_ON);
-    return true;
+    return triggerRelay(1, src, nullptr);
   }
   return false;
 }
@@ -1021,7 +1040,13 @@ void StateManager::transitionRelayTo(int index, SystemMode newMode) {
         if (prevMode == MODE_LOCKOUT) {
           _weeklyExtraMinutes = 0; // Fresh Sunday-to-Sunday week begins
         }
-        snprintf(_scheduleNote, sizeof(_scheduleNote), "Cooldown Complete -> Switch ON/OFF Allowed");
+        if (_sundayChargedSec >= 120 && getPendingSundaySec() > 60UL) {
+          uint32_t remQuota = getPendingSundaySec();
+          snprintf(_scheduleNote, sizeof(_scheduleNote), "Paused (Ready to Restart — %uh %um quota left)",
+            remQuota / 3600UL, (remQuota % 3600UL) / 60UL);
+        } else {
+          snprintf(_scheduleNote, sizeof(_scheduleNote), "Cooldown Complete -> Switch ON/OFF Allowed");
+        }
       }
       Serial.printf("[STATE] Relay %d (%s) ---> Transitioned to IDLE (Ready for switch).\n", 
         _relays[index].id, _relays[index].name);
@@ -1366,6 +1391,16 @@ bool StateManager::triggerRelay(uint8_t relayId, const char* source, const char*
       }
       Serial.printf("[CMD] Relay %d triggered by %s\n", relayId, source);
       transitionRelayTo(i, MODE_RELAY_ON);
+      // If resuming after a Sunday mid-cycle manual Stop, honor remaining weekly quota if >= 2 min already charged
+      if (i == 0 && _sundayScheduleEnabled && _timeSynced && _sundayChargedSec >= 120UL) {
+        uint32_t remQuota = getPendingSundaySec();
+        if (remQuota >= 60UL && remQuota < _relays[0].onRemainingSec) {
+          _relays[0].onRemainingSec = remQuota;
+          _targetEndEpoch = _currentEpoch + remQuota;
+          snprintf(_scheduleNote, sizeof(_scheduleNote), "Resumed Sunday quota (%uh %um left)",
+            remQuota / 3600UL, (remQuota % 3600UL) / 60UL);
+        }
+      }
       return true;
     }
   }
@@ -1375,10 +1410,42 @@ bool StateManager::triggerRelay(uint8_t relayId, const char* source, const char*
 bool StateManager::cancelRelay(uint8_t relayId, const char* source) {
   for (int i = 0; i < _relayCount; i++) {
     if (_relays[i].id == relayId && _relays[i].enabled) {
-      Serial.printf("[CMD] Relay %d cutoff initiated by %s -> Moving to Cooldown\n", relayId, source);
-      addSystemLog("CMD", (String("Relay ") + relayId + " stopped by " + source + " -> Cooldown").c_str());
-      transitionRelayTo(i, MODE_LOCKOUT);
+      bool toIdle = shouldReturnIdleOnManualStop(i);
+      Serial.printf("[CMD] Relay %d cutoff initiated by %s -> Moving to %s\n",
+        relayId, source, toIdle ? "IDLE (Ready to Restart)" : "Cooldown");
+      addSystemLog("CMD", (String("Relay ") + relayId + " stopped by " + source + (toIdle ? " -> Ready (IDLE)" : " -> Cooldown")).c_str());
+      transitionRelayTo(i, toIdle ? MODE_IDLE : MODE_LOCKOUT);
       return true;
+    }
+  }
+  return false;
+}
+
+bool StateManager::restartRelay(uint8_t relayId, const char* source) {
+  const char* src = (source && strlen(source) > 0) ? source : "APP_RESTART";
+  for (int i = 0; i < _relayCount; i++) {
+    if (_relays[i].id == relayId && _relays[i].enabled) {
+      if (_relays[i].mode == MODE_LOCKOUT) {
+        if (i == 0 && _extraTimeRemainingSec > 0) {
+          return triggerExtraTime(src);
+        }
+        bool canUnlockSunday = false;
+        if (i == 0 && _timeSynced && getPendingSundaySec() > 60UL) {
+          time_t localT = (time_t)(_currentEpoch + _tzOffsetSec);
+          struct tm tmVal;
+          gmtime_r(&localT, &tmVal);
+          canUnlockSunday = (tmVal.tm_wday == 0) || _sundayPendingExt;
+        }
+        if (!canUnlockSunday && ENABLE_LOCKDOWN_COOLDOWN && _sundayScheduleEnabled) {
+          Serial.printf("[CMD] Cannot restart Relay %d during Cooldown Lockout\n", relayId);
+          return false;
+        }
+      }
+      addSystemLog("CMD", (String("Relay ") + relayId + " restarted cleanly by " + src).c_str());
+      _relays[i].mode = MODE_IDLE;
+      _relays[i].onRemainingSec = 0;
+      _relays[i].lockoutRemainingSec = 0;
+      return triggerRelay(relayId, src, nullptr);
     }
   }
   return false;
@@ -1388,11 +1455,12 @@ bool StateManager::toggleRelay(uint8_t relayId, const char* source) {
   for (int i = 0; i < _relayCount; i++) {
     if (_relays[i].id == relayId && _relays[i].enabled) {
       if (_relays[i].relayActive || _relays[i].mode == MODE_RELAY_ON) {
-        Serial.printf("[CMD] Relay %d toggled OFF by %s -> Cooldown\n", relayId, source);
-        transitionRelayTo(i, MODE_LOCKOUT);
+        bool toIdle = shouldReturnIdleOnManualStop(i);
+        Serial.printf("[CMD] Relay %d toggled OFF by %s -> %s\n", relayId, source, toIdle ? "IDLE" : "Cooldown");
+        transitionRelayTo(i, toIdle ? MODE_IDLE : MODE_LOCKOUT);
       } else {
         Serial.printf("[CMD] Relay %d toggled ON by %s\n", relayId, source);
-        transitionRelayTo(i, MODE_RELAY_ON);
+        return triggerRelay(relayId, source, nullptr);
       }
       return true;
     }
@@ -1553,7 +1621,8 @@ bool StateManager::deleteRelay(uint8_t relayId, String& errorMsg) {
 
 void StateManager::markPersistPending() {
   _persistPending = true;
-  _persistDueMs = millis() + 250UL;
+  // Defer LittleFS/EEPROM writes 850ms so HTTP POST /api/control + follow-up /api/status respond with zero flash stall
+  _persistDueMs = millis() + 850UL;
 }
 
 void StateManager::persistAllRelays() {

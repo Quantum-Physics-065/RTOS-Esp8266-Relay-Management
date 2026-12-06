@@ -357,6 +357,8 @@ void CloudClient::processCommandPayload(const String& payload) {
     stateManager.triggerRelay(relayId, requestedBy, oneTimeToken);
   } else if (strcmp(action, "CANCEL") == 0) {
     stateManager.cancelRelay(relayId, requestedBy);
+  } else if (strcmp(action, "RESTART") == 0 || strcmp(action, "RESTART_RELAY") == 0) {
+    stateManager.restartRelay(relayId, requestedBy);
   } else if (strcmp(action, "TOGGLE") == 0) {
     stateManager.toggleRelay(relayId, requestedBy);
   } else if (strcmp(action, "RESET_LOCKOUT") == 0) {

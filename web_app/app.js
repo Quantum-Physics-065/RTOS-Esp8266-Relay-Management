@@ -1842,8 +1842,16 @@ const App = (() => {
         if (p.currentEpoch && parseInt(p.currentEpoch, 10) > 1700000000) state.system.currentEpoch = parseInt(p.currentEpoch, 10);
         if (p.currentDateStr) state.system.currentDateStr = p.currentDateStr;
         if (p.dayOfWeek) state.system.dayOfWeek = p.dayOfWeek;
-        if (p.onRemainingSec !== undefined && state.system.mode === 'RELAY_ON') state.system.onRemainingSec = parseInt(p.onRemainingSec, 10);
-        if (p.lockoutRemainingSec !== undefined && state.system.mode === 'LOCKOUT') state.system.lockoutRemainingSec = parseInt(p.lockoutRemainingSec, 10);
+        if (p.mode && p.mode !== 'RELAY_ON') {
+          state.system.onRemainingSec = 0;
+        } else if (p.onRemainingSec !== undefined) {
+          state.system.onRemainingSec = parseInt(p.onRemainingSec, 10) || 0;
+        }
+        if (p.mode && p.mode !== 'LOCKOUT') {
+          state.system.lockoutRemainingSec = 0;
+        } else if (p.lockoutRemainingSec !== undefined) {
+          state.system.lockoutRemainingSec = parseInt(p.lockoutRemainingSec, 10) || 0;
+        }
         if (p.extraTimeRemainingSec !== undefined) {
           const pingExtra = parseInt(p.extraTimeRemainingSec, 10);
           if (pingExtra === 0) {
@@ -2978,12 +2986,12 @@ const App = (() => {
     state.cloudConnected = (state.connectionMode === 'cloud');
 
     // Sync countdowns accurately while preserving 1s client ticker smoothness between packets (Req 1 & 7)
-    const nextOn = parseInt(data.onRemainingSec || 0, 10);
-    const nextLock = parseInt(data.lockoutRemainingSec || 0, 10);
-    if (forceSnap || prevMode !== nextMode || nextOn === 0 || state.system.onRemainingSec === 0 || Math.abs(nextOn - state.system.onRemainingSec) >= 2) {
+    const nextOn = (nextMode === 'RELAY_ON') ? parseInt(data.onRemainingSec || 0, 10) : 0;
+    const nextLock = (nextMode === 'LOCKOUT') ? parseInt(data.lockoutRemainingSec || 0, 10) : 0;
+    if (nextMode !== 'RELAY_ON' || forceSnap || prevMode !== nextMode || nextOn === 0 || state.system.onRemainingSec === 0 || Math.abs(nextOn - state.system.onRemainingSec) >= 2) {
       state.system.onRemainingSec = nextOn;
     }
-    if (forceSnap || prevMode !== nextMode || nextLock === 0 || state.system.lockoutRemainingSec === 0 || Math.abs(nextLock - state.system.lockoutRemainingSec) >= 2) {
+    if (nextMode !== 'LOCKOUT' || forceSnap || prevMode !== nextMode || nextLock === 0 || state.system.lockoutRemainingSec === 0 || Math.abs(nextLock - state.system.lockoutRemainingSec) >= 2) {
       state.system.lockoutRemainingSec = nextLock;
     }
 
@@ -3854,10 +3862,23 @@ const App = (() => {
           state.ackTesting = false;
           state.consecutiveErrors = 0;
           state.lastAckMs = Date.now();
-          // Brief pause lets ESP8266 finish closing socket cleanly before next /api/status poll
+          state._forceNextSnap = true;
+          if (action === 'cancel') {
+            const targetR = getSelectedRelay();
+            state.system.relayActive = false;
+            state.system.onRemainingSec = 0;
+            if (state.system.mode === 'RELAY_ON') state.system.mode = 'IDLE';
+            if (targetR) {
+              targetR.relayActive = false;
+              targetR.onRemainingSec = 0;
+              if (targetR.mode === 'RELAY_ON') targetR.mode = 'IDLE';
+            }
+            updateUI();
+          }
+          // Brief pause lets ESP8266 finish closing socket cleanly before next /api/status poll (flash persist waits 850ms)
           setTimeout(() => {
             if (state.connectionMode === 'local') fetchStatus();
-          }, 180);
+          }, 220);
           return;
         } catch (e) {
           clearTimeout(tid);
@@ -3875,11 +3896,33 @@ const App = (() => {
   }
 
   async function sendFirebaseCommand(actionName, extraParams) {
+    if (actionName === 'CANCEL') {
+      const targetR = getSelectedRelay();
+      state._forceNextSnap = true;
+      state.system.relayActive = false;
+      state.system.onRemainingSec = 0;
+      if (state.system.mode === 'RELAY_ON') state.system.mode = 'IDLE';
+      if (targetR) {
+        targetR.relayActive = false;
+        targetR.onRemainingSec = 0;
+        if (targetR.mode === 'RELAY_ON') targetR.mode = 'IDLE';
+      }
+      updateUI();
+    } else if (actionName === 'TRIGGER' || actionName === 'RESTART' || actionName === 'RESTART_RELAY') {
+      state._forceNextSnap = true;
+    }
     let sentViaMqtt = false;
     if (state.cloudProvider === 'mqtt' || state.cloudProvider === 'auto') {
       sentViaMqtt = mqttPublishCommand(actionName, extraParams);
       if (sentViaMqtt && actionName !== 'SYNC_TIME') {
         toast(`Cloud Command '${actionName}' sent via Worldwide MQTT`, 'success');
+      }
+      if (sentViaMqtt && actionName !== 'PING_ACK' && actionName !== 'SYNC_TIME') {
+        setTimeout(() => {
+          if (state.connectionMode === 'cloud' && state._forceNextSnap) {
+            mqttPublishCommand('PING_ACK', {});
+          }
+        }, 600);
       }
       if (state.cloudProvider === 'mqtt') {
         state.oneTimeToken = '';
@@ -3931,9 +3974,29 @@ const App = (() => {
       return;
     }
     const r = getSelectedRelay();
+    if (!r.relayActive && r.mode !== 'RELAY_ON') {
+      state.system.onRemainingSec = 0;
+      r.onRemainingSec = 0;
+      state._forceNextSnap = true;
+      updateUI();
+      toast('Relay is already stopped — syncing latest state...', 'info');
+      fetchStatus();
+      return;
+    }
     if (confirm(`Emergency Cutoff: Turn off ${r.name} now?`)) {
       await executeControlCommand('cancel', { relayId: r.id });
     }
+  }
+
+  async function restartCycle() {
+    if (!requireEspAck('Restart Relay')) return;
+    if (!checkLocalWifiBeforeAction('Restart Relay')) return;
+    if (state.currentUser && state.currentUser.role === 'guest_analytics') {
+      toast('Access Denied: Guest accounts are read-only', 'error');
+      return;
+    }
+    const r = getSelectedRelay();
+    await executeControlCommand('restart', { relayId: r.id });
   }
 
   async function resetLockout() {
@@ -6524,17 +6587,18 @@ const App = (() => {
     const clockEl = document.getElementById('digitalClock');
 
     const r = getSelectedRelay();
-    const remOn = Math.max(0, parseInt(r.onRemainingSec !== undefined ? r.onRemainingSec : (r.id === 1 ? state.system.onRemainingSec : 0), 10) || 0);
-    const remLock = Math.max(0, parseInt(r.lockoutRemainingSec !== undefined ? r.lockoutRemainingSec : (r.id === 1 ? state.system.lockoutRemainingSec : 0), 10) || 0);
+    const rawRemOn = Math.max(0, parseInt(r.onRemainingSec !== undefined ? r.onRemainingSec : (r.id === 1 ? state.system.onRemainingSec : 0), 10) || 0);
+    const rawRemLock = Math.max(0, parseInt(r.lockoutRemainingSec !== undefined ? r.lockoutRemainingSec : (r.id === 1 ? state.system.lockoutRemainingSec : 0), 10) || 0);
     let mode = r.mode || state.system.mode || 'IDLE';
-    // Strict invariant: NEVER render GREEN "COOLDOWN ENDED" bar if active timer or cooldown seconds remain!
-    if (r.relayActive || remOn > 0) {
+    if (mode === 'RELAY_ON' || r.relayActive === true) {
       mode = 'RELAY_ON';
-    } else if (remLock > 0) {
+    } else if (mode === 'LOCKOUT' || rawRemLock > 0) {
       mode = 'LOCKOUT';
     } else {
       mode = 'IDLE';
     }
+    const remOn = (mode === 'RELAY_ON') ? rawRemOn : 0;
+    const remLock = (mode === 'LOCKOUT') ? rawRemLock : 0;
     let total = 1, rem = 0, strokeColor = 'url(#blueGlow)';
 
     if (bulbEl) {
@@ -6757,7 +6821,7 @@ const App = (() => {
     const r = getSelectedRelay();
     const remOn = Math.max(0, parseInt(r.onRemainingSec !== undefined ? r.onRemainingSec : (r.id === 1 ? state.system.onRemainingSec : 0), 10) || 0);
     const remLock = Math.max(0, parseInt(r.lockoutRemainingSec !== undefined ? r.lockoutRemainingSec : (r.id === 1 ? state.system.lockoutRemainingSec : 0), 10) || 0);
-    const isRelayOn = r.relayActive || r.mode === 'RELAY_ON' || remOn > 0;
+    const isRelayOn = (r.mode === 'RELAY_ON') || (r.relayActive === true);
     const isLockout = !isRelayOn && (r.mode === 'LOCKOUT' || remLock > 0);
     const hasExtraBank = (state.extraBank && (state.extraBank.remainingSec || 0) > 0);
     const simpleMode = isRelayOn || hasExtraBank || (role !== 'admin');
@@ -7013,6 +7077,7 @@ const App = (() => {
     handleTriggerClick,
     handleToggleClick,
     cancelCycle,
+    restartCycle,
     resetLockout,
     extendActiveTimer,
     extendActiveTimerCustom,

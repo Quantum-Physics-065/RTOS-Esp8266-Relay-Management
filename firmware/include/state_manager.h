@@ -59,9 +59,11 @@ public:
   RelayChannel* getRelayById(uint8_t id);
   bool triggerRelay(uint8_t relayId, const char* source = "MANUAL", const char* oneTimeToken = nullptr);
   bool cancelRelay(uint8_t relayId, const char* source = "MANUAL");
+  bool restartRelay(uint8_t relayId, const char* source = "MANUAL");
   bool toggleRelay(uint8_t relayId, const char* source = "MANUAL");
   bool resetRelayLockout(uint8_t relayId, const char* source = "ADMIN");
   bool extendRelayTimer(uint8_t relayId, uint32_t additionalSeconds);
+  bool shouldReturnIdleOnManualStop(int index) const;
 
   // Dynamic Relay Addition & Configuration in Settings
   bool addRelay(const char* name, int8_t pin, uint8_t activeLevel, float onHours, float lockoutDays, String& errorMsg);

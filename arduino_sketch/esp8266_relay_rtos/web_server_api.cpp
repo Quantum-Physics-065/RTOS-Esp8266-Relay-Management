@@ -606,8 +606,15 @@ void WebServerAPI::handlePostControl() {
   } 
   else if (strcmp(action, "cancel") == 0) {
     stateManager.cancelRelay(relayId, "APP");
-    sendJsonResponse(200, "{\"success\":true,\"message\":\"Cycle cancelled\"}");
-  } 
+    sendJsonResponse(200, "{\"success\":true,\"message\":\"Cycle stopped cleanly\"}");
+  }
+  else if (strcmp(action, "restart") == 0) {
+    if (stateManager.restartRelay(relayId, "APP_RESTART")) {
+      sendJsonResponse(200, "{\"success\":true,\"message\":\"Relay restarted cleanly\"}");
+    } else {
+      sendError(400, "Cannot restart relay while cooldown lockout is active.");
+    }
+  }
   else if (strcmp(action, "toggle") == 0) {
     stateManager.toggleRelay(relayId, "APP");
     sendJsonResponse(200, "{\"success\":true,\"message\":\"Relay state toggled\"}");
